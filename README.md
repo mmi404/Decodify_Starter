@@ -4,6 +4,10 @@
 
 The broadcast tower went dark and every channel is scrambled. You are the Courier. Tune through dead channels, collect floating letters to **spell each channel's cipher word**, **flip between the pink and teal lanes** to cross the gaps, and bring the signal back. A pirate radio host, **DJ Nibble on Signal FM**, reacts to your run live through an AI model, and falls back to pre-recorded "tape" lines when you are offline.
 
+**Play online:** https://mmi404.github.io/Decodify_Starter/ (GitHub Pages; Signal FM uses its offline TAPE lines there)
+
+**Repository:** https://github.com/mmi404/Decodify_Starter
+
 ## Quickstart
 
 Install **Node 22.12+ LTS**, then:
@@ -132,3 +136,5 @@ public/audio, public/fonts      CC0 sound and music, OFL fonts
 ## Note for judges
 
 On Level Select, press **`U`** to unlock every level. To see the offline fallback, press **`F`** to turn Signal FM AI off (lines switch to TAPE), or run without `.env.local`.
+
+Try the finale, **CH 04 · 2-4 Rewind**: spell TAPE, then REWIND, and press **`C`** to switch lanes for the teal bridge and back for the pink one. Beat the par time for a gold ★, press **`V`** to hear DJ Nibble, and clear it for the "All channels restored" ending.
