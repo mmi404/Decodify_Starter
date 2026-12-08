@@ -76,7 +76,15 @@ export function initDjVoice(): void {
 
   try {
     window.addEventListener('keydown', (event) => {
-      if (event.code !== 'KeyV' || event.repeat) return;
+      if (event.repeat) return;
+      // M mutes in sfx.ts; after that handler runs, stop a line that is mid-speech.
+      if (event.code === 'KeyM') {
+        setTimeout(() => {
+          if (isMuted()) cancelSpeech();
+        }, 0);
+        return;
+      }
+      if (event.code !== 'KeyV') return;
       enabled = !enabled;
       writeVoiceEnabled(enabled);
       if (!enabled) cancelSpeech();
