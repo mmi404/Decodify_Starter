@@ -121,9 +121,27 @@
       "type": "block.band",
       "x": 72,
       "y": 15,
-      "band": "A",
+      "band": "B",
       "w": 4,
       "h": 2
+    },
+    {
+      "type": "block.band",
+      "x": 80,
+      "y": 15,
+      "band": "A",
+      "w": 3,
+      "h": 2
+    },
+    {
+      "type": "npc.keeper",
+      "x": 70,
+      "y": 14,
+      "name": "Deck",
+      "lines": [
+        "The bridge ahead is on the teal lane. Press C.",
+        "Flip back to pink before the next gap."
+      ]
     },
     {
       "type": "gate.cipher",

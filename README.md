@@ -25,7 +25,7 @@ Open the printed URL, press Enter twice, and play. On Windows PowerShell, use `n
 | CH 01 Green Glass | **2-1 Ping** | Monochrome green handset screen: stepped pixel hills, dot-matrix glass | PING | Letters and cipher gates; first Glitch Walker |
 | CH 02 Neon Dusk Strip | **2-2 Night Drive** | 80s synthwave dusk: striped sun, skyline, palms | TUNE | Lane flip (`C`), mid-air flips, the Static Jammer |
 | CH 03 Chromatic Lag | **2-3 Lag Spike** | Glitchcore: RGB-split mountains, data blocks, jittering scanlines | CODE, then DECODE | Everything together, two gates |
-| CH 04 VHS Rewind | **2-4 Rewind** | Vaporwave VHS: teal and magenta grid floor, tracking-noise bands, a PLAY OSD | TAPE, then REWIND | Finale: long word, lane blocks over a gap, jammer over spikes, two checkpoints |
+| CH 04 VHS Rewind | **2-4 Rewind** | Vaporwave VHS: teal and magenta grid floor, tracking-noise bands, a PLAY OSD | TAPE, then REWIND | Finale: two forced lane flips (teal bridge, then pink), jammer over spikes, two checkpoints, an "All channels restored" ending with your total best time |
 
 Each channel has its own backdrop, tiles, HUD accent colour and music. Level JSON lives in `src/levels/world2/`.
 

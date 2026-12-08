@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
 import { playMusic } from '@/core/sfx';
-import { getLevel, nextLevel } from '@/levels/worlds';
+import { allLevels, getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { save } from '@/systems/SaveManager';
 import { Button } from '@/ui/Button';
@@ -63,16 +63,59 @@ export class ResultScene extends Phaser.Scene {
     nextName: string | undefined,
     best: ReturnType<typeof save.bestFor>,
   ): void {
-    this.add
-      .text(GAME.WIDTH / 2, 98, 'LEVEL COMPLETE', {
+    const isFinale = !nextId;
+    const headline = this.add
+      .text(GAME.WIDTH / 2, 98, isFinale ? 'ALL CHANNELS RESTORED' : 'LEVEL COMPLETE', {
         fontFamily: GAME.PIXEL,
-        fontSize: '32px',
-        color: '#19e3d0',
+        fontSize: isFinale ? '28px' : '32px',
+        color: isFinale ? '#ffd166' : '#19e3d0',
         stroke: '#0b1220',
         strokeThickness: 4,
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
+
+    if (isFinale) {
+      this.tweens.add({
+        targets: headline,
+        alpha: 0.7,
+        scale: 1.04,
+        duration: 900,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+
+      this.add
+        .text(
+          GAME.WIDTH / 2,
+          126,
+          'The tower is back on air. DJ Nibble owes you a song.',
+          { fontFamily: GAME.TERM, fontSize: '20px', color: '#9fb4cc' },
+        )
+        .setOrigin(0.5)
+        .setDepth(DEPTH.overlay);
+
+      let totalMs = 0;
+      let counted = 0;
+      for (const lv of allLevels()) {
+        const t = save.bestFor(lv.id)?.timeMs;
+        if (t !== undefined) {
+          totalMs += t;
+          counted += 1;
+        }
+      }
+      if (counted > 0) {
+        this.add
+          .text(GAME.WIDTH / 2, 48, `Total of best times: ${formatTime(totalMs)}`, {
+            fontFamily: GAME.TERM,
+            fontSize: '22px',
+            color: '#19e3d0',
+          })
+          .setOrigin(0.5)
+          .setDepth(DEPTH.overlay);
+      }
+    }
 
     this.add
       .text(GAME.WIDTH / 2, 152, levelName, {
