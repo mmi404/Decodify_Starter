@@ -168,11 +168,11 @@ export class TitleScene extends Phaser.Scene {
       ease: 'Sine.easeInOut',
     });
 
-    this.add
+    const controlsText = this.add
       .text(
         centerX,
         444,
-        'A/D ←→ move    SPACE jump    C flip channel    M mute    F Signal FM    ESC pause',
+        'A/D ←→ move    SPACE jump    C flip channel    M mute    F Signal FM    V voice    ESC pause',
         {
           fontFamily: GAME.TERM,
           fontSize: '20px',
@@ -180,6 +180,9 @@ export class TitleScene extends Phaser.Scene {
         },
       )
       .setOrigin(0.5);
+    if (controlsText.width > GAME.WIDTH - 40) {
+      controlsText.setScale((GAME.WIDTH - 40) / controlsText.width);
+    }
 
     this.footer = this.add
       .text(centerX, GAME.HEIGHT - 28, 'Broadcast build · R R resets progress', {

@@ -20,6 +20,7 @@ export type TapeKind =
   | 'jammer_warn'
   | 'channel_jammed'
   | 'level_complete'
+  | 'level_complete_par'
   | 'hint_generic';
 
 /** Placeholder replaced by the decoded word in `gate_word` lines. */
@@ -117,6 +118,13 @@ export const TAPE: Record<TapeKind, string[]> = {
     'Signal received, package delivered. Great run!',
     'Smooth ride! Stay tuned for the next stop.',
     'Channel conquered. Sign-off time, but not for long!',
+  ],
+  level_complete_par: [
+    'Under par! That is a broadcast record.',
+    'Beat the par clock! Fastest courier on the dial.',
+    'Par time smashed. Even the static could not keep up!',
+    'Speed run! You beat par and the airwaves are buzzing.',
+    'Under par, courier! That is some quick delivering.',
   ],
   hint_generic: [
     'Psst! Hunt the floating letters to spell the gate word.',

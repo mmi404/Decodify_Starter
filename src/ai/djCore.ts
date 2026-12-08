@@ -87,6 +87,11 @@ export function deathKind(cause: 'spike' | 'enemy' | 'fall' | string, deaths: nu
   return 'death_many';
 }
 
+/** Sign-off tape: the par-time brag when the par was beaten, the plain one otherwise. */
+export function completeTapeKind(beatPar: boolean): TapeKind {
+  return beatPar ? 'level_complete_par' : 'level_complete';
+}
+
 /* ------------------------------------------------------- event helpers */
 
 const MAX_WORD = 12;

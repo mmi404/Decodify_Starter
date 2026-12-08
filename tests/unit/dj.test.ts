@@ -5,6 +5,7 @@ import {
   OncePerLevel,
   RateLimiter,
   cleanWord,
+  completeTapeKind,
   deathKind,
   gateWordTape,
   hintTape,
@@ -50,7 +51,9 @@ describe('validateDjReply', () => {
 
 describe('tape', () => {
   it('has enough lines of the right length for every kind', () => {
-    expect(KINDS).toHaveLength(14);
+    expect(KINDS).toHaveLength(15);
+    expect(KINDS).toContain('level_complete_par');
+    expect(TAPE.level_complete_par).toHaveLength(5);
     for (const kind of KINDS) {
       expect(TAPE[kind].length).toBeGreaterThanOrEqual(4);
       for (const line of TAPE[kind]) {
@@ -132,8 +135,13 @@ describe('new event triggers', () => {
     expect(cd.take()).toBe(true);
   });
 
+  it('picks the par tape only when the par was beaten', () => {
+    expect(completeTapeKind(true)).toBe('level_complete_par');
+    expect(completeTapeKind(false)).toBe('level_complete');
+  });
+
   it('has tape for every new kind', () => {
-    for (const kind of ['gate_word', 'jammer_warn', 'channel_jammed', 'level_complete'] as const) {
+    for (const kind of ['gate_word', 'jammer_warn', 'channel_jammed', 'level_complete', 'level_complete_par'] as const) {
       expect(TAPE[kind].length).toBeGreaterThanOrEqual(4);
       for (let seed = 0; seed < 8; seed++) expect(pickTape(kind, seed).length).toBeGreaterThan(0);
     }

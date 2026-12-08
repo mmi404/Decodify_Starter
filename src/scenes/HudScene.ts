@@ -10,6 +10,7 @@ import { canSpell, normalizeWord, slotStates } from '@/systems/cipher';
 import { gameState } from '@/systems/GameState';
 import { session } from '@/systems/session';
 import { TouchControls } from '@/ui/TouchControls';
+import { parFor } from '@/data/parTimes';
 import { formatTime } from '@/utils/time';
 import type { Band, ThemeName } from '@/types';
 
@@ -44,6 +45,9 @@ export class HudScene extends Phaser.Scene {
   private touch?: TouchControls;
   private unsubscribers: Array<() => void> = [];
   private levelId = '';
+  private parMs: number | undefined;
+  private parLabel = '';
+  private lastOverPar: boolean | undefined;
   /** Gate words in this level, in map order, and how many are open. */
   private words: string[] = [];
   private wordIndex = 0;
@@ -96,11 +100,18 @@ export class HudScene extends Phaser.Scene {
       .text(112, 28, '', { fontFamily: GAME.TERM, fontSize: '22px', color: '#dbe7ff' })
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
+    this.parMs = parFor(this.levelId);
+    this.parLabel = this.parMs === undefined ? '' : formatTime(this.parMs).replace(/\.\d$/, '');
     this.timeText = this.add
-      .text(250, 28, '', { fontFamily: GAME.TERM, fontSize: '22px', color: '#9fe8ff' })
+      .text(250, 28, '', {
+        fontFamily: GAME.TERM,
+        fontSize: this.parMs === undefined ? '22px' : '20px',
+        color: '#9fe8ff',
+      })
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
     this.lastTenths = -1;
+    this.lastOverPar = undefined;
 
     this.add
       .text(GAME.WIDTH / 2, 8, `${ch.number} · ${ch.name}`, {
@@ -224,7 +235,16 @@ export class HudScene extends Phaser.Scene {
     const tenths = Math.floor(gameState.levelTimeMs / 100);
     if (tenths !== this.lastTenths) {
       this.lastTenths = tenths;
-      this.timeText.setText(`TIME ${formatTime(gameState.levelTimeMs)}`);
+      if (this.parMs === undefined) {
+        this.timeText.setText(`TIME ${formatTime(gameState.levelTimeMs)}`);
+      } else {
+        this.timeText.setText(`TIME ${formatTime(gameState.levelTimeMs)}/${this.parLabel}`);
+        const over = gameState.levelTimeMs > this.parMs;
+        if (over !== this.lastOverPar) {
+          this.lastOverPar = over;
+          this.timeText.setColor(over ? '#8a94a6' : '#19e3d0');
+        }
+      }
     }
     const muted = isMuted();
     if (muted !== this.lastMuted) {

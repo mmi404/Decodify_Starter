@@ -2,6 +2,8 @@ import { bus } from '@/core/EventBus';
 import { CHANNELS } from '@/config/theme';
 import { getLevel } from '@/levels/worlds';
 import { session } from '@/systems/session';
+import { gameState } from '@/systems/GameState';
+import { beatsPar, parFor } from '@/data/parTimes';
 import { missingLetters, normalizeWord } from '@/systems/cipher';
 import type { DeathCause, LevelDef, ThemeName } from '@/types';
 import { askJson } from './client';
@@ -10,6 +12,7 @@ import {
   OncePerLevel,
   RateLimiter,
   cleanWord,
+  completeTapeKind,
   deathKind,
   gateWordTape,
   hintTape,
@@ -41,6 +44,7 @@ export const DJ_SYSTEM = [
   'Rules: each line is at most 60 characters. No emojis, hashtags, links, @mentions, real people, brands, songs or lyrics.',
   'Never mention controls other than: arrows or A and D to move, Space to jump, C swaps the pink and teal lanes, R restarts.',
   'If a "hint" is present, your line must keep the hint letter and its direction, only rephrase it.',
+  'For a "level_complete" event: if "beatPar" is true, celebrate beating the par time (you may mention timeSec); otherwise just sign off the level.',
   'Reply ONLY with JSON: {"lines":["...","...","..."]} with 1 to 3 alternative lines.',
 ].join('\n');
 
@@ -335,11 +339,23 @@ function onChannelDenied(p: { reason: string }): void {
 
 function onLevelComplete(p: { levelId: string; coins: number; score: number; lives: number }): void {
   // Sign-off: no spare-line cache and no delay. If the limiter refuses, `fire` plays tape.
+  // Same time the result screen shows (GameScene emits this before the result scene reads it).
+  const timeMs = gameState.levelTimeMs;
+  const parMs = parFor(p.levelId);
+  const beatPar = parMs !== undefined && beatsPar(p.levelId, timeMs);
+  const extra: Record<string, unknown> = {
+    coins: p.coins,
+    score: p.score,
+    lives: p.lives,
+    timeSec: Math.round(timeMs / 100) / 10,
+    beatPar,
+  };
+  if (parMs !== undefined) extra.parSec = parMs / 1000;
   fire({
     cacheKey: '',
     event: 'level_complete',
-    tape: pickTape('level_complete', nextSeed()),
-    extra: { coins: p.coins, score: p.score, lives: p.lives },
+    tape: pickTape(completeTapeKind(beatPar), nextSeed()),
+    extra,
   });
 }
 
