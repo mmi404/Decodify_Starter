@@ -114,9 +114,11 @@ Run `npm run check` before submitting. It verifies the Decodify name, scans `src
 ```text
 src/
   ai/dj.ts, ai/djCore.ts        Signal FM: triggers, validation, rate limits, hints
+  ai/voice.ts                   optional DJ voice (V), browser speech, offline
   core/sfx.ts, core/audioMap.ts sound and music, mute
   core/fonts.ts                 UI font loading
   data/djLines.ts               offline "tape" lines
+  data/parTimes.ts              par time per level (HUD, result star, DJ brag)
   entities/Glyph.ts, CipherGate.ts, BandBlock.ts, Checkpoint.ts
   entities/enemies/GlitchWalker.ts, StaticJammer.ts
   systems/cipher.ts, channel.ts, session.ts, blink.ts
