@@ -51,6 +51,22 @@ export class PauseScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
+    // Full controls reference, between the title and the first button (the level hint banner covers the bottom).
+    const controls = this.add
+      .text(
+        GAME.WIDTH / 2,
+        182,
+        'A/D move   SPACE jump   C flip lane   M mute   F Signal FM   V voice   ESC/P resume',
+        {
+          fontFamily: GAME.TERM,
+          fontSize: '17px',
+          color: '#b9c9dd',
+        },
+      )
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay);
+    if (controls.width > GAME.WIDTH - 40) controls.setScale((GAME.WIDTH - 40) / controls.width);
+
     this.input.keyboard?.on('keydown-ESC', () => this.resume());
     this.input.keyboard?.on('keydown-P', () => this.resume());
     this.input.keyboard?.on('keydown-R', () => this.restart());
