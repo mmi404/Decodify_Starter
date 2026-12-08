@@ -57,4 +57,21 @@ declare global {
 
 window.__DECODIFY__ = game;
 
+/**
+ * The canvas is 960x540 and the browser stretches it to fit the window.
+ * Smooth stretching blurs it, so when the stretch is a whole number of device
+ * pixels (2x at 1920x1080 full screen, 3x at 4K) draw sharp pixels instead.
+ * Other sizes keep smooth scaling so uneven pixel sizes never show.
+ */
+function applyCrispScaling(): void {
+  const canvas = game.canvas;
+  if (!canvas) return;
+  const factor = (canvas.getBoundingClientRect().width * (window.devicePixelRatio || 1)) / GAME.WIDTH;
+  const whole = Math.round(factor);
+  canvas.style.imageRendering = whole >= 2 && Math.abs(factor - whole) < 0.04 ? 'pixelated' : 'auto';
+}
+game.events.once('ready', applyCrispScaling);
+game.scale.on('resize', applyCrispScaling);
+window.addEventListener('resize', () => window.setTimeout(applyCrispScaling, 60));
+
 export default game;
