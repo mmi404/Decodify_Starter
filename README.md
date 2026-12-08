@@ -43,6 +43,7 @@ Each channel has its own backdrop, tiles, HUD accent colour and music. Level JSO
 ### Arcade shell and polish
 
 - Channel-guide Level Select, clean Orbitron and Share Tech Mono fonts with smooth scaling, a per-channel HUD (cipher word, lane indicator, Signal FM ticker).
+- Par times: every level has a target time (`src/data/parTimes.ts`). Beat it for a gold ★ on the result screen and the Level Select card. Clearing the last level shows an "All channels restored" ending with the total of your best times.
 - Title screen with CRT scanlines and INSERT COIN, a speedrun timer with best times, and an arcade **CONTINUE? 9…0** countdown with credits.
 - Sound effects for every action, a music loop per channel, and `M` to mute (remembered).
 - Game feel: a short hit-stop on stomps, landing dust, `+10` score pops, a camera kick when a gate opens, a SIGNAL RESTORED banner on the flag, and a respawn blink.
@@ -56,6 +57,7 @@ Each channel has its own backdrop, tiles, HUD accent colour and music. Level JSO
 | **Flip lane (pink and teal)** | **`C`** |
 | **Mute sound** | **`M`** (saved) |
 | **Signal FM AI on or off** | **`F`** (saved) |
+| **DJ voice on or off** (reads Signal FM lines aloud with the browser's built-in speech, works offline, silent when muted) | **`V`** (saved, off by default) |
 | Pause | `Esc` or `P` |
 | Restart level | `R` |
 | Unlock all levels (Level Select) | `U` |

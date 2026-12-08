@@ -3,6 +3,7 @@ import { GAME, SCENES } from '@/config/game';
 import { CHANNELS, resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
 import { playMusic, playSfx } from '@/core/sfx';
+import { beatsPar } from '@/data/parTimes';
 import { WORLDS } from '@/levels/worlds';
 import { formatTime } from '@/utils/time';
 import { save } from '@/systems/SaveManager';
@@ -187,7 +188,9 @@ export class LevelSelectScene extends Phaser.Scene {
         height * 0.26,
         best
           ? `best ${best.coins} coins · ${best.score} pts` +
-              (best.timeMs !== undefined ? ` · ${formatTime(best.timeMs)}` : '')
+              (best.timeMs !== undefined
+                ? ` · ${formatTime(best.timeMs)}${beatsPar(level.id, best.timeMs) ? ' ★' : ''}`
+                : '')
           : 'not played yet',
         {
           fontFamily: GAME.TERM,
@@ -197,6 +200,8 @@ export class LevelSelectScene extends Phaser.Scene {
         },
       )
       .setOrigin(0.5);
+    // Long best lines (coins, points, time, par star) shrink to fit the card.
+    if (stats.width > width - 12) stats.setScale((width - 12) / stats.width);
 
     const badge = this.add
       .text(0, height / 2 - 16, unlocked ? 'PLAY' : 'LOCKED', {

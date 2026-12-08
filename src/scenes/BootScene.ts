@@ -7,6 +7,7 @@ import { createBackground } from '@/core/background';
 import { loadPixelFonts } from '@/core/fonts';
 import { createGameTextures } from '@/core/textures';
 import { initSignalFm } from '@/ai/dj';
+import { initDjVoice } from '@/ai/voice';
 import { initAudio, isMuted, preloadAudio } from '@/core/sfx';
 import { PLAYER_SPEC } from '@/content/player';
 import { save } from '@/systems/SaveManager';
@@ -77,6 +78,7 @@ export class PreloadScene extends Phaser.Scene {
     registerAnimations(this, PLAYER_SPEC);
     initAudio(this.game);
     initSignalFm();
+    initDjVoice();
     void loadPixelFonts().then(() => this.scene.start(SCENES.TITLE));
   }
 }

@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
 import { playMusic } from '@/core/sfx';
+import { beatsPar, parFor } from '@/data/parTimes';
 import { allLevels, getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { save } from '@/systems/SaveManager';
@@ -143,11 +144,15 @@ export class ResultScene extends Phaser.Scene {
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.overlay);
 
+    const par = parFor(data.levelId);
+    const parBeaten = beatsPar(data.levelId, gameState.levelTimeMs);
+    const parSuffix =
+      par !== undefined ? `  ·  par ${formatTime(par).replace(/\.0$/, '')}${parBeaten ? ' ★' : ''}` : '';
     this.add
-      .text(GAME.WIDTH / 2, 282, `Time   ${formatTime(gameState.levelTimeMs)}`, {
+      .text(GAME.WIDTH / 2, 282, `Time   ${formatTime(gameState.levelTimeMs)}${parSuffix}`, {
         fontFamily: GAME.TERM,
         fontSize: '24px',
-        color: '#dbe7ff',
+        color: parBeaten ? '#ffd166' : '#dbe7ff',
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
