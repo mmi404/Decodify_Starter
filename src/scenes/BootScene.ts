@@ -94,6 +94,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private resetArmed = false;
+  private resetArmEvent?: Phaser.Time.TimerEvent;
   private footer!: Phaser.GameObjects.Text;
 
   constructor() {
@@ -101,6 +102,10 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.events.once('shutdown', () => {
+      this.resetArmEvent?.remove(false);
+      this.resetArmEvent = undefined;
+    });
     createBackground(this, resolveTheme('neon'), GAME.WIDTH);
 
     const centerX = GAME.WIDTH / 2;
@@ -217,13 +222,18 @@ export class TitleScene extends Phaser.Scene {
     if (!this.resetArmed) {
       this.resetArmed = true;
       this.footer.setText('Press R again to erase saved progress').setColor('#ffb4b4');
-      this.time.delayedCall(2500, () => {
+      this.resetArmEvent?.remove(false);
+      this.resetArmEvent = this.time.delayedCall(2500, () => {
         this.resetArmed = false;
+        this.resetArmEvent = undefined;
+        if (!this.sys.isActive()) return;
         this.footer.setText('Broadcast build · R R resets progress').setColor('#c9d6e8');
       });
       return;
     }
 
+    this.resetArmEvent?.remove(false);
+    this.resetArmEvent = undefined;
     save.reset();
     this.resetArmed = false;
     this.footer.setText('Progress erased.').setColor('#b7f0c8');

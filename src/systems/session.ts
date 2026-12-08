@@ -41,6 +41,17 @@ class Session {
     this.checkpoint = null;
   }
 
+  /**
+   * Hard restart from the level start (R / Pause Restart).
+   * Drops the antenna, death count, and letters. Death respawn and arcade
+   * CONTINUE still keep the checkpoint — they never call this.
+   */
+  restartLevel(): void {
+    this.checkpoint = null;
+    this.deaths = 0;
+    this.glyphs = [];
+  }
+
   setCheckpoint(cp: Checkpoint): void {
     this.checkpoint = { ...cp, glyphs: [...cp.glyphs] };
   }

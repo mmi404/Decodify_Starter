@@ -20,6 +20,8 @@ export const TEX = {
   glitchWalker: 'glitch-walker',
   jammer: 'jammer',
   npc: 'npc',
+  /** Signal FM host (2×32 idle frames) for the Channel Guide booth. */
+  dj: 'dj-nibble',
   coin: 'coin',
   goal: 'goal',
   spring: 'spring',
@@ -275,6 +277,83 @@ function drawNpc(ctx: Ctx): void {
   ctx.fill();
   rounded(ctx, 18, 26, 6, 4, 2);
   ctx.fill();
+}
+
+/** Two 32×32 frames: idle bob for DJ Nibble (headphones + mic). */
+function drawDj(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 64, 32);
+  const frame = (ox: number, bob: number) => {
+    // mic stand
+    ctx.fillStyle = '#9fb4cc';
+    ctx.fillRect(ox + 25, 14 + bob, 2, 12);
+    circle(ctx, ox + 26, 13 + bob, 3);
+    ctx.fillStyle = '#ff3d8b';
+    ctx.fill();
+
+    // headphones band
+    ctx.strokeStyle = '#19e3d0';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(ox + 16, 12 + bob, 9, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.stroke();
+    ctx.fillStyle = '#2b1b4f';
+    rounded(ctx, ox + 5, 10 + bob, 5, 8, 2);
+    ctx.fill();
+    rounded(ctx, ox + 22, 10 + bob, 5, 8, 2);
+    ctx.fill();
+    ctx.fillStyle = '#19e3d0';
+    rounded(ctx, ox + 6, 11 + bob, 3, 6, 1);
+    ctx.fill();
+    rounded(ctx, ox + 23, 11 + bob, 3, 6, 1);
+    ctx.fill();
+
+    // jacket / body
+    ctx.fillStyle = '#2b1b4f';
+    rounded(ctx, ox + 8, 12 + bob, 16, 16, 6);
+    ctx.fill();
+    // pink accent scarf
+    ctx.fillStyle = '#ff3d8b';
+    rounded(ctx, ox + 10, 18 + bob, 12, 3, 1);
+    ctx.fill();
+    // gold badge
+    ctx.fillStyle = '#ffc857';
+    rounded(ctx, ox + 13, 22 + bob, 6, 3, 1);
+    ctx.fill();
+
+    // face
+    ctx.fillStyle = '#f7a83c';
+    rounded(ctx, ox + 10, 8 + bob, 12, 10, 5);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    circle(ctx, ox + 13, 12 + bob, 2.2);
+    ctx.fill();
+    circle(ctx, ox + 19, 12 + bob, 2.2);
+    ctx.fill();
+    ctx.fillStyle = '#241a12';
+    circle(ctx, ox + 13.5, 12.4 + bob, 1);
+    ctx.fill();
+    circle(ctx, ox + 19.5, 12.4 + bob, 1);
+    ctx.fill();
+
+    // teal cap
+    ctx.fillStyle = '#19e3d0';
+    rounded(ctx, ox + 9, 4 + bob, 14, 5, 3);
+    ctx.fill();
+    // antenna tip
+    ctx.fillStyle = '#ff3d8b';
+    ctx.fillRect(ox + 21, bob, 2, 2);
+    ctx.fillStyle = '#241a12';
+    ctx.fillRect(ox + 21, 2 + bob, 1, 3);
+
+    // feet
+    ctx.fillStyle = '#1a1030';
+    rounded(ctx, ox + 9, 27 + bob, 6, 3, 1);
+    ctx.fill();
+    rounded(ctx, ox + 17, 27 + bob, 6, 3, 1);
+    ctx.fill();
+  };
+  frame(0, 0);
+  frame(32, 1);
 }
 
 function drawWalker(ctx: Ctx): void {
@@ -534,6 +613,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.coin, 24, 24, drawCoin);
   makeCanvas(scene, TEX.goal, 32, 96, drawGoal);
   makeCanvas(scene, TEX.npc, 32, 32, drawNpc);
+  makeCanvas(scene, TEX.dj, 64, 32, drawDj);
   makeCanvas(scene, TEX.walker, 64, 32, drawWalker);
   makeCanvas(scene, TEX.glitchWalker, 64, 32, drawGlitchWalker);
   makeCanvas(scene, TEX.jammer, 96, 32, drawJammer);
@@ -549,6 +629,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
   });
   addStripFrames(scene, TEX.hero, HERO_FRAME_COUNT, HERO_FRAME_SIZE);
 
+  addStripFrames(scene, TEX.dj, 2, 32);
   addStripFrames(scene, TEX.walker, 2, 32);
   addStripFrames(scene, TEX.glitchWalker, 2, 32);
   addStripFrames(scene, TEX.jammer, 3, 32);

@@ -3,8 +3,8 @@
  *
  * The default target is FreeLLMAPI (https://freellmapi.co) at
  * `http://localhost:3001/v1`, or any OpenAI-compatible endpoint set via
- * `.env.local`. Nothing imports this module by default, so the starter stays
- * fully offline unless you wire it in.
+ * `.env.local`. Signal FM (`src/ai/dj.ts`) calls this through the Vite `/llm`
+ * proxy; without a key or gateway the game stays on authored tape lines.
  *
  * OpenAI: put `OPENAI_API_KEY=...` in `.env.local` (no `VITE_` prefix). The Vite
  * dev proxy adds it server-side, so the key never reaches the browser bundle.

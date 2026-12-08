@@ -1,109 +1,142 @@
 import Phaser from 'phaser';
-import { GAME, SCENES } from '@/config/game';
+import { DEPTH, GAME, SCENES } from '@/config/game';
 import { CHANNELS, resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
 import { playMusic, playSfx } from '@/core/sfx';
 import { beatsPar } from '@/data/parTimes';
+import { TEX } from '@/core/textures';
+import { tipForLevel } from '@/data/guideTips';
 import { WORLDS } from '@/levels/worlds';
 import { formatTime } from '@/utils/time';
 import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
 import { session } from '@/systems/session';
+import { addCrtOverlay } from '@/ui/crt';
 import type { LevelDef } from '@/types';
 
 interface Card {
   level: LevelDef;
   container: Phaser.GameObjects.Container;
   frame: Phaser.GameObjects.Rectangle;
+  glow: Phaser.GameObjects.Rectangle;
   accent: number;
   row: number;
   col: number;
   locked: boolean;
 }
 
-const ROWS_TOP = 120;
+/** Cards sit in the left band; DJ booth owns the right ~220px. */
+const GUIDE_LEFT = 24;
+const GUIDE_WIDTH = 700;
+const BOOTH_X = 820;
+const ROWS_TOP = 108;
 const ROWS_HEIGHT = 360;
-const CARD_GAP = 20;
+const CARD_GAP = 14;
 
 /**
- * Level select, styled as a TV channel guide. Every world is a row of cards,
- * locked levels are dimmed, and progression is read from the save file.
+ * Level select, styled as a TV channel guide with DJ Nibble coaching
+ * from the Signal FM booth.
  */
 export class LevelSelectScene extends Phaser.Scene {
   private cards: Card[] = [];
   private selected = 0;
+  private starting = false;
+  private tipHeadline!: Phaser.GameObjects.Text;
+  private tipStatus!: Phaser.GameObjects.Text;
+  private tipBody!: Phaser.GameObjects.Text;
+  private tipPanel!: Phaser.GameObjects.Container;
 
   constructor() {
     super(SCENES.LEVEL_SELECT);
   }
 
   create(): void {
-    // The scene restarts on "U", so reset per-run state here, not in field initialisers.
     this.cards = [];
     this.selected = 0;
+    this.starting = false;
     playMusic('music_menu');
 
     createBackground(this, resolveTheme('neon'), GAME.WIDTH);
+    addCrtOverlay(this);
 
+    // Soft left glass for the card grid
     this.add
       .rectangle(
-        GAME.WIDTH / 2,
+        GUIDE_LEFT + GUIDE_WIDTH / 2,
         ROWS_TOP + ROWS_HEIGHT / 2 - 4,
-        920,
-        ROWS_HEIGHT + 24,
-        0x0b0716,
-        0.55,
+        GUIDE_WIDTH + 16,
+        ROWS_HEIGHT + 28,
+        0x08051a,
+        0.72,
       )
-      .setScrollFactor(0);
+      .setStrokeStyle(1, 0xff3d8b, 0.35)
+      .setScrollFactor(0)
+      .setDepth(DEPTH.background + 1);
 
     this.add
-      .text(GAME.WIDTH / 2, 48, 'CHANNEL GUIDE', {
+      .text(GUIDE_LEFT + GUIDE_WIDTH / 2, 36, 'CHANNEL GUIDE', {
         fontFamily: GAME.PIXEL,
-        fontSize: '28px',
-        color: '#ffffff',
+        fontSize: '30px',
+        color: '#f8f4ff',
         stroke: '#ff3d8b',
-        strokeThickness: 6,
+        strokeThickness: 7,
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay);
 
     this.add
-      .text(GAME.WIDTH / 2, 84, 'Clear a channel to tune the next one', {
+      .text(GUIDE_LEFT + GUIDE_WIDTH / 2, 72, 'Tune a dead broadcast', {
         fontFamily: GAME.TERM,
-        fontSize: '22px',
+        fontSize: '18px',
         color: '#19e3d0',
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay);
 
     const rowHeight = Math.min(190, ROWS_HEIGHT / Math.max(1, WORLDS.length));
     WORLDS.forEach((world, worldIndex) => {
       const rowTop = ROWS_TOP + worldIndex * rowHeight;
       this.add
-        .text(GAME.WIDTH / 2, rowTop + 8, world.name.toUpperCase(), {
+        .text(GUIDE_LEFT + GUIDE_WIDTH / 2, rowTop + 4, world.name.toUpperCase(), {
           fontFamily: GAME.PIXEL,
-          fontSize: '12px',
+          fontSize: '11px',
           color: '#ffc857',
         })
-        .setOrigin(0.5, 0);
+        .setOrigin(0.5, 0)
+        .setDepth(DEPTH.overlay);
 
       const count = world.levels.length;
-      const width = Math.min(200, (900 - CARD_GAP * (count - 1)) / count);
-      const height = Math.min(130, rowHeight - 38);
+      const width = Math.min(168, (GUIDE_WIDTH - 24 - CARD_GAP * (count - 1)) / count);
+      const height = Math.min(124, rowHeight - 36);
       const total = count * width + (count - 1) * CARD_GAP;
-      const cardY = rowTop + 32 + height / 2;
+      const cardY = rowTop + 28 + height / 2;
       world.levels.forEach((level, col) => {
-        const x = GAME.WIDTH / 2 - total / 2 + width / 2 + col * (width + CARD_GAP);
+        const x = GUIDE_LEFT + GUIDE_WIDTH / 2 - total / 2 + width / 2 + col * (width + CARD_GAP);
         this.createCard(level, worldIndex, col, x, cardY, width, height);
       });
     });
 
+    this.buildDjBooth();
+
+    this.add
+      .rectangle(GAME.WIDTH / 2, GAME.HEIGHT - 22, GAME.WIDTH, 36, 0x05020e, 0.88)
+      .setDepth(DEPTH.overlay);
+
     this.add
       .text(
         GAME.WIDTH / 2,
-        GAME.HEIGHT - 26,
-        '← → ↑ ↓ select   ENTER play   1-9 quick play   U unlock all   ESC back',
-        { fontFamily: GAME.TERM, fontSize: '18px', color: '#dbe7ff' },
+        GAME.HEIGHT - 22,
+        '← → ↑ ↓ select    ENTER play    1-9 quick play    U unlock all    ESC back',
+        {
+          fontFamily: GAME.TERM,
+          fontSize: '15px',
+          color: '#eaf3ff',
+          stroke: '#05020e',
+          strokeThickness: 4,
+        },
       )
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay);
 
     this.select(0);
 
@@ -114,14 +147,17 @@ export class LevelSelectScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ENTER', () => this.startSelected());
     this.input.keyboard?.on('keydown-SPACE', () => this.startSelected());
     this.input.keyboard?.on('keydown-U', () => {
+      if (this.starting) return;
       save.unlockAll(WORLDS.flatMap((w) => w.levels.map((l) => l.id)));
       this.scene.restart();
     });
     this.input.keyboard?.on('keydown-ESC', () => {
+      if (this.starting) return;
       playSfx('sfx_back', 0.4);
       this.scene.start(SCENES.TITLE);
     });
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
+      if (this.starting) return;
       const match = /^Digit([1-9])$/.exec(event.code);
       if (!match) return;
       const index = Number(match[1]) - 1;
@@ -131,6 +167,124 @@ export class LevelSelectScene extends Phaser.Scene {
       }
     });
     this.cameras.main.fadeIn(220, 0, 0, 0);
+  }
+
+  private buildDjBooth(): void {
+    const boothW = 200;
+    const boothH = 400;
+    const bx = BOOTH_X;
+    const by = GAME.HEIGHT / 2 + 8;
+
+    const panel = this.add
+      .rectangle(0, 0, boothW, boothH, 0x100828, 0.92)
+      .setStrokeStyle(2, 0x19e3d0, 0.55);
+
+    const header = this.add
+      .text(0, -boothH / 2 + 18, 'ON AIR', {
+        fontFamily: GAME.PIXEL,
+        fontSize: '10px',
+        color: '#ff3d8b',
+      })
+      .setOrigin(0.5);
+
+    const liveDot = this.add.circle(-34, -boothH / 2 + 18, 4, 0xff3d8b, 1);
+    this.tweens.add({
+      targets: liveDot,
+      alpha: 0.25,
+      duration: 550,
+      yoyo: true,
+      repeat: -1,
+    });
+
+    if (!this.anims.exists('dj-idle')) {
+      this.anims.create({
+        key: 'dj-idle',
+        frames: this.anims.generateFrameNumbers(TEX.dj, { start: 0, end: 1 }),
+        frameRate: 3,
+        repeat: -1,
+      });
+    }
+
+    const dj = this.add.sprite(0, -88, TEX.dj, 0).setScale(3.2);
+    dj.play('dj-idle');
+    this.tweens.add({
+      targets: dj,
+      y: -92,
+      duration: 900,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+
+    const nameplate = this.add
+      .text(0, -18, 'DJ NIBBLE', {
+        fontFamily: GAME.PIXEL,
+        fontSize: '12px',
+        color: '#ffffff',
+        stroke: '#2b1b4f',
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5);
+
+    const station = this.add
+      .text(0, 2, 'SIGNAL FM', {
+        fontFamily: GAME.TERM,
+        fontSize: '14px',
+        color: '#19e3d0',
+      })
+      .setOrigin(0.5);
+
+    this.tipHeadline = this.add
+      .text(0, 28, '', {
+        fontFamily: GAME.PIXEL,
+        fontSize: '10px',
+        color: '#ffc857',
+        align: 'center',
+        wordWrap: { width: boothW - 28 },
+      })
+      .setOrigin(0.5, 0);
+
+    this.tipStatus = this.add
+      .text(0, 48, '', {
+        fontFamily: GAME.PIXEL,
+        fontSize: '11px',
+        color: '#ff8fa3',
+        align: 'center',
+      })
+      .setOrigin(0.5, 0);
+
+    this.tipBody = this.add
+      .text(0, 70, '', {
+        fontFamily: GAME.TERM,
+        fontSize: '13px',
+        color: '#eaf3ff',
+        align: 'center',
+        lineSpacing: 8,
+        wordWrap: { width: boothW - 28 },
+      })
+      .setOrigin(0.5, 0);
+
+    this.tipPanel = this.add
+      .container(bx, by, [
+        panel,
+        liveDot,
+        header,
+        dj,
+        nameplate,
+        station,
+        this.tipHeadline,
+        this.tipStatus,
+        this.tipBody,
+      ])
+      .setDepth(DEPTH.overlay);
+
+    this.tipPanel.setAlpha(0);
+    this.tweens.add({
+      targets: this.tipPanel,
+      alpha: 1,
+      duration: 420,
+      ease: 'Sine.easeOut',
+    });
   }
 
   private createCard(
@@ -144,58 +298,63 @@ export class LevelSelectScene extends Phaser.Scene {
   ): void {
     const unlocked = save.isUnlocked(level.id);
     const channel = CHANNELS[level.theme ?? 'meadow'];
-    const dim = unlocked ? 1 : 0.5;
+    const dim = unlocked ? 1 : 0.42;
 
-    const frame = this.add.rectangle(0, 0, width, height, 0x16102b, 0.94).setOrigin(0.5);
-    frame.setStrokeStyle(2, 0xffffff, 0.2);
+    const glow = this.add
+      .rectangle(0, 0, width + 8, height + 8, channel.accent, 0)
+      .setOrigin(0.5);
+
+    const frame = this.add.rectangle(0, 0, width, height, 0x140c2c, 0.96).setOrigin(0.5);
+    frame.setStrokeStyle(2, 0xffffff, 0.18);
 
     const strip = this.add
-      .rectangle(0, -height / 2 + 2, width, 4, channel.accent, unlocked ? 1 : 0.35)
+      .rectangle(0, -height / 2 + 2, width, 5, channel.accent, unlocked ? 1 : 0.3)
       .setOrigin(0.5);
 
     const label = this.add
-      .text(-width / 2 + 8, -height / 2 + 9, `${channel.number} · ${level.id}`, {
+      .text(-width / 2 + 8, -height / 2 + 10, `${channel.number} · ${level.id}`, {
         fontFamily: GAME.TERM,
-        fontSize: '18px',
+        fontSize: '15px',
         color: channel.accentCss,
       })
       .setOrigin(0, 0)
       .setAlpha(dim);
 
     const name = this.add
-      .text(0, -height * 0.16, level.name, {
+      .text(0, -height * 0.14, level.name, {
         fontFamily: GAME.PIXEL,
-        fontSize: '12px',
-        color: unlocked ? '#ffffff' : '#7d8ea6',
+        fontSize: '11px',
+        color: unlocked ? '#ffffff' : '#6a7a90',
         align: 'center',
-        lineSpacing: 4,
-        wordWrap: { width: width - 24 },
+        lineSpacing: 3,
+        wordWrap: { width: width - 20 },
       })
       .setOrigin(0.5);
 
     const channelName = this.add
-      .text(0, height * 0.1, channel.name, {
+      .text(0, height * 0.12, channel.name, {
         fontFamily: GAME.TERM,
-        fontSize: '16px',
-        color: '#9fb4cc',
+        fontSize: '13px',
+        color: unlocked ? '#a8bdd4' : '#5a6a80',
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setAlpha(dim);
 
     const best = save.bestFor(level.id);
     const stats = this.add
       .text(
         0,
-        height * 0.26,
+        height * 0.3,
         best
-          ? `best ${best.coins} coins · ${best.score} pts` +
+          ? `best ${best.coins}c · ${best.score}` +
               (best.timeMs !== undefined
                 ? ` · ${formatTime(best.timeMs)}${beatsPar(level.id, best.timeMs) ? ' ★' : ''}`
                 : '')
           : 'not played yet',
         {
           fontFamily: GAME.TERM,
-          fontSize: '16px',
-          color: '#b9c9dd',
+          fontSize: '12px',
+          color: unlocked ? '#b9c9dd' : '#556274',
           align: 'center',
         },
       )
@@ -204,7 +363,7 @@ export class LevelSelectScene extends Phaser.Scene {
     if (stats.width > width - 12) stats.setScale((width - 12) / stats.width);
 
     const badge = this.add
-      .text(0, height / 2 - 16, unlocked ? 'PLAY' : 'LOCKED', {
+      .text(0, height / 2 - 14, unlocked ? 'PLAY' : 'LOCKED', {
         fontFamily: GAME.PIXEL,
         fontSize: '10px',
         color: unlocked ? '#7ef2d0' : '#c98a8a',
@@ -212,6 +371,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const container = this.add.container(x, y, [
+      glow,
       frame,
       strip,
       label,
@@ -221,11 +381,15 @@ export class LevelSelectScene extends Phaser.Scene {
       badge,
     ]);
     container.setSize(width, height);
+    container.setDepth(DEPTH.overlay);
     container.setInteractive({ useHandCursor: true });
 
     const cardIndex = this.cards.length;
-    container.on('pointerover', () => this.select(cardIndex));
+    container.on('pointerover', () => {
+      if (!this.starting) this.select(cardIndex);
+    });
     container.on('pointerdown', () => {
+      if (this.starting) return;
       this.select(cardIndex);
       this.startSelected();
     });
@@ -234,6 +398,7 @@ export class LevelSelectScene extends Phaser.Scene {
       level,
       container,
       frame,
+      glow,
       accent: channel.accent,
       row,
       col,
@@ -242,29 +407,56 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   private select(index: number): void {
-    if (this.cards.length === 0) return;
+    if (this.cards.length === 0 || this.starting) return;
     this.selected = (index + this.cards.length) % this.cards.length;
     this.cards.forEach((card, i) => {
       const active = i === this.selected;
-      card.frame.setStrokeStyle(active ? 3 : 2, active ? card.accent : 0xffffff, active ? 1 : 0.2);
-      card.frame.setFillStyle(active ? 0x241a45 : 0x16102b, 0.94);
+      card.frame.setStrokeStyle(active ? 3 : 2, active ? card.accent : 0xffffff, active ? 1 : 0.16);
+      card.frame.setFillStyle(active ? 0x241a45 : 0x140c2c, 0.96);
+      card.glow.setFillStyle(card.accent, active ? 0.18 : 0);
       this.tweens.killTweensOf(card.container);
       this.tweens.add({
         targets: card.container,
-        scale: active ? 1.04 : 1,
-        duration: 120,
+        scale: active ? 1.06 : 1,
+        duration: 140,
         ease: 'Sine.easeOut',
       });
+    });
+    this.refreshTip();
+  }
+
+  private refreshTip(): void {
+    const card = this.cards[this.selected];
+    if (!card || !this.tipHeadline || !this.tipBody || !this.tipStatus) return;
+    const tip = tipForLevel(card.level.id, card.locked);
+    this.tweens.killTweensOf([this.tipHeadline, this.tipStatus, this.tipBody]);
+    this.tipHeadline.setAlpha(0);
+    this.tipStatus.setAlpha(0);
+    this.tipBody.setAlpha(0);
+    this.tipHeadline.setText(tip.headline.toUpperCase());
+    this.tipStatus.setText(tip.status ?? '');
+    this.tipStatus.setVisible(Boolean(tip.status));
+    // Keep the coaching block clear of a 1- or 2-line headline.
+    const bodyY = tip.status ? 70 : 52;
+    this.tipBody.setY(bodyY);
+    this.tipBody.setText(tip.lines.join('\n'));
+    this.tweens.add({
+      targets: [this.tipHeadline, this.tipStatus, this.tipBody],
+      alpha: 1,
+      duration: 180,
+      ease: 'Sine.easeOut',
     });
   }
 
   private move(delta: number): void {
+    if (this.starting) return;
     playSfx('sfx_click', 0.3);
     this.select(this.selected + delta);
   }
 
   /** Jump to the card in the previous/next row with the nearest column. */
   private moveRow(delta: number): void {
+    if (this.starting) return;
     const current = this.cards[this.selected];
     if (!current) return;
     const targetRow = current.row + delta;
@@ -285,6 +477,7 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   private startSelected(): void {
+    if (this.starting) return;
     const card = this.cards[this.selected];
     if (!card) return;
 
@@ -294,9 +487,82 @@ export class LevelSelectScene extends Phaser.Scene {
       return;
     }
 
+    this.starting = true;
     playSfx('sfx_confirm', 0.5);
-    session.reset();
-    gameState.startRun(card.level.id);
-    this.scene.start(SCENES.GAME, { levelId: card.level.id });
+    playSfx('sfx_static', 0.35);
+
+    const channel = CHANNELS[card.level.theme ?? 'meadow'];
+    const overlay = this.add
+      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x05020e, 1)
+      .setOrigin(0)
+      .setAlpha(0)
+      .setDepth(DEPTH.overlay + 20)
+      .setScrollFactor(0);
+
+    const tuneLabel = this.add
+      .text(GAME.WIDTH / 2, GAME.HEIGHT / 2 - 28, 'TUNING…', {
+        fontFamily: GAME.PIXEL,
+        fontSize: '28px',
+        color: '#ffffff',
+        stroke: '#ff3d8b',
+        strokeThickness: 6,
+      })
+      .setOrigin(0.5)
+      .setAlpha(0)
+      .setDepth(DEPTH.overlay + 21);
+
+    const chLabel = this.add
+      .text(
+        GAME.WIDTH / 2,
+        GAME.HEIGHT / 2 + 16,
+        `${channel.number}  ·  ${card.level.name.toUpperCase()}`,
+        {
+          fontFamily: GAME.TERM,
+          fontSize: '20px',
+          color: channel.accentCss,
+        },
+      )
+      .setOrigin(0.5)
+      .setAlpha(0)
+      .setDepth(DEPTH.overlay + 21);
+
+    const scan = this.add
+      .rectangle(0, -40, GAME.WIDTH, 48, 0xffffff, 0.08)
+      .setOrigin(0, 0)
+      .setDepth(DEPTH.overlay + 22)
+      .setScrollFactor(0);
+
+    this.tweens.add({
+      targets: overlay,
+      alpha: 0.82,
+      duration: 280,
+      ease: 'Sine.easeOut',
+    });
+    this.tweens.add({
+      targets: [tuneLabel, chLabel],
+      alpha: 1,
+      duration: 240,
+      delay: 80,
+    });
+    this.tweens.add({
+      targets: scan,
+      y: GAME.HEIGHT + 20,
+      duration: 520,
+      ease: 'Linear',
+    });
+    this.tweens.add({
+      targets: tuneLabel,
+      scale: 1.08,
+      duration: 160,
+      yoyo: true,
+      repeat: 2,
+    });
+
+    this.cameras.main.fadeOut(420, 8, 4, 20);
+    this.time.delayedCall(620, () => {
+      session.reset();
+      gameState.startRun(card.level.id);
+      this.scene.start(SCENES.GAME, { levelId: card.level.id });
+    });
   }
 }

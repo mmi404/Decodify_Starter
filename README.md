@@ -33,7 +33,7 @@ Each channel has its own backdrop, tiles, HUD accent colour and music. Level JSO
 
 - **Cipher Gates.** Floating letters (`glyph`) spell the word on a gate (`gate.cipher`). The HUD shows the next word with collected letters lit; the gate slides open when the word can be spelled. Letters are not used up, so `CODE` and `DECODE` share letters. The level validator rejects a gate whose word cannot be spelled from the level's letters. Code: `src/systems/cipher.ts`, `src/entities/Glyph.ts`, `src/entities/CipherGate.ts`.
 - **Channel Flip.** Press **`C`** to swap which lane is solid: pink (A) or teal (B) blocks (`block.band`). The other lane becomes a ghost you pass through. A flip is refused with **BLOCKED** if a block would appear inside you, so you can never be crushed or stuck. Code: `src/systems/channel.ts`, `src/entities/BandBlock.ts`.
-- **Relay antennas (checkpoints).** Touch an antenna (`checkpoint`) and it lights up: SIGNAL SAVED. After a death, or after an arcade CONTINUE, you respawn there with the letters, lane and level time you had when you touched it. Night Drive has one, Lag Spike has two. Code: `src/entities/Checkpoint.ts`, `src/systems/session.ts`.
+- **Relay antennas (checkpoints).** Touch an antenna (`checkpoint`) and it lights up: SIGNAL SAVED. After a death, or after an arcade CONTINUE, you respawn there with the letters, lane and level time you had when you touched it. Night Drive has one; Lag Spike and Rewind have two each. Pressing **`R`** (or Pause → Restart) clears the antenna and starts the level from the beginning. Code: `src/entities/Checkpoint.ts`, `src/systems/session.ts`.
 
 ### New enemies
 
@@ -42,7 +42,7 @@ Each channel has its own backdrop, tiles, HUD accent colour and music. Level JSO
 
 ### Arcade shell and polish
 
-- Channel-guide Level Select, clean Orbitron and Share Tech Mono fonts with smooth scaling, a per-channel HUD (cipher word, lane indicator, Signal FM ticker).
+- Channel-guide Level Select with a Signal FM booth where **DJ Nibble** coaches you on the selected channel, a CRT tuning transition into play, Orbitron / Share Tech Mono fonts, and a per-channel HUD (cipher word, lane indicator, Signal FM ticker).
 - Par times: every level has a target time (`src/data/parTimes.ts`). Beat it for a gold ★ on the result screen and the Level Select card. Clearing the last level shows an "All channels restored" ending with the total of your best times.
 - Title screen with CRT scanlines and INSERT COIN, a speedrun timer with best times, and an arcade **CONTINUE? 9…0** countdown with credits.
 - Sound effects for every action, a music loop per channel, and `M` to mute (remembered).
@@ -59,7 +59,8 @@ Each channel has its own backdrop, tiles, HUD accent colour and music. Level JSO
 | **Signal FM AI on or off** | **`F`** (saved) |
 | **DJ voice on or off** (reads Signal FM lines aloud with the browser's built-in speech, works offline, silent when muted) | **`V`** (saved, off by default) |
 | Pause | `Esc` or `P` |
-| Restart level | `R` |
+| Restart level | `R` (clears checkpoint; starts from the beginning) |
+| Quit to Level Select | `Q` (from Pause) |
 | Unlock all levels (Level Select) | `U` |
 | Tuning panel | `~` (backtick) |
 | Erase saved progress | `R` twice on the title screen |

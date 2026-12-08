@@ -88,4 +88,27 @@ describe('session checkpoint', () => {
     session.enterLevel('2-2');
     expect(session.checkpoint).toBeNull();
   });
+
+  it('restartLevel drops the antenna, deaths, and letters but keeps the level id', () => {
+    session.enterLevel('2-3');
+    session.setCheckpoint(cp);
+    session.addGlyph('C');
+    session.recordDeath();
+    session.recordDeath();
+
+    session.restartLevel();
+
+    expect(session.levelId).toBe('2-3');
+    expect(session.checkpoint).toBeNull();
+    expect(session.deaths).toBe(0);
+    expect(session.glyphs).toEqual([]);
+  });
+
+  it('enterLevel after restartLevel still keeps a fresh checkpoint for death/CONTINUE', () => {
+    session.enterLevel('2-3');
+    session.restartLevel();
+    session.setCheckpoint(cp);
+    session.enterLevel('2-3');
+    expect(session.checkpoint?.x).toBe(74);
+  });
 });

@@ -6,6 +6,7 @@ import { beatsPar, parFor } from '@/data/parTimes';
 import { allLevels, getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { save } from '@/systems/SaveManager';
+import { session } from '@/systems/session';
 import { Button } from '@/ui/Button';
 import { addCrtOverlay } from '@/ui/crt';
 import { formatTime } from '@/utils/time';
@@ -16,6 +17,7 @@ export class ResultScene extends Phaser.Scene {
   private result!: RunResult;
   private countdownEvent?: Phaser.Time.TimerEvent;
   private exitEvent?: Phaser.Time.TimerEvent;
+  private musicEvent?: Phaser.Time.TimerEvent;
   private leaving = false;
   private countdownValue = 9;
   private headingText?: Phaser.GameObjects.Text;
@@ -50,7 +52,7 @@ export class ResultScene extends Phaser.Scene {
 
     if (complete) {
       this.createComplete(data, level?.name ?? data.levelId, next?.id, next?.name, best);
-      this.time.delayedCall(1800, () => playMusic('music_menu'));
+      this.musicEvent = this.time.delayedCall(1800, () => playMusic('music_menu'));
     } else {
       this.createGameOver(data);
     }
@@ -377,6 +379,8 @@ export class ResultScene extends Phaser.Scene {
     this.clearCountdownOnly();
     this.exitEvent?.remove(false);
     this.exitEvent = undefined;
+    this.musicEvent?.remove(false);
+    this.musicEvent = undefined;
     this.resetTextRefs();
   }
 
@@ -388,6 +392,7 @@ export class ResultScene extends Phaser.Scene {
 
   private retry(): void {
     this.clearTimers();
+    session.restartLevel();
     gameState.startRun(this.result.levelId);
     this.scene.start(SCENES.GAME, { levelId: this.result.levelId });
   }

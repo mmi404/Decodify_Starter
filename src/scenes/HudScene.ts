@@ -186,18 +186,20 @@ export class HudScene extends Phaser.Scene {
       .setAlpha(0);
 
     /* ------------------------------------------------------------ toast */
+    // Sit just above the Signal FM bar so level hints do not cover the stage.
     this.toast = this.add
-      .text(GAME.WIDTH / 2, GAME.HEIGHT - 80, '', {
+      .text(GAME.WIDTH / 2, GAME.HEIGHT - 52, '', {
         fontFamily: GAME.TERM,
-        fontSize: '22px',
+        fontSize: '18px',
         color: '#ffffff',
-        backgroundColor: '#0b0716cc',
+        backgroundColor: '#0b0716ee',
         padding: { x: 14, y: 6 },
         align: 'center',
-        wordWrap: { width: 640 },
+        wordWrap: { width: 720 },
       })
-      .setOrigin(0.5)
-      .setDepth(DEPTH.hud)
+      .setOrigin(0.5, 1)
+      .setScrollFactor(0)
+      .setDepth(DEPTH.hud + 2)
       .setAlpha(0);
 
     this.refreshStats();
