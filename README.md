@@ -71,6 +71,7 @@ DJ Nibble comments on your run in a ticker at the bottom of the screen: when a c
 
 - **Live:** requests go to an OpenAI-compatible `/v1/chat/completions` endpoint through the Vite dev proxy (`/llm`). The model returns JSON (`{"lines": [...]}`); every line is validated (at most 70 characters, no links, no mentions, ASCII only) before it is shown with a **LIVE** badge.
 - **Never blocks the game:** requests run in the background with an 8 s timeout, at most one in flight, at least 6 s apart, at most 12 per level, and a 30 s back-off after a failure. Replies for an old level are dropped.
+- **Hosted build:** `.github/workflows/pages.yml` publishes the game to GitHub Pages on every push to `main`. A static site has no server to hold a key, so there Signal FM plays its TAPE lines; live AI runs with `npm run dev` and a key in `.env.local`.
 - **Offline fallback:** if the AI is off (`F`), unreachable, slow, or returns anything invalid, the same moment shows a pre-written line from `src/data/djLines.ts` with a **TAPE** badge. The game starts, plays and finishes the same with the network unplugged.
 - **Keys:** never in `src/` or any `VITE_` variable. For OpenAI, put `OPENAI_API_KEY=...` in `.env.local` (git-ignored); the dev proxy adds the `Authorization` header on the server side, so the key never reaches the browser bundle. Set `VITE_AI_MODEL` to your model name. A FreeLLMAPI gateway also works through `FREELLMAPI_URL` (see `.env.example`).
 
