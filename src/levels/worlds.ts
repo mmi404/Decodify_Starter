@@ -7,6 +7,13 @@ import level16 from './channel1/1-6.json';
 import level17 from './channel1/1-7.json';
 import level18 from './channel1/1-8.json';
 import level21 from './channel2/2-1.json';
+import level22 from './channel2/2-2.json';
+import level23 from './channel2/2-3.json';
+import level24 from './channel2/2-4.json';
+import level25 from './channel2/2-5.json';
+import level26 from './channel2/2-6.json';
+import level27 from './channel2/2-7.json';
+import level28 from './channel2/2-8.json';
 import level31 from './channel3/3-1.json';
 import level41 from './channel4/4-1.json';
 import { CHANNEL_LIST, SLOTS_PER_CHANNEL, type Channel } from '@/channels/channels';
@@ -58,8 +65,18 @@ const CHANNEL_LEVELS: Record<number, LevelDef[]> = {
     level17 as unknown as LevelDef,
     level18 as unknown as LevelDef,
   ],
-  // CH 02 Neon Dusk Strip.
-  2: [level21 as unknown as LevelDef],
+  // CH 02 Neon Dusk Strip: the lane tutorial, then the seven levels that
+  // introduce the Prism Shard, the Twin Drone and the Null Wall.
+  2: [
+    level21 as unknown as LevelDef,
+    level22 as unknown as LevelDef,
+    level23 as unknown as LevelDef,
+    level24 as unknown as LevelDef,
+    level25 as unknown as LevelDef,
+    level26 as unknown as LevelDef,
+    level27 as unknown as LevelDef,
+    level28 as unknown as LevelDef,
+  ],
   // CH 03 Chromatic Lag.
   3: [level31 as unknown as LevelDef],
   // CH 04 VHS Rewind.

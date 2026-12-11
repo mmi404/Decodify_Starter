@@ -91,11 +91,17 @@ const MECHANIC_PATTERNS: Array<{ mechanic: Mechanic; pattern: RegExp }> = [
   },
   {
     mechanic: 'charger',
-    // "drone" is plural-tolerant, and "charge drone" is too, so a line that
-    // says "Charge drones do not walk" still points at the Charger. "Charge
-    // up with the signal cell" must not match: there "charge" is the cell.
+    // The Charger is the Green Glass *dash* drone. "drone" on its own is
+    // ambiguous: Neon Dusk has a twin drone too, so a line about armoured
+    // drones is not about the Charger.
+    //
+    // The dash wording is unambiguous and always counts. The bare "drone"
+    // only counts when the words right next to it say nothing about shells,
+    // armour or twins: those words mark a line as being about the Twin
+    // Drone. "twin drones" is rejected by the lookbehind, and "drones are
+    // armoured" by the lookahead.
     pattern:
-      /\bchargers?\b|\bcharge[-\s]drones?\b|\bdash[-\s]drones?\b|\bdrones?\b|\bdash(?:es|ing)?\s+at\s+you\b/i,
+      /\bchargers?\b|\bcharge[-\s]drones?\b|\bdash[-\s]drones?\b|\bdash(?:es|ing)?\s+at\s+you\b|\b(?<!twin )(?<!armoured )(?<!armored )\bdrones?\b(?!\s+(?:is|are|was|were)\s+(?:armou?red|shelled))/i,
   },
   {
     mechanic: 'dead wall',

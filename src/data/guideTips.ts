@@ -94,6 +94,62 @@ const TIPS: Record<string, GuideTip> = {
       'Touch a relay antenna to save your letters and time.',
     ],
   },
+  '2-2': {
+    headline: 'Refraction',
+    lines: [
+      'The prism shard swaps your lane when you touch it.',
+      'A shard works even where the flip is jammed.',
+      'One shard on this run. Do not walk past it.',
+    ],
+  },
+  '2-3': {
+    headline: 'Shell Game',
+    lines: [
+      'The twin drone is armour in this lane.',
+      'Swap lanes and the shell pops open. Then stomp it.',
+      'The other drone is armoured the other way round.',
+    ],
+  },
+  '2-4': {
+    headline: 'Dead Signal',
+    lines: [
+      'The null wall is solid in both lanes.',
+      'Close to it, the flip does nothing at all.',
+      'The shard still flips there. Set your lane early.',
+    ],
+  },
+  '2-5': {
+    headline: 'Crossfade',
+    lines: [
+      'Two shards and three twin drones on this run.',
+      'The shard opens a shell. The shell guards a shard.',
+      'Set your lane before the static.',
+    ],
+  },
+  '2-6': {
+    headline: 'Static Split',
+    lines: [
+      'Open the shells before the null wall. After it, C is dead.',
+      'The shard flips inside the jam. Keep one spare.',
+      'Two null walls. Two antennae. Pick your moments.',
+    ],
+  },
+  '2-7': {
+    headline: 'Hard Mix',
+    lines: [
+      'Everything at once: shards, twin drones, static.',
+      'Open the shells before the null walls. Always.',
+      'Three shards. Use every one of them.',
+    ],
+  },
+  '2-8': {
+    headline: 'The Strip',
+    lines: [
+      'The finale: four null walls, five twin drones.',
+      'Shells before walls. Shards before jammers.',
+      'The longest run on the channel. Take your time.',
+    ],
+  },
   '3-1': {
     headline: 'Chromatic Lag',
     lines: [

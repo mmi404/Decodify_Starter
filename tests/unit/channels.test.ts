@@ -101,17 +101,21 @@ describe('the level registry', () => {
 
   it('puts the authored levels in the right channels', () => {
     expect(channelGuideEntry(1)?.slots.filter((slot) => slot.level).length).toBe(8);
-    expect(channelGuideEntry(2)?.slots.filter((slot) => slot.level).length).toBe(1);
+    expect(channelGuideEntry(2)?.slots.filter((slot) => slot.level).length).toBe(8);
     expect(channelGuideEntry(3)?.slots.filter((slot) => slot.level).length).toBe(1);
     expect(channelGuideEntry(4)?.slots.filter((slot) => slot.level).length).toBe(1);
     expect(channelGuideEntry(5)?.slots.filter((slot) => slot.level).length).toBe(0);
   });
 
   it('keeps empty slots after the authored ones', () => {
-    const slots = channelGuideEntry(2)?.slots ?? [];
-    expect(slots[0]?.level?.id).toBe('2-1');
-    for (let i = 1; i < slots.length; i++) {
-      expect(slots[i]?.level).toBeUndefined();
+    const slots = channelGuideEntry(5)?.slots ?? [];
+    for (const slot of slots) {
+      expect(slot.level).toBeUndefined();
+    }
+    // Channel 2 is full now, so every slot on it is taken.
+    const neon = channelGuideEntry(2)?.slots ?? [];
+    for (const slot of neon) {
+      expect(slot.level?.id).toBe(`2-${slot.slot}`);
     }
   });
 
@@ -126,18 +130,27 @@ describe('the level registry', () => {
       '1-7',
       '1-8',
       '2-1',
+      '2-2',
+      '2-3',
+      '2-4',
+      '2-5',
+      '2-6',
+      '2-7',
+      '2-8',
       '3-1',
       '4-1',
     ]);
-    expect(levelCount()).toBe(11);
+    expect(levelCount()).toBe(18);
   });
 
   it('finds a level by id and by channel slot', () => {
     expect(getLevel('1-3')?.id).toBe('1-3');
     expect(getLevel('1-8')?.id).toBe('1-8');
+    expect(getLevel('2-8')?.id).toBe('2-8');
     expect(levelAt(1, 8)?.id).toBe('1-8');
     expect(levelAt(2, 1)?.id).toBe('2-1');
-    expect(levelAt(2, 2)).toBeUndefined();
+    expect(levelAt(2, 8)?.id).toBe('2-8');
+    expect(levelAt(2, 9)).toBeUndefined();
     expect(getLevel('nope')).toBeUndefined();
   });
 
@@ -147,7 +160,9 @@ describe('the level registry', () => {
     expect(nextLevel('1-3')?.id).toBe('1-4');
     expect(nextLevel('1-7')?.id).toBe('1-8');
     expect(nextLevel('1-8')?.id).toBe('2-1');
-    expect(nextLevel('2-1')?.id).toBe('3-1');
+    expect(nextLevel('2-1')?.id).toBe('2-2');
+    expect(nextLevel('2-7')?.id).toBe('2-8');
+    expect(nextLevel('2-8')?.id).toBe('3-1');
     expect(nextLevel('3-1')?.id).toBe('4-1');
     expect(nextLevel('4-1')).toBeUndefined();
     expect(previousLevel('1-1')).toBeUndefined();
@@ -157,7 +172,7 @@ describe('the level registry', () => {
   it('ends on the last authored level, not a hard-coded id', () => {
     expect(finalLevelId()).toBe('4-1');
     expect(levelNumber('1-1')).toBe(1);
-    expect(levelNumber('4-1')).toBe(11);
+    expect(levelNumber('4-1')).toBe(18);
     expect(levelNumber('nope')).toBe(0);
   });
 });
