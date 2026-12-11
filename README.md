@@ -46,7 +46,7 @@ Each channel has its own backdrop, tiles, HUD accent colour and music. Level JSO
 
 ### Arcade shell and polish
 
-- Channel-guide Level Select with a Signal FM booth where **Puku** coaches you on the selected channel, a CRT tuning transition into play, Orbitron / Share Tech Mono fonts, and a per-channel HUD (cipher word, lane indicator, Signal FM ticker).
+- Channel-guide Level Select with a Signal FM booth where **Puku** coaches you on the selected channel, a CRT tuning transition into play, Orbitron / Share Tech Mono fonts, and a per-channel HUD (cipher word, lane indicator).
 - Par times: every level has a target time (`src/data/parTimes.ts`). Beat it for a gold ★ on the result screen and the Level Select card. Clearing the last level shows an "All channels restored" ending with the total of your best times.
 - Title screen with CRT scanlines and INSERT COIN, a speedrun timer with best times, and an arcade **CONTINUE? 9…0** countdown with credits.
 - Sound effects for every action, a music loop per channel, and `M` to mute (remembered).
@@ -71,15 +71,17 @@ Each channel has its own backdrop, tiles, HUD accent colour and music. Level JSO
 
 ## AI: Signal FM (optional bonus) and offline behaviour
 
-Puku comments on your run in a ticker at the bottom of the screen: when a channel starts, when you die (by cause), when a gate opens (they name the word), the first time a Static Jammer gets close, when a jammer blocks your lane flip (a tip, at most once every 8 s), and when you clear the channel. On your **second death in a level** (your last life), they give a **Cipher Whisper** hint pointing to the nearest missing letter, for example *"The N is ahead and up high, about 12 tiles."* The direction is computed by the game; the AI may only rephrase it.
+Puku comments on your run in an **advisor popup**: a big hand-drawn portrait of Puku slides up from the bottom-left with a rounded speech bubble, a `PUKU` name tag and typewriter text. It appears when a channel starts, when you die (by cause), when a gate opens (they name the word), the first time a Static Jammer gets close, when a jammer blocks your lane flip (a tip, at most once every 8 s), and when you clear the channel. On your **second death in a level** (your last life), they give a **Cipher Whisper** hint pointing to the nearest missing letter, for example *"The N is ahead and up high, about 12 tiles."* The direction is computed by the game; the AI may only rephrase it.
 
-- **Live:** requests go to an OpenAI-compatible `/v1/chat/completions` endpoint through the Vite dev proxy (`/llm`). The model returns JSON (`{"lines": [...]}`); every line is validated (at most 70 characters, no links, no mentions, ASCII only) before it is shown with a **LIVE** badge.
+The popup never pauses the game and never takes keyboard input. Lines queue by priority (a jammer warning can cut in on a channel intro, a hint cuts in on anything), never stack, leave on their own once the line has been readable, and can be dismissed early with a click or tap. Puku's face changes with the mood of the line (happy, worried, excited). `M` cancels the popup along with the speech.
+
+- **Live:** requests go to an OpenAI-compatible `/v1/chat/completions` endpoint through the Vite dev proxy (`/llm`). The model returns JSON (`{"lines": [...]}`); every line is validated (at most 60 characters, no links, no mentions, ASCII only) before it is shown with a **LIVE** badge.
 - **Never blocks the game:** requests run in the background with an 8 s timeout, at most one in flight, at least 6 s apart, at most 12 per level, and a 30 s back-off after a failure. Replies for an old level are dropped.
 - **Hosted build:** `.github/workflows/pages.yml` publishes the game to GitHub Pages on every push to `main`. A static site has no server to hold a key, so there Signal FM plays its TAPE lines; live AI runs with `npm run dev` and a key in `.env.local`.
 - **Offline fallback:** if the AI is off (`F`), unreachable, slow, or returns anything invalid, the same moment shows a pre-written line from `src/data/djLines.ts` with a **TAPE** badge. The game starts, plays and finishes the same with the network unplugged.
 - **Keys:** never in `src/` or any `VITE_` variable. For OpenAI, put `OPENAI_API_KEY=...` in `.env.local` (git-ignored); the dev proxy adds the `Authorization` header on the server side, so the key never reaches the browser bundle. Set `VITE_AI_MODEL` to your model name. A FreeLLMAPI gateway also works through `FREELLMAPI_URL` (see `.env.example`).
 
-Code: `src/ai/dj.ts` (wiring), `src/ai/djCore.ts` (validation, rate limiter, hint maths; unit tested), `src/ai/client.ts`.
+Code: `src/ai/dj.ts` (wiring), `src/ai/djCore.ts` (validation, rate limiter, hint maths; unit tested), `src/ai/advisorQueue.ts` (popup queue, priority and timing; unit tested), `src/ui/AdvisorPopup.ts` (portrait, speech bubble, typewriter), `src/ai/client.ts`.
 
 ## Asset credits
 
@@ -120,14 +122,17 @@ Run `npm run check` before submitting. It verifies the Decodify name, scans `src
 ```text
 src/
   ai/dj.ts, ai/djCore.ts        Signal FM: triggers, validation, rate limits, hints
+  ai/advisorQueue.ts            advisor popup queue, priority and timing
   ai/voice.ts                   optional DJ voice (V), browser speech, offline
   core/sfx.ts, core/audioMap.ts sound and music, mute
   core/fonts.ts                 UI font loading
+  core/textures.ts              all runtime art, including the Puku portraits
   data/djLines.ts               offline "tape" lines
   data/parTimes.ts              par time per level (HUD, result star, DJ brag)
   entities/Glyph.ts, CipherGate.ts, BandBlock.ts, Checkpoint.ts
   entities/enemies/GlitchWalker.ts, StaticJammer.ts
   systems/cipher.ts, channel.ts, session.ts, blink.ts
+  ui/AdvisorPopup.ts            Puku portrait, speech bubble, typewriter
   ui/crt.ts, utils/time.ts      CRT overlay, speedrun time format
   levels/world2/2-1.json ... 2-4.json
 public/audio, public/fonts      CC0 sound and music, OFL fonts

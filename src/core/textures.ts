@@ -20,8 +20,8 @@ export const TEX = {
   glitchWalker: 'glitch-walker',
   jammer: 'jammer',
   npc: 'npc',
-  /** Signal FM host (2×32 idle frames) for the Channel Guide booth. */
-  dj: 'puku',
+  /** Large Puku advisor portrait, one canvas per mood. */
+  pukuPortrait: 'puku-portrait',
   coin: 'coin',
   goal: 'goal',
   spring: 'spring',
@@ -32,6 +32,12 @@ export const TEX = {
   tileDirt: 'tile-dirt',
   tileOneway: 'tile-oneway',
 } as const;
+
+/** The advisor portrait is a strip of three moods, side by side. */
+export const PUKU_PORTRAIT_SIZE = 192;
+/** Mood order inside the portrait strip. */
+export const PUKU_MOODS = ['happy', 'worried', 'excited'] as const;
+export type PukuMood = (typeof PUKU_MOODS)[number];
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
 export const HERO_FRAME_SIZE = 32;
@@ -279,85 +285,352 @@ function drawNpc(ctx: Ctx): void {
   ctx.fill();
 }
 
-/** Two 32×32 frames: idle bob for Puku (headphones + mic). */
-function drawDj(ctx: Ctx): void {
-  ctx.clearRect(0, 0, 64, 32);
-  const frame = (ox: number, bob: number) => {
-    // mic stand
-    ctx.fillStyle = '#9fb4cc';
-    ctx.fillRect(ox + 25, 14 + bob, 2, 12);
-    circle(ctx, ox + 26, 13 + bob, 3);
-    ctx.fillStyle = '#ff3d8b';
-    ctx.fill();
+/* --------------------------------------------------------- puku portrait */
 
-    // headphones band
-    ctx.strokeStyle = '#19e3d0';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(ox + 16, 12 + bob, 9, Math.PI * 1.05, Math.PI * 1.95);
-    ctx.stroke();
-    ctx.fillStyle = '#2b1b4f';
-    rounded(ctx, ox + 5, 10 + bob, 5, 8, 2);
-    ctx.fill();
-    rounded(ctx, ox + 22, 10 + bob, 5, 8, 2);
-    ctx.fill();
-    ctx.fillStyle = '#19e3d0';
-    rounded(ctx, ox + 6, 11 + bob, 3, 6, 1);
-    ctx.fill();
-    rounded(ctx, ox + 23, 11 + bob, 3, 6, 1);
-    ctx.fill();
+const PUKU_INK = '#241a12';
+const PUKU_SKIN = '#f7a83c';
+const PUKU_SKIN_DARK = '#d9842a';
+const PUKU_JACKET = '#2b1b4f';
+const PUKU_TEAL = '#19e3d0';
+const PUKU_PINK = '#ff3d8b';
+const PUKU_GOLD = '#ffc857';
 
-    // jacket / body
-    ctx.fillStyle = '#2b1b4f';
-    rounded(ctx, ox + 8, 12 + bob, 16, 16, 6);
-    ctx.fill();
-    // pink accent scarf
-    ctx.fillStyle = '#ff3d8b';
-    rounded(ctx, ox + 10, 18 + bob, 12, 3, 1);
-    ctx.fill();
-    // gold badge
-    ctx.fillStyle = '#ffc857';
-    rounded(ctx, ox + 13, 22 + bob, 6, 3, 1);
-    ctx.fill();
-
-    // face
-    ctx.fillStyle = '#f7a83c';
-    rounded(ctx, ox + 10, 8 + bob, 12, 10, 5);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    circle(ctx, ox + 13, 12 + bob, 2.2);
-    ctx.fill();
-    circle(ctx, ox + 19, 12 + bob, 2.2);
-    ctx.fill();
-    ctx.fillStyle = '#241a12';
-    circle(ctx, ox + 13.5, 12.4 + bob, 1);
-    ctx.fill();
-    circle(ctx, ox + 19.5, 12.4 + bob, 1);
-    ctx.fill();
-
-    // teal cap
-    ctx.fillStyle = '#19e3d0';
-    rounded(ctx, ox + 9, 4 + bob, 14, 5, 3);
-    ctx.fill();
-    // antenna tip
-    ctx.fillStyle = '#ff3d8b';
-    ctx.fillRect(ox + 21, bob, 2, 2);
-    ctx.fillStyle = '#241a12';
-    ctx.fillRect(ox + 21, 2 + bob, 1, 3);
-
-    // feet
-    ctx.fillStyle = '#1a1030';
-    rounded(ctx, ox + 9, 27 + bob, 6, 3, 1);
-    ctx.fill();
-    rounded(ctx, ox + 17, 27 + bob, 6, 3, 1);
-    ctx.fill();
-  };
-  frame(0, 0);
-  frame(32, 1);
+/**
+ * Puku's face options. The advisor popup picks one per line, so the mascot
+ * visibly reacts to what it says.
+ */
+interface PukuFace {
+  /** Eye shape: 'open' (round), 'wide' (excited, big), 'worry' (droopy), 'happy' (closed arcs). */
+  eyes: 'open' | 'wide' | 'worry' | 'happy';
+  /** Mouth: 'smile' | 'open' (talking) | 'grin' | 'frown' | 'oh' | 'wavy'. */
+  mouth: 'smile' | 'open' | 'grin' | 'frown' | 'oh' | 'wavy';
+  /** Extra brow marks for a worried face. */
+  brows: 'none' | 'worry' | 'raised';
+  /** Blush cheeks. */
+  blush: boolean;
 }
 
-function drawWalker(ctx: Ctx): void {
-  // two 32×32 frames side by side
+const PUKU_FACES: Record<PukuMood, PukuFace> = {
+  happy: { eyes: 'happy', mouth: 'smile', brows: 'none', blush: true },
+  worried: { eyes: 'worry', mouth: 'wavy', brows: 'worry', blush: false },
+  excited: { eyes: 'wide', mouth: 'grin', brows: 'raised', blush: true },
+};
+
+/**
+ * Draws Puku's large advisor portrait: head and shoulders, headphones, a
+ * boom mic and the teal cap with its pink antenna tip.
+ *
+ * The bust is centred in a 192×192 cell so the popup can scale it freely.
+ */
+function drawPukuPortrait(ctx: Ctx, ox: number, face: PukuFace): void {
+  ctx.clearRect(ox, 0, PUKU_PORTRAIT_SIZE, PUKU_PORTRAIT_SIZE);
+
+  const cx = ox + PUKU_PORTRAIT_SIZE / 2;
+
+  /* --------------------------------------------------------- shoulders */
+  // Jacket / torso, cropped by the bottom edge. Narrower than the head so
+  // the bust reads as a bust and not a blob.
+  ctx.fillStyle = PUKU_JACKET;
+  ctx.beginPath();
+  ctx.moveTo(cx - 60, PUKU_PORTRAIT_SIZE);
+  ctx.quadraticCurveTo(cx - 58, 142, cx - 32, 132);
+  ctx.lineTo(cx + 32, 132);
+  ctx.quadraticCurveTo(cx + 58, 142, cx + 60, PUKU_PORTRAIT_SIZE);
+  ctx.closePath();
+  ctx.fill();
+
+  // Collar highlight.
+  ctx.fillStyle = '#3d2a6b';
+  ctx.beginPath();
+  ctx.moveTo(cx - 32, 132);
+  ctx.quadraticCurveTo(cx, 152, cx + 32, 132);
+  ctx.quadraticCurveTo(cx, 142, cx - 32, 132);
+  ctx.closePath();
+  ctx.fill();
+
+  // Pink scarf across the chest.
+  ctx.fillStyle = PUKU_PINK;
+  ctx.beginPath();
+  ctx.moveTo(cx - 28, 136);
+  ctx.quadraticCurveTo(cx, 150, cx + 28, 136);
+  ctx.quadraticCurveTo(cx, 160, cx - 28, 136);
+  ctx.closePath();
+  ctx.fill();
+
+  // Gold signal badge on the chest.
+  ctx.fillStyle = PUKU_GOLD;
+  rounded(ctx, cx - 11, 160, 22, 16, 4);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(36, 26, 18, 0.5)';
+  ctx.lineWidth = 1.5;
+  rounded(ctx, cx - 11, 160, 22, 16, 4);
+  ctx.stroke();
+  ctx.fillStyle = PUKU_JACKET;
+  ctx.fillRect(cx - 6, 164, 12, 3);
+  ctx.fillRect(cx - 6, 169, 8, 3);
+
+  /* ----------------------------------------------------------- head */
+  const headCx = cx;
+  const headCy = 82;
+  const headRx = 46;
+  const headRy = 44;
+
+  // Ears.
+  ctx.fillStyle = PUKU_SKIN_DARK;
+  circle(ctx, headCx - headRx + 3, headCy + 6, 10);
+  ctx.fill();
+  circle(ctx, headCx + headRx - 3, headCy + 6, 10);
+  ctx.fill();
+
+  // Face.
+  ctx.fillStyle = PUKU_SKIN;
+  ctx.beginPath();
+  ctx.ellipse(headCx, headCy, headRx, headRy, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Soft shading on the right cheek so the head reads as a round volume.
+  ctx.fillStyle = 'rgba(217, 132, 42, 0.35)';
+  ctx.beginPath();
+  ctx.ellipse(headCx + 24, headCy + 6, 20, 30, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Forehead band of the cap, drawn over the top of the head.
+  ctx.fillStyle = PUKU_TEAL;
+  ctx.beginPath();
+  ctx.ellipse(headCx, headCy - 22, headRx + 3, 26, 0, Math.PI, Math.PI * 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#4ff0dd';
+  ctx.beginPath();
+  ctx.ellipse(headCx, headCy - 30, headRx - 4, 16, 0, Math.PI, Math.PI * 2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Cap brim, pointing to the courier's right. It pokes out past the
+  // headphone cup so the cap reads as a cap.
+  ctx.fillStyle = '#12b8a8';
+  ctx.beginPath();
+  ctx.moveTo(headCx - 40, headCy - 20);
+  ctx.quadraticCurveTo(headCx + 74, headCy - 30, headCx + 64, headCy - 6);
+  ctx.quadraticCurveTo(headCx + 26, headCy - 12, headCx - 40, headCy - 10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#0d8f83';
+  ctx.beginPath();
+  ctx.moveTo(headCx - 40, headCy - 12);
+  ctx.quadraticCurveTo(headCx + 26, headCy - 14, headCx + 64, headCy - 6);
+  ctx.quadraticCurveTo(headCx + 26, headCy - 8, headCx - 40, headCy - 10);
+  ctx.closePath();
+  ctx.fill();
+
+  // Antenna: a stem with a glowing pink tip.
+  const antX = headCx + 30;
+  ctx.strokeStyle = PUKU_INK;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(antX, headCy - 44);
+  ctx.lineTo(antX + 3, headCy - 62);
+  ctx.stroke();
+  ctx.fillStyle = PUKU_PINK;
+  circle(ctx, antX + 3, headCy - 66, 6);
+  ctx.fill();
+  ctx.fillStyle = '#ff9dc4';
+  circle(ctx, antX + 1, headCy - 68, 2.4);
+  ctx.fill();
+
+  /* ------------------------------------------------------- headphones */
+  const cupY = headCy + 2;
+  // Headphone band over the cap.
+  ctx.strokeStyle = '#2b1b4f';
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.arc(headCx, headCy - 4, 52, Math.PI * 1.12, Math.PI * 1.88);
+  ctx.stroke();
+  ctx.strokeStyle = PUKU_TEAL;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(headCx, headCy - 4, 52, Math.PI * 1.12, Math.PI * 1.88);
+  ctx.stroke();
+
+  // Ear cups.
+  const cups: Array<[number, number]> = [
+    [headCx - 50, cupY],
+    [headCx + 50, cupY],
+  ];
+  for (const [x, y] of cups) {
+    ctx.fillStyle = '#2b1b4f';
+    rounded(ctx, x - 13, y - 19, 26, 38, 11);
+    ctx.fill();
+    ctx.fillStyle = PUKU_TEAL;
+    rounded(ctx, x - 8, y - 14, 16, 28, 8);
+    ctx.fill();
+    ctx.fillStyle = '#4ff0dd';
+    rounded(ctx, x - 6, y - 12, 5, 24, 3);
+    ctx.fill();
+  }
+
+  /* ---------------------------------------------------------- eyes */
+  const eyeY = headCy - 4;
+  const eyeDx = 19;
+  const eyeLx = headCx - eyeDx;
+  const eyeRx = headCx + eyeDx;
+
+  if (face.eyes === 'happy' || face.eyes === 'worry') {
+    // Closed arcs: happy ones curve up, worried ones curve down.
+    ctx.strokeStyle = PUKU_INK;
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    for (const x of [eyeLx, eyeRx]) {
+      ctx.beginPath();
+      if (face.eyes === 'happy') {
+        ctx.arc(x, eyeY + 5, 10, Math.PI * 1.15, Math.PI * 1.85);
+      } else {
+        ctx.arc(x, eyeY - 5, 10, Math.PI * 0.15, Math.PI * 0.85);
+      }
+      ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
+  } else {
+    const r = face.eyes === 'wide' ? 13 : 11;
+    for (const x of [eyeLx, eyeRx]) {
+      ctx.fillStyle = '#ffffff';
+      circle(ctx, x, eyeY, r);
+      ctx.fill();
+      ctx.fillStyle = PUKU_INK;
+      circle(ctx, x + (face.eyes === 'wide' ? 1 : 1.5), eyeY + 1, r * 0.5);
+      ctx.fill();
+      // Catchlight.
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      circle(ctx, x - r * 0.3, eyeY - r * 0.35, r * 0.18);
+      ctx.fill();
+    }
+  }
+
+  /* --------------------------------------------------------- brows */
+  if (face.brows !== 'none') {
+    ctx.strokeStyle = PUKU_INK;
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    for (const [x, dir] of [
+      [eyeLx, -1],
+      [eyeRx, 1],
+    ] as Array<[number, number]>) {
+      ctx.beginPath();
+      if (face.brows === 'worry') {
+        // Inner ends up: the classic worried brow.
+        ctx.moveTo(x - dir * 12, eyeY - 15);
+        ctx.lineTo(x + dir * 12, eyeY - 22);
+      } else {
+        ctx.moveTo(x - 11, eyeY - 20);
+        ctx.lineTo(x + 11, eyeY - 24);
+      }
+      ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
+  }
+
+  /* ---------------------------------------------------------- nose */
+  ctx.fillStyle = PUKU_SKIN_DARK;
+  ctx.beginPath();
+  ctx.ellipse(headCx, headCy + 10, 6, 4.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  /* ---------------------------------------------------------- mouth */
+  const mouthY = headCy + 22;
+  ctx.strokeStyle = PUKU_INK;
+  ctx.fillStyle = PUKU_INK;
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+
+  if (face.mouth === 'smile') {
+    ctx.beginPath();
+    ctx.arc(headCx, mouthY - 5, 13, Math.PI * 0.15, Math.PI * 0.85);
+    ctx.stroke();
+  } else if (face.mouth === 'grin') {
+    // Open, wide smile with a tongue.
+    ctx.beginPath();
+    ctx.moveTo(headCx - 16, mouthY - 6);
+    ctx.quadraticCurveTo(headCx, mouthY + 20, headCx + 16, mouthY - 6);
+    ctx.quadraticCurveTo(headCx, mouthY + 2, headCx - 16, mouthY - 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ff7a99';
+    ctx.beginPath();
+    ctx.moveTo(headCx - 7, mouthY + 6);
+    ctx.quadraticCurveTo(headCx, mouthY + 16, headCx + 7, mouthY + 6);
+    ctx.closePath();
+    ctx.fill();
+  } else if (face.mouth === 'open') {
+    ctx.beginPath();
+    ctx.ellipse(headCx, mouthY, 10, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (face.mouth === 'oh') {
+    ctx.beginPath();
+    ctx.ellipse(headCx, mouthY - 1, 9, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (face.mouth === 'frown') {
+    ctx.beginPath();
+    ctx.arc(headCx, mouthY + 10, 12, Math.PI * 1.2, Math.PI * 1.8);
+    ctx.stroke();
+  } else {
+    // Wavy, unsure mouth.
+    ctx.beginPath();
+    ctx.moveTo(headCx - 15, mouthY);
+    ctx.quadraticCurveTo(headCx - 7, mouthY - 7, headCx, mouthY);
+    ctx.quadraticCurveTo(headCx + 7, mouthY + 7, headCx + 15, mouthY);
+    ctx.stroke();
+  }
+  ctx.lineCap = 'butt';
+
+  /* --------------------------------------------------------- blush */
+  if (face.blush) {
+    ctx.fillStyle = 'rgba(255, 61, 139, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(headCx - 32, headCy + 8, 11, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(headCx + 32, headCy + 8, 11, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  /* ------------------------------------------------------------ mic */
+  // A boom mic on the right side of the face, angled towards the mouth but
+  // stopping short of it so it never covers an eye.
+  ctx.strokeStyle = '#8a94a6';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(headCx + 62, 140);
+  ctx.quadraticCurveTo(headCx + 74, headCy + 44, headCx + 50, headCy + 38);
+  ctx.stroke();
+  ctx.lineCap = 'butt';
+  ctx.fillStyle = '#2b1b4f';
+  rounded(ctx, headCx + 38, headCy + 30, 22, 18, 9);
+  ctx.fill();
+  ctx.fillStyle = PUKU_PINK;
+  rounded(ctx, headCx + 41, headCy + 33, 16, 12, 6);
+  ctx.fill();
+  ctx.fillStyle = '#ff9dc4';
+  rounded(ctx, headCx + 43, headCy + 35, 6, 4, 2);
+  ctx.fill();
+
+  /* -------------------------------------------------------- outline */
+  ctx.strokeStyle = 'rgba(36, 26, 18, 0.45)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(headCx, headCy, headRx, headRy, 0, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+/** Three 192×192 portraits side by side: happy, worried, excited. */
+function drawPukuPortraitSheet(ctx: Ctx): void {
+  ctx.clearRect(0, 0, PUKU_PORTRAIT_SIZE * 3, PUKU_PORTRAIT_SIZE);
+  PUKU_MOODS.forEach((mood, index) => {
+    drawPukuPortrait(ctx, index * PUKU_PORTRAIT_SIZE, PUKU_FACES[mood]);
+  });
+}
+
+function drawWalker(ctx: Ctx): void {  // two 32×32 frames side by side
   ctx.clearRect(0, 0, 64, 32);
   const frame = (ox: number, squash: number, footShift: number) => {
     const h = 18 + squash;
@@ -613,7 +886,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.coin, 24, 24, drawCoin);
   makeCanvas(scene, TEX.goal, 32, 96, drawGoal);
   makeCanvas(scene, TEX.npc, 32, 32, drawNpc);
-  makeCanvas(scene, TEX.dj, 64, 32, drawDj);
+  makeCanvas(scene, TEX.pukuPortrait, PUKU_PORTRAIT_SIZE * PUKU_MOODS.length, PUKU_PORTRAIT_SIZE, drawPukuPortraitSheet);
   makeCanvas(scene, TEX.walker, 64, 32, drawWalker);
   makeCanvas(scene, TEX.glitchWalker, 64, 32, drawGlitchWalker);
   makeCanvas(scene, TEX.jammer, 96, 32, drawJammer);
@@ -629,7 +902,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
   });
   addStripFrames(scene, TEX.hero, HERO_FRAME_COUNT, HERO_FRAME_SIZE);
 
-  addStripFrames(scene, TEX.dj, 2, 32);
+  addStripFrames(scene, TEX.pukuPortrait, PUKU_MOODS.length, PUKU_PORTRAIT_SIZE);
   addStripFrames(scene, TEX.walker, 2, 32);
   addStripFrames(scene, TEX.glitchWalker, 2, 32);
   addStripFrames(scene, TEX.jammer, 3, 32);

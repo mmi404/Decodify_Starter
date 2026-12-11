@@ -89,6 +89,7 @@ export function toggleMute(): boolean {
   muted = !muted;
   game.sound.mute = muted;
   writeMuted(muted);
+  bus.emit('audio:muted', { muted });
   bus.emit('toast', { text: muted ? 'Sound off (M)' : 'Sound on (M)' });
   return muted;
 }

@@ -170,10 +170,10 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   private buildDjBooth(): void {
-    const boothW = 200;
-    const boothH = 400;
+    const boothW = 210;
+    const boothH = 430;
     const bx = BOOTH_X;
-    const by = GAME.HEIGHT / 2 + 8;
+    const by = GAME.HEIGHT / 2 + 4;
 
     const panel = this.add
       .rectangle(0, 0, boothW, boothH, 0x100828, 0.92)
@@ -196,20 +196,13 @@ export class LevelSelectScene extends Phaser.Scene {
       repeat: -1,
     });
 
-    if (!this.anims.exists('dj-idle')) {
-      this.anims.create({
-        key: 'dj-idle',
-        frames: this.anims.generateFrameNumbers(TEX.dj, { start: 0, end: 1 }),
-        frameRate: 3,
-        repeat: -1,
-      });
-    }
-
-    const dj = this.add.sprite(0, -88, TEX.dj, 0).setScale(3.2);
-    dj.play('dj-idle');
+    // The big advisor portrait: Puku as the courier meets him in the booth.
+    // It fills the top half of the booth and gently bobs.
+    const dj = this.add.image(0, -54, TEX.pukuPortrait, 0).setOrigin(0.5, 1);
+    dj.setDisplaySize(158, 158);
     this.tweens.add({
       targets: dj,
-      y: -92,
+      y: -60,
       duration: 900,
       yoyo: true,
       repeat: -1,
@@ -217,9 +210,9 @@ export class LevelSelectScene extends Phaser.Scene {
     });
 
     const nameplate = this.add
-      .text(0, -18, 'PUKU', {
+      .text(0, -44, 'PUKU', {
         fontFamily: GAME.PIXEL,
-        fontSize: '12px',
+        fontSize: '13px',
         color: '#ffffff',
         stroke: '#2b1b4f',
         strokeThickness: 3,
@@ -227,7 +220,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const station = this.add
-      .text(0, 2, 'SIGNAL FM', {
+      .text(0, -22, 'SIGNAL FM', {
         fontFamily: GAME.TERM,
         fontSize: '14px',
         color: '#19e3d0',
@@ -235,7 +228,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.tipHeadline = this.add
-      .text(0, 28, '', {
+      .text(0, -4, '', {
         fontFamily: GAME.PIXEL,
         fontSize: '10px',
         color: '#ffc857',
@@ -245,7 +238,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5, 0);
 
     this.tipStatus = this.add
-      .text(0, 48, '', {
+      .text(0, 16, '', {
         fontFamily: GAME.PIXEL,
         fontSize: '11px',
         color: '#ff8fa3',
@@ -254,7 +247,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5, 0);
 
     this.tipBody = this.add
-      .text(0, 70, '', {
+      .text(0, 38, '', {
         fontFamily: GAME.TERM,
         fontSize: '13px',
         color: '#eaf3ff',
@@ -437,7 +430,7 @@ export class LevelSelectScene extends Phaser.Scene {
     this.tipStatus.setText(tip.status ?? '');
     this.tipStatus.setVisible(Boolean(tip.status));
     // Keep the coaching block clear of a 1- or 2-line headline.
-    const bodyY = tip.status ? 70 : 52;
+    const bodyY = tip.status ? 38 : 20;
     this.tipBody.setY(bodyY);
     this.tipBody.setText(tip.lines.join('\n'));
     this.tweens.add({

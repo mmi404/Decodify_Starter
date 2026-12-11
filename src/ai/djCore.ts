@@ -1,5 +1,6 @@
 import { TAPE, WORD_TOKEN, type TapeKind } from '../data/djLines';
 import { missingLetters } from '../systems/cipher';
+import { LinePriority, type AdvisorMood } from './advisorQueue';
 
 /**
  * Pure logic behind the Signal FM DJ: reply validation, tape picking, rate
@@ -9,7 +10,8 @@ import { missingLetters } from '../systems/cipher';
 
 export type { TapeKind };
 
-const MAX_LINE = 70;
+/** Longest line the advisor popup shows, in characters. */
+const MAX_LINE = 60;
 const MAX_LINES = 3;
 
 /** Typographic characters models like to emit, mapped to plain ASCII. */
@@ -90,6 +92,50 @@ export function deathKind(cause: 'spike' | 'enemy' | 'fall' | string, deaths: nu
 /** Sign-off tape: the par-time brag when the par was beaten, the plain one otherwise. */
 export function completeTapeKind(beatPar: boolean): TapeKind {
   return beatPar ? 'level_complete_par' : 'level_complete';
+}
+
+/* ------------------------------------------------- advisor line metadata */
+
+/**
+ * How important a line is for the advisor popup.
+ *
+ * `important` lines may cut in on a minor one; a `critical` Cipher Whisper
+ * cuts in on anything.
+ */
+export function priorityForKind(kind: TapeKind): LinePriority {
+  switch (kind) {
+    case 'jammer_warn':
+    case 'channel_jammed':
+      return LinePriority.Important;
+    case 'hint_generic':
+      return LinePriority.Critical;
+    case 'intro_lcd':
+    case 'intro_neon':
+    case 'intro_glitch':
+    case 'intro_default':
+      return LinePriority.Minor;
+    default:
+      return LinePriority.Normal;
+  }
+}
+
+/** Which face Puku pulls for a line. */
+export function moodForKind(kind: TapeKind): AdvisorMood {
+  switch (kind) {
+    case 'jammer_warn':
+    case 'channel_jammed':
+    case 'death_spike':
+    case 'death_fall':
+      return 'worried';
+    case 'gate':
+    case 'gate_word':
+    case 'level_complete':
+    case 'level_complete_par':
+    case 'hint_generic':
+      return 'excited';
+    default:
+      return 'happy';
+  }
 }
 
 /* ------------------------------------------------------- event helpers */

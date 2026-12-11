@@ -18,18 +18,21 @@ import {
   hintTape,
   introKind,
   isJammedDenial,
+  moodForKind,
   nearestMissingHint,
   pickTape,
+  priorityForKind,
   validateDjReply,
   type HintLevel,
   type MissingHint,
   type TapeKind,
 } from './djCore';
+import { LinePriority, type AdvisorMood } from './advisorQueue';
 
 /**
  * Signal FM: Puku, the pirate-radio host.
  *
- * Reacts to game events with one short line for the HUD ticker. Lines come
+ * Reacts to game events with one short line for the advisor popup. Lines come
  * from the AI when it is on and answering, otherwise from the authored tape
  * (`src/data/djLines.ts`). The game never waits for a reply: every request is
  * fire-and-forget, replies for an older level entry are dropped, and every
@@ -39,9 +42,10 @@ import {
 export const AI_STORAGE_KEY = 'decodify.ai.v1';
 
 export const DJ_SYSTEM = [
-  'You are Puku, the upbeat late-night pirate-radio host of Signal FM, speaking to a courier in a retro platformer called Decodify.',
-  'Reply with short, playful, PG one-liners reacting to the event in the JSON you are given.',
-  'Rules: each line is at most 70 characters. No emojis, hashtags, links, @mentions, real people, brands, songs or lyrics.',
+  'You are Puku, the Signal FM host of Decodify, talking to the player, whom you call "courier".',
+  'You are a game advisor, not a announcer: you talk to one courier, warmly and directly, like a friend coaching them through a level.',
+  'Voice: short, warm and playful. One idea per line. A concrete tip is better than a vague cheer.',
+  'Rules: each line is at most 60 characters. No emojis, hashtags, links, @mentions, real people, brands, songs or lyrics.',
   'Never mention controls other than: arrows or A and D to move, Space to jump, C swaps the pink and teal lanes, R restarts.',
   'If a "hint" is present, your line must keep the hint letter and its direction, only rephrase it.',
   'For a "level_complete" event: if "beatPar" is true, celebrate beating the par time (you may mention timeSec); otherwise just sign off the level.',
@@ -91,8 +95,13 @@ export function isAiOn(): boolean {
   return aiOn;
 }
 
-function emitLine(text: string, source: 'live' | 'tape'): void {
-  bus.emit('radio:line', { text, source });
+function emitLine(
+  text: string,
+  source: 'live' | 'tape',
+  priority: LinePriority,
+  mood: AdvisorMood,
+): void {
+  bus.emit('radio:line', { text, source, priority, mood });
 }
 
 function nextSeed(): number {
@@ -137,6 +146,8 @@ interface Trigger {
   cacheKey: string;
   event: string;
   tape: string;
+  /** The tape kind this line belongs to: it sets priority and face. */
+  kind: TapeKind;
   extra?: Record<string, unknown>;
   /** Must the chosen line satisfy this? Falls back to `tape` if none do. */
   accept?: (line: string) => boolean;
@@ -166,11 +177,15 @@ const DEATH_LINE_DELAY_MS = 950;
 function fire(t: Trigger): void {
   const token = runToken;
   const due = Date.now() + (t.delayMs ?? 0);
+  // The line's importance and Puku's face come from the tape kind, so a
+  // live AI line and its tape fallback always read the same way.
+  const priority = priorityForKind(t.kind);
+  const mood = moodForKind(t.kind);
   // Every line goes through here: wait until `due`, drop it if the level changed.
   const say = (text: string, source: 'live' | 'tape'): void => {
     const wait = Math.max(0, due - Date.now());
     setTimeout(() => {
-      if (token === runToken) emitLine(text, source);
+      if (token === runToken) emitLine(text, source, priority, mood);
     }, wait);
   };
   try {
@@ -257,6 +272,7 @@ function onLevelStarted(payload: { levelId: string }): void {
       cacheKey: '',
       event: 'level_intro',
       tape: pickTape(kind, nextSeed()),
+      kind,
     });
   }, INTRO_DELAY_MS);
 }
@@ -281,6 +297,7 @@ function onPlayerDied(p: { levelId: string; cause: DeathCause; deaths: number })
         cacheKey: '',
         event: 'cipher_hint',
         tape: hintTape(hint),
+        kind: 'hint_generic',
         extra: { cause: p.cause, deaths: p.deaths, hint },
         accept: (line) => pattern.test(line),
         delayMs: DEATH_LINE_DELAY_MS,
@@ -297,6 +314,7 @@ function onPlayerDied(p: { levelId: string; cause: DeathCause; deaths: number })
     cacheKey: kind,
     event: 'player_died',
     tape: pickTape(kind, nextSeed()),
+    kind,
     extra: { cause: p.cause, deaths: p.deaths },
     delayMs: DEATH_LINE_DELAY_MS,
   });
@@ -309,6 +327,7 @@ function onGateOpened(p: { word: string }): void {
     cacheKey: '',
     event: 'gate_opened',
     tape: gateWordTape(word, nextSeed()),
+    kind: 'gate_word',
     extra: { word },
     accept: word ? (line) => line.toUpperCase().includes(word) : undefined,
   });
@@ -322,6 +341,7 @@ function onJammerNear(p: { strength: number }): void {
     cacheKey: '',
     event: 'jammer_near',
     tape: pickTape('jammer_warn', nextSeed()),
+    kind: 'jammer_warn',
     extra: { strength },
   });
 }
@@ -333,6 +353,7 @@ function onChannelDenied(p: { reason: string }): void {
     cacheKey: '',
     event: 'channel_denied_jammed',
     tape: pickTape('channel_jammed', nextSeed()),
+    kind: 'channel_jammed',
     extra: { reason: 'jammed', hint: 'move away from the jammer, then press C again' },
   });
 }
@@ -355,6 +376,7 @@ function onLevelComplete(p: { levelId: string; coins: number; score: number; liv
     cacheKey: '',
     event: 'level_complete',
     tape: pickTape(completeTapeKind(beatPar), nextSeed()),
+    kind: completeTapeKind(beatPar),
     extra,
   });
 }

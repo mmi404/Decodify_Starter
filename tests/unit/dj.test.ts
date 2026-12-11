@@ -11,10 +11,13 @@ import {
   hintTape,
   introKind,
   isJammedDenial,
+  moodForKind,
   nearestMissingHint,
   pickTape,
+  priorityForKind,
   validateDjReply,
 } from '../../src/ai/djCore';
+import { LinePriority } from '../../src/ai/advisorQueue';
 
 const KINDS = Object.keys(TAPE) as TapeKind[];
 
@@ -34,7 +37,7 @@ describe('validateDjReply', () => {
     ]);
   });
   it('drops lines that are too long, links, tags or odd characters', () => {
-    const long = 'x'.repeat(71);
+    const long = 'x'.repeat(61);
     const bad = [long, '', '   ', 'see http://x.io', 'go to www.x.io', 'mail @me', '#hash', '<b>hi</b>', 'tab\there', 'party \u{1F389}'];
     expect(validateDjReply({ lines: [...bad, 'Keep me'] })).toEqual(['Keep me']);
     expect(validateDjReply({ lines: bad })).toBeNull();
@@ -53,9 +56,8 @@ describe('tape', () => {
   it('has enough lines of the right length for every kind', () => {
     expect(KINDS).toHaveLength(15);
     expect(KINDS).toContain('level_complete_par');
-    expect(TAPE.level_complete_par).toHaveLength(5);
     for (const kind of KINDS) {
-      expect(TAPE[kind].length).toBeGreaterThanOrEqual(4);
+      expect(TAPE[kind].length, kind).toBeGreaterThanOrEqual(10);
       for (const line of TAPE[kind]) {
         expect(line.length).toBeGreaterThan(0);
         // `{WORD}` is replaced by up to 12 letters.
@@ -210,6 +212,34 @@ describe('RateLimiter', () => {
     expect(limiter.canRequest()).toBe(false);
     clock.t = 6000 + 30_000;
     expect(limiter.canRequest()).toBe(true);
+  });
+});
+
+describe('line priority and mood', () => {
+  it('marks the jammer lines important and the hint critical', () => {
+    expect(priorityForKind('jammer_warn')).toBe(LinePriority.Important);
+    expect(priorityForKind('channel_jammed')).toBe(LinePriority.Important);
+    expect(priorityForKind('hint_generic')).toBe(LinePriority.Critical);
+  });
+
+  it('marks the intros minor and everything else normal', () => {
+    for (const kind of ['intro_lcd', 'intro_neon', 'intro_glitch', 'intro_default'] as const) {
+      expect(priorityForKind(kind)).toBe(LinePriority.Minor);
+    }
+    for (const kind of ['death_spike', 'death_enemy', 'death_fall', 'death_many', 'gate', 'gate_word', 'level_complete', 'level_complete_par'] as const) {
+      expect(priorityForKind(kind)).toBe(LinePriority.Normal);
+    }
+  });
+
+  it('picks a face for every kind', () => {
+    for (const kind of KINDS) {
+      expect(['happy', 'worried', 'excited']).toContain(moodForKind(kind));
+    }
+    expect(moodForKind('jammer_warn')).toBe('worried');
+    expect(moodForKind('death_spike')).toBe('worried');
+    expect(moodForKind('gate_word')).toBe('excited');
+    expect(moodForKind('hint_generic')).toBe('excited');
+    expect(moodForKind('death_enemy')).toBe('happy');
   });
 });
 

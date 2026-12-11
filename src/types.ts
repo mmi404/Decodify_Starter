@@ -118,10 +118,19 @@ export interface GameEvents {
   'player:jumped': { x: number; y: number };
   /** An enemy was stomped. */
   'enemy:stomped': { x: number; y: number; points: number };
-  /** A Signal FM line to show on the HUD radio ticker. */
-  'radio:line': { text: string; source: 'live' | 'tape' };
+  /** A Signal FM line for Puku's advisor popup. */
+  'radio:line': {
+    text: string;
+    source: 'live' | 'tape';
+    /** How important the line is: a more important line may cut in. */
+    priority: number;
+    /** Which face Puku pulls while saying it. */
+    mood: string;
+  };
   /** Whether the last AI request succeeded (LIVE) or the game is on authored lines (TAPE). */
   'ai:status': { live: boolean };
+  /** The sound was muted: stop any speech and send the advisor away. */
+  'audio:muted': { muted: boolean };
   /** Touch button asked for a channel flip (same as pressing C). */
   'input:flip': Record<string, never>;
 }

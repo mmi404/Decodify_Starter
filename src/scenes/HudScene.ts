@@ -9,6 +9,8 @@ import { channel } from '@/systems/channel';
 import { canSpell, normalizeWord, slotStates } from '@/systems/cipher';
 import { gameState } from '@/systems/GameState';
 import { session } from '@/systems/session';
+import { AdvisorPopup } from '@/ui/AdvisorPopup';
+import type { AdvisorMood } from '@/ai/advisorQueue';
 import { TouchControls } from '@/ui/TouchControls';
 import { parFor } from '@/data/parTimes';
 import { formatTime } from '@/utils/time';
@@ -25,7 +27,7 @@ const BAND_CSS: Record<Band, string> = { A: '#ff3d8b', B: '#19e3d0' };
  * Signal Lost layout:
  *   top bar   coins · score | channel + level name | mute · hearts · pause
  *   row 2     next gate word with collected letters lit | active band
- *   bottom    Signal FM radio ticker (AI or tape lines) and hint toasts
+ *   bottom    Puku's advisor popup (AI or tape lines) and hint toasts
  */
 export class HudScene extends Phaser.Scene {
   private coinsText!: Phaser.GameObjects.Text;
@@ -38,10 +40,7 @@ export class HudScene extends Phaser.Scene {
   private wordLabel?: Phaser.GameObjects.Text;
   private wordSlots: Phaser.GameObjects.Text[] = [];
   private bandText?: Phaser.GameObjects.Text;
-  private radio!: Phaser.GameObjects.Container;
-  private radioText!: Phaser.GameObjects.Text;
-  private radioBadge!: Phaser.GameObjects.Text;
-  private radioHide?: Phaser.Time.TimerEvent;
+  private advisor?: AdvisorPopup;
   private touch?: TouchControls;
   private unsubscribers: Array<() => void> = [];
   private levelId = '';
@@ -52,6 +51,8 @@ export class HudScene extends Phaser.Scene {
   private words: string[] = [];
   private wordIndex = 0;
   private lastMuted = false;
+  /** True while the game scene is paused, so the popup can freeze. */
+  private gamePaused = false;
 
   constructor() {
     super(SCENES.HUD);
@@ -168,34 +169,24 @@ export class HudScene extends Phaser.Scene {
       this.refreshBand(channel.band, channel.jammed);
     }
 
-    /* ----------------------------------------------------- radio ticker */
-    const radioBg = this.add.rectangle(0, 0, GAME.WIDTH - 32, 34, 0x0b0716, 0.82).setOrigin(0, 0.5);
-    radioBg.setStrokeStyle(1, 0xffc857, 0.5);
-    const radioTag = this.add
-      .text(10, 0, 'SIGNAL FM', { fontFamily: GAME.PIXEL, fontSize: '9px', color: '#ffc857' })
-      .setOrigin(0, 0.5);
-    this.radioBadge = this.add
-      .text(102, 0, 'TAPE', { fontFamily: GAME.PIXEL, fontSize: '8px', color: '#0b0716', backgroundColor: '#9a8fb8', padding: { x: 4, y: 3 } })
-      .setOrigin(0, 0.5);
-    this.radioText = this.add
-      .text(152, 0, '', { fontFamily: GAME.TERM, fontSize: '20px', color: '#f4ecff' })
-      .setOrigin(0, 0.5);
-    this.radio = this.add
-      .container(16, GAME.HEIGHT - 26, [radioBg, radioTag, this.radioBadge, this.radioText])
-      .setDepth(DEPTH.hud)
-      .setAlpha(0);
+    /* ------------------------------------------------- advisor popup */
+    // Puku pops in from the bottom-left with a speech bubble. He never
+    // pauses the game and never takes a keypress: only a tap on the bubble
+    // dismisses him early.
+    this.advisor = new AdvisorPopup(this);
 
     /* ------------------------------------------------------------ toast */
-    // Sit just above the Signal FM bar so level hints do not cover the stage.
+    // Level hints sit at the bottom centre, clear of the advisor popup on
+    // the left and of the on-screen touch buttons.
     this.toast = this.add
-      .text(GAME.WIDTH / 2, GAME.HEIGHT - 52, '', {
+      .text(GAME.WIDTH / 2, GAME.HEIGHT - 24, '', {
         fontFamily: GAME.TERM,
         fontSize: '18px',
         color: '#ffffff',
         backgroundColor: '#0b0716ee',
         padding: { x: 14, y: 6 },
         align: 'center',
-        wordWrap: { width: 720 },
+        wordWrap: { width: 560 },
       })
       .setOrigin(0.5, 1)
       .setScrollFactor(0)
@@ -214,7 +205,11 @@ export class HudScene extends Phaser.Scene {
       bus.on('glyphs:changed', () => this.refreshWord()),
       bus.on('gate:opened', ({ word }) => this.advanceWord(word)),
       bus.on('channel:changed', ({ band, jammed }) => this.refreshBand(band, jammed)),
-      bus.on('radio:line', ({ text, source }) => this.showRadio(text, source)),
+      bus.on('radio:line', (line) => this.showAdvisor(line)),
+      // M stops the speech and sends Puku on his way.
+      bus.on('audio:muted', ({ muted }) => {
+        if (muted) this.advisor?.dismiss();
+      }),
     );
 
     if (level?.hint) {
@@ -228,12 +223,22 @@ export class HudScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       this.unsubscribers.forEach((off) => off());
       this.unsubscribers = [];
+      this.advisor?.destroy();
+      this.advisor = undefined;
       this.touch?.destroy();
       this.touch = undefined;
     });
   }
 
-  override update(): void {
+  override update(_time: number, delta: number): void {
+    // The popup freezes while the game is paused and wakes up afterwards.
+    const paused = this.scene.isPaused(SCENES.GAME);
+    if (paused !== this.gamePaused) {
+      this.gamePaused = paused;
+      this.advisor?.setFrozen(paused);
+    }
+    this.advisor?.update(delta);
+
     const tenths = Math.floor(gameState.levelTimeMs / 100);
     if (tenths !== this.lastTenths) {
       this.lastTenths = tenths;
@@ -331,21 +336,14 @@ export class HudScene extends Phaser.Scene {
     this.bandText.setText(`C  LANE ${band === 'A' ? 'PINK' : 'TEAL'}`).setColor(BAND_CSS[band]);
   }
 
-  /* ------------------------------------------------------------- radio */
+  /* ----------------------------------------------------------- advisor */
 
-  private showRadio(text: string, source: 'live' | 'tape'): void {
-    this.radioHide?.remove();
-    this.tweens.killTweensOf(this.radio);
-    this.radioText.setText(text.length > 64 ? `${text.slice(0, 63)}…` : text);
-    if (source === 'live') {
-      this.radioBadge.setText('LIVE').setBackgroundColor('#ff3d8b').setColor('#ffffff');
-    } else {
-      this.radioBadge.setText('TAPE').setBackgroundColor('#9a8fb8').setColor('#0b0716');
-    }
-    this.radio.setAlpha(0).setY(GAME.HEIGHT - 14);
-    this.tweens.add({ targets: this.radio, alpha: 1, y: GAME.HEIGHT - 26, duration: 200 });
-    this.radioHide = this.time.delayedCall(5200, () => {
-      this.tweens.add({ targets: this.radio, alpha: 0, duration: 350 });
+  private showAdvisor(line: { text: string; source: 'live' | 'tape'; priority: number; mood: string }): void {
+    this.advisor?.push({
+      text: line.text,
+      source: line.source,
+      priority: line.priority,
+      mood: line.mood as AdvisorMood,
     });
   }
 
