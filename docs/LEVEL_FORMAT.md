@@ -1,6 +1,6 @@
 # Level format
 
-A level is one JSON file in `src/levels/world1/`. It has two halves:
+A level is one JSON file in `src/levels/channel<N>/`. It has two halves:
 
 1. a rectangular ASCII **map**, one character per tile;
 2. a list of **objects** (coins, enemies, NPCs, the goal, …) placed by tile
@@ -10,7 +10,34 @@ The engine turns the map into merged collision bodies and hands each object to
 the entity registry. Nothing about a specific level is hard-coded in the
 loader.
 
-Start by copying `src/levels/world1/_template.json`.
+Start by copying the `_template.json` of the channel you are adding to, for
+example `src/levels/channel3/_template.json`.
+
+---
+
+## Channels and slots
+
+The game has **5 channels of 8 slots each**. Every level lives in one slot of
+one channel, and its id says which:
+
+```text
+<channel>-<slot>      e.g.  3-4   = channel 3, slot 4
+```
+
+| Channel | Key       | Name             | Theme      |
+| :------ | :-------- | :--------------- | :--------- |
+| 1      | `lcd`     | Green Glass      | `lcd`      |
+| 2      | `neon`    | Neon Dusk Strip  | `neon`     |
+| 3      | `glitch`  | Chromatic Lag    | `glitch`   |
+| 4      | `vhs`     | VHS Rewind       | `vhs`      |
+| 5      | `blackout`| Signal Blackout  | `blackout` |
+
+The channel list lives in `src/channels/channels.ts` and is the single source
+of truth for the channel numbers, names, themes and accent colours.
+
+A channel may have fewer levels than it has slots. The missing slots show as
+**"coming soon"** in the level guide and are skipped by "next level", so an
+empty slot never breaks progression.
 
 ---
 
@@ -18,10 +45,10 @@ Start by copying `src/levels/world1/_template.json`.
 
 ```json
 {
-  "id": "1-3",
-  "world": 1,
+  "id": "3-2",
+  "world": 3,
   "name": "My Level",
-  "theme": "dusk",
+  "theme": "glitch",
   "playerStart": { "x": 2, "y": 10 },
   "legend": {
     "#": "solid",
@@ -62,10 +89,10 @@ Objects are placed in tile units and may sit on empty tiles.
 
 | Field         | Type                           | Required | Notes                                                      |
 | ------------- | ------------------------------ | -------- | ---------------------------------------------------------- |
-| `id`          | string                         | yes      | Unique. Shown on level-select cards and saved as the key.  |
-| `world`       | number                         | yes      | Groups levels in level select.                             |
+| `id`          | string                         | yes      | Unique, and shaped `<channel>-<slot>`. Shown on level-select cards and saved as the key. |
+| `world`       | number                         | yes      | The channel number this level belongs to.                  |
 | `name`        | string                         | yes      | Display name.                                              |
-| `theme`       | `"meadow" \| "cave" \| "dusk"` | no       | Defaults to `"meadow"`. Unknown themes fall back silently. |
+| `theme`       | string                         | no       | Defaults to the channel's theme. Unknown themes fall back silently. |
 | `tileSize`    | number                         | no       | Defaults to `32`. Change only if you know why.             |
 | `playerStart` | `{ x, y }`                     | yes      | Tile coordinates. Must not be inside a solid tile.         |
 | `legend`      | `{ "<char>": "<kind>" }`       | yes      | Maps map characters to tile kinds.                         |
@@ -136,8 +163,14 @@ passed through untouched — that is how each type gets its own options.
 | `coin`            | —                   | Collectible worth 10 points. Bobs.                   |
 | `goal`            | —                   | Level exit. **Every level needs exactly one.**       |
 | `enemy.walker`    | —                   | Patrols, turns at walls and ledges. Stomp to defeat. |
+| `enemy.glitch`    | —                   | Flickers, then blinks two tiles forward.             |
+| `enemy.jammer`    | —                   | Hovers. Jams the lane flip within five tiles.        |
 | `npc.keeper`      | `name`, `lines[]`   | Friendly NPC. Bumps into them to read dialogue.      |
 | `platform.moving` | `dx`, `dy`, `speed` | Glides back and forth. `dx`/`dy` are in tiles.       |
+| `glyph`           | `letter`            | A floating cipher letter.                            |
+| `gate.cipher`     | `word`, `h`         | A gate that opens when its word can be spelled.      |
+| `block.band`      | `band`, `w`, `h`    | A lane block: solid in one colour band, a ghost in the other. |
+| `checkpoint`      | —                   | A relay antenna that saves your run.                 |
 
 Example with options:
 
@@ -155,6 +188,10 @@ Example with options:
 { "type": "platform.moving", "x": 23, "y": 13, "dx": 5, "dy": 0, "speed": 90 }
 ```
 
+```json
+{ "type": "block.band", "x": 20, "y": 15, "band": "B", "w": 4, "h": 2 }
+```
+
 ### Where an object sits
 
 Most objects are centred on their tile. Two useful exceptions:
@@ -162,6 +199,9 @@ Most objects are centred on their tile. Two useful exceptions:
 - `goal` is anchored at its **bottom** and is 96 px tall, so place it in the
   empty tile above the floor. A goal at `y: 13` stands on a floor at row 14.
 - `npc.keeper` stands centred, with its name label below its feet.
+- `block.band` is anchored at its **top-left** tile and covers `w` × `h` tiles
+  from there. A block at `x: 20, y: 15, w: 4, h: 2` fills tiles
+  (20…23, 15…16). It sits in the map the way a floor tile would.
 
 ### Unknown types do not crash
 
@@ -178,11 +218,14 @@ npm run validate
 ```
 
 It checks every JSON file under `src/levels/`, except files beginning with `_`
-(templates). It reports:
+(templates). It runs two checks per level.
+
+### 1. The structural check
 
 **Errors**
 
 - missing or invalid `id`, `name`, `world`
+- `id` not shaped `<channel>-<slot>`
 - `map` not a non-empty array of strings
 - rows of different lengths
 - characters not covered by `legend`
@@ -190,41 +233,102 @@ It checks every JSON file under `src/levels/`, except files beginning with `_`
 - `playerStart` outside the map or inside a solid tile
 - objects without `type`/`x`/`y`
 - no `goal` object
+- a gate whose word cannot be spelled from the level's letters
 - duplicate level ids across files
 
 **Warnings**
 
 - objects outside the map bounds
 - more than one goal (only the first is used)
+- objects with no solid ground below them
 
-The same validator runs in the unit tests, so `npm test` protects it too.
+### 2. The solvability check
+
+The level is also played through in the abstract: starting at the spawn, the
+checker works out what the player can reach, using the **real** jump height,
+run speed, spring power, moving platforms and lane-flip numbers from the game
+config (`src/config/physics.ts` and `src/entities/enemies/StaticJammer.ts`).
+
+A level fails when the checker cannot reach:
+
+- the **goal**,
+- any **cipher letter** the level holds,
+- any **cipher gate**.
+
+A level **warns** when it cannot reach an optional thing (a coin, a
+checkpoint), because that only makes the level worse, not impossible.
+
+The model is deliberately **conservative**: it only reports a problem when the
+level is *provably* impossible. If the check says a level can be finished, a
+player really can finish it.
+
+The check lives in `src/solve/` and is Phaser-free:
+
+| File              | What it does                                                     |
+| :---------------- | :--------------------------------------------------------------- |
+| `movement.ts`     | The numbers the player has: jump family, run speed, spring power. |
+| `grid.ts`         | A read-only picture of the level in tile units.                   |
+| `reach.ts`        | The flood fill that works out what is reachable.                  |
+| `rules.ts`        | One rule per kind of thing a level can hold.                     |
+| `solver.ts`       | Puts it together: `checkSolvable(level)`.                        |
+
+### Adding a new blocker or item type
+
+Two extension points, both picked up automatically:
+
+```ts
+// 1. Say what a new tile kind does to the player's movement.
+import { registerBlockerKind } from '@/solve/grid';
+
+registerBlockerKind('crumble', { blocks: false, stands: false, deadly: true });
+
+// 2. Say what a new object type means for reachability.
+import { registerRule } from '@/solve/rules';
+
+registerRule({
+  name: 'bridge',
+  appliesTo: ['platform.collapse'],
+  check({ grid, reachable }) {
+    // Return the objects the player can never reach.
+    return [];
+  },
+});
+```
+
+A rule returns a list of problems. An empty list means "fine".
 
 ---
 
 ## Adding a level
 
-1. Copy `src/levels/world1/_template.json` to `src/levels/world1/1-3.json`.
+1. Copy the `_template.json` of the channel you are adding to, for example
+   `src/levels/channel3/_template.json` to `src/levels/channel3/3-2.json`.
 2. Edit `id`, `name`, map, legend, and objects.
 3. Open `src/levels/worlds.ts` and add two lines:
 
    ```ts
-   import level13 from './world1/1-3.json';
+   import level32 from './channel3/3-2.json';
    ```
 
-   then add it to the world's `levels` array:
+   then add it to the channel's level list:
 
    ```ts
-   levels: [level11 as LevelDef, level12 as LevelDef, level13 as LevelDef],
+   3: [level31 as unknown as LevelDef, level32 as unknown as LevelDef],
    ```
 
 4. Run `npm run validate`, then `npm run dev`.
 
-Level select, the next-level button, unlocking, and saved bests all update
+That is the whole process. Level select, the next-level button, unlocking,
+saved bests, par times, milestones and the solvability check all update
 automatically. You do not touch any scene.
 
-> Why the `as LevelDef` casts? JSON imports are typed structurally and the
-> `legend` values come in as `string`. The validator is the real guarantee that
-> the data matches the type.
+> Why the `as unknown as LevelDef` casts? JSON imports are typed structurally
+> and the `legend` values come in as `string`. The validator is the real
+> guarantee that the data matches the type.
+
+A level's slot is its position in that channel's list. The first entry is
+slot 1, the second slot 2, and so on, up to slot 8. Add new levels at the end
+of the list to fill the next free slot.
 
 ---
 
@@ -248,7 +352,7 @@ if (validateLevel(candidate).errors.length === 0) {
 
 Runtime levels are found by `getLevel()`, so `GameScene`, the HUD, restart, and
 completion all work unchanged. They do **not** appear in level select unless
-you also add them to a world's `levels` array.
+you also add them to a channel's level list in `src/levels/worlds.ts`.
 
 **Always validate generated data first.** `validateLevel` is the same check the
 CLI runs; it catches ragged rows, unknown legend characters, spawns inside

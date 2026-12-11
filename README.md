@@ -21,17 +21,59 @@ Open the printed URL, press Enter twice, and play. On Windows PowerShell, use `n
 
 ## What we added
 
-### Levels (4 new channels plus a re-dressed tutorial)
+### The channel guide: 5 channels of 8 slots
 
-| Channel | Level | Theme | Word | What it teaches |
-| :--- | :--- | :--- | :--- | :--- |
-| CH 00 Test Pattern | 1-1 Warm Up, 1-2 Color Bars | starter maps, new names, hints and story NPC | | Basic movement (tutorial) |
-| CH 01 Green Glass | **2-1 Ping** | Monochrome green handset screen: stepped pixel hills, dot-matrix glass | PING | Letters and cipher gates; first Glitch Walker |
-| CH 02 Neon Dusk Strip | **2-2 Night Drive** | 80s synthwave dusk: striped sun, skyline, palms | TUNE | Lane flip (`C`), mid-air flips, the Static Jammer |
-| CH 03 Chromatic Lag | **2-3 Lag Spike** | Glitchcore: RGB-split mountains, data blocks, jittering scanlines | CODE, then DECODE | Everything together, two gates |
-| CH 04 VHS Rewind | **2-4 Rewind** | Vaporwave VHS: teal and magenta grid floor, tracking-noise bands, a PLAY OSD | TAPE, then REWIND | Finale: two forced lane flips (teal bridge, then pink), jammer over spikes, two checkpoints, an "All channels restored" ending with your total best time |
+The game is built around a **channel guide**: five channels, eight level slots
+each, forty slots in total. Six levels are authored so far; the rest are empty
+slots that show as **"coming soon"** and are skipped by "next level", so an
+empty slot never breaks progression.
 
-Each channel has its own backdrop, tiles, HUD accent colour and music. Level JSON lives in `src/levels/world2/`.
+| Channel | Key | Theme | Levels | Word | What it teaches |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **CH 01 Green Glass** | `lcd` | Monochrome green handset screen: stepped pixel hills, dot-matrix glass | 1-1 Warm Up, 1-2 Color Bars, 1-3 Ping | PING | Basic movement, then letters and cipher gates; first Glitch Walker |
+| **CH 02 Neon Dusk Strip** | `neon` | 80s synthwave dusk: striped sun, skyline, palms | 2-1 Night Drive | TUNE | Lane flip (`C`), mid-air flips, the Static Jammer |
+| **CH 03 Chromatic Lag** | `glitch` | Glitchcore: RGB-split mountains, data blocks, jittering scanlines | 3-1 Lag Spike | CODE, then DECODE | Everything together, two gates, three lane bridges |
+| **CH 04 VHS Rewind** | `vhs` | Vaporwave VHS: teal and magenta grid floor, tracking-noise bands, a PLAY OSD | 4-1 Rewind | TAPE, then REWIND | Two forced lane flips, jammer over spikes, two checkpoints |
+| **CH 05 Signal Blackout** | `blackout` | The tower itself: no signal, no light, only what you remember | *(not authored yet)* | | |
+
+Each channel has its own backdrop, tiles, HUD accent colour and music. Level
+JSON lives in `src/levels/channel<N>/`, and every level id says its channel
+and slot (`3-4` is channel 3, slot 4). The channel list itself is one file,
+`src/channels/channels.ts`.
+
+**Adding a level is one JSON file plus one line of registration** — see
+[docs/LEVEL_FORMAT.md](docs/LEVEL_FORMAT.md).
+
+### Level select: one channel per page
+
+The level guide shows **one channel at a time**, eight cards per page, with
+the channel name, a blurb and pager dots in the header. Each card shows its
+stars (out of three), its best time and its lock state.
+
+| Action | Keys |
+| :--- | :--- |
+| Move between slots | `←` / `→` |
+| Change channel | `↑` / `↓` |
+| Play the selected level | `Enter` or `Space` |
+| Open the milestones screen | `M` |
+| Unlock everything | `U` |
+
+The cards are laid out by a Phaser-free module (`src/ui/levelSelectLayout.ts`),
+and the unit tests prove that every card sits inside the 960×540 canvas, that
+no card overlaps another, and that no card runs under the Puku booth or the
+pager dots.
+
+### Milestones: 15 data-driven goals
+
+Fifteen achievements in the spirit of Clash of Clans — first signal, channel
+completed, star totals, coins, stomps, deathless clears and more — each with
+tiers and a progress bar. They are defined in one data file
+(`src/milestones/milestones.ts`), the logic is Phaser-free and unit tested,
+and the state lives in the save file. When you earn one, **Puku announces it**
+through the advisor popup.
+
+Press **`M`** on the level guide for the **milestones screen**: every goal with
+its progress bar, what is already earned and what is still to do.
 
 ### Custom mechanics
 
@@ -42,7 +84,7 @@ Each channel has its own backdrop, tiles, HUD accent colour and music. Level JSO
 ### New enemies
 
 - **Glitch Walker** (`enemy.glitch`): flickers cyan and pink as a warning, then blinks two tiles forward, but only onto solid floor. Code: `src/entities/enemies/GlitchWalker.ts`, `src/systems/blink.ts`.
-- **Static Jammer** (`enemy.jammer`): a hovering TV-static drone. Within 4 tiles it **jams your `C` flip** (the HUD shows `C JAMMED`). Stomp it, or flip from outside its ring. Code: `src/entities/enemies/StaticJammer.ts`.
+- **Static Jammer** (`enemy.jammer`): a hovering TV-static drone. Within 5 tiles it **jams your `C` flip** (the HUD shows `C JAMMED`). Stomp it, or flip from outside its ring. Code: `src/entities/enemies/StaticJammer.ts`.
 
 ### Arcade shell and polish
 
@@ -51,6 +93,7 @@ Each channel has its own backdrop, tiles, HUD accent colour and music. Level JSO
 - Title screen with CRT scanlines and INSERT COIN, a speedrun timer with best times, and an arcade **CONTINUE? 9…0** countdown with credits.
 - Sound effects for every action, a music loop per channel, and `M` to mute (remembered).
 - Game feel: a short hit-stop on stomps, landing dust, `+10` score pops, a camera kick when a gate opens, a SIGNAL RESTORED banner on the flag, and a respawn blink.
+- **Your progress survives the channel move.** The six levels changed channel and their ids changed with them (`2-1` became `1-3`, `2-2` became `2-1`, and so on). The save file is versioned and migrates the old ids, so every unlock, best time and star a player earned is still there.
 
 ## Controls
 
@@ -65,6 +108,10 @@ Each channel has its own backdrop, tiles, HUD accent colour and music. Level JSO
 | Pause | `Esc` or `P` |
 | Restart level | `R` (clears checkpoint; starts from the beginning) |
 | Quit to Level Select | `Q` (from Pause) |
+| Move between slots (Level Select) | `←` / `→` |
+| Change channel (Level Select) | `↑` / `↓` |
+| Play the selected level | `Enter` or `Space` |
+| Milestones screen (Level Select) | `M` |
 | Unlock all levels (Level Select) | `U` |
 | Tuning panel | `~` (backtick) |
 | Erase saved progress | `R` twice on the title screen |
@@ -114,8 +161,23 @@ Run `npm run check` before submitting. It verifies the Decodify name, scans `src
 | `npm run dev` | Dev server with hot reload (and the AI proxy) |
 | `npm run check` | Identity check, secret scan, `validate`, `typecheck`, `test`, `build` |
 | `npm run build` | Type-check and build static files into `dist/` |
-| `npm test` | Vitest unit tests (cipher, channel, blink and jam maths, DJ validation and limits, audio map, levels) |
-| `npm run validate` | Validate every level JSON, including gate spelling and lane-block rules |
+| `npm test` | Vitest unit tests (cipher, channel, blink and jam maths, DJ validation and limits, audio map, milestones, level-select layout, solvability, levels) |
+| `npm run validate` | Validate every level JSON: the structural check (rows, legend, spawn, gate spelling) **and** the solvability check (can the goal, every letter and every gate actually be reached?) |
+
+### The solvability check
+
+`npm run validate` does not only look at the shape of a level, it plays it in
+the abstract. Starting from the spawn it works out what the player can reach
+using the **real** numbers from the game config — jump height and the family of
+short hops, run speed, spring power, moving platforms and lane flips — and it
+fails the level when the goal, a cipher letter or a gate cannot be reached.
+
+The model is deliberately conservative: it only reports a problem when the
+level is *provably* impossible, because a false accusation would block a level
+a player can finish. The check lives in `src/solve/` and is Phaser-free, so it
+runs in plain Node and is unit tested. New blocker or item types plug in with
+`registerBlockerKind` and `registerRule` — see
+[docs/LEVEL_FORMAT.md](docs/LEVEL_FORMAT.md).
 
 ## Project map (new files)
 
@@ -124,6 +186,7 @@ src/
   ai/dj.ts, ai/djCore.ts        Signal FM: triggers, validation, rate limits, hints
   ai/advisorQueue.ts            advisor popup queue, priority and timing
   ai/voice.ts                   optional DJ voice (V), browser speech, offline
+  channels/channels.ts          the 5 channels: names, themes, accent colours
   core/sfx.ts, core/audioMap.ts sound and music, mute
   core/fonts.ts                 UI font loading
   core/textures.ts              all runtime art, including the Puku portraits
@@ -132,14 +195,26 @@ src/
   entities/Glyph.ts, CipherGate.ts, BandBlock.ts, Checkpoint.ts
   entities/enemies/GlitchWalker.ts, StaticJammer.ts
   systems/cipher.ts, channel.ts, session.ts, blink.ts
+  milestones/milestones.ts      the 15 milestone definitions and their logic
+  solve/grid.ts, reach.ts       the solvability check: the level grid, the flood fill
+  solve/movement.ts, rules.ts   the jump model, the reachability rules
+  solve/solver.ts               the check itself
   ui/AdvisorPopup.ts            Puku portrait, speech bubble, typewriter
+  ui/levelSelectLayout.ts       card layout maths, Phaser-free
   ui/crt.ts, utils/time.ts      CRT overlay, speedrun time format
-  levels/world2/2-1.json ... 2-4.json
+  levels/channel1/ ... channel5/  one JSON per level, five folders of eight slots
 public/audio, public/fonts      CC0 sound and music, OFL fonts
 ```
 
 ## Note for judges
 
-On Level Select, press **`U`** to unlock every level. To see the offline fallback, press **`F`** to turn Signal FM AI off (lines switch to TAPE), or run without `.env.local`.
+The level guide is a **channel guide**: five channels of eight slots. On Level
+Select press **`↑` / `↓`** to change channel and **`←` / `→`** to move between
+slots, **`M`** for the milestones screen and **`U`** to unlock every level.
+To see the offline fallback, press **`F`** to turn Signal FM AI off (lines
+switch to TAPE), or run without `.env.local`.
 
-Try the finale, **CH 04 · 2-4 Rewind**: spell TAPE, then REWIND, and press **`C`** to switch lanes for the teal bridge and back for the pink one. Beat the par time for a gold ★, press **`V`** to hear Puku, and clear it for the "All channels restored" ending.
+Try the finale, **CH 04 · 4-1 Rewind**: spell TAPE, then REWIND, and press
+**`C`** to switch lanes for the teal bridge and back for the pink one. Beat
+the par time for a gold ★, press **`V`** to hear Puku, and clear it for the
+"All channels restored" ending.
