@@ -1,11 +1,10 @@
 import { bus } from '@/core/EventBus';
-import { CHANNELS } from '@/config/theme';
 import { getLevel } from '@/levels/worlds';
 import { session } from '@/systems/session';
 import { gameState } from '@/systems/GameState';
 import { beatsPar, parFor } from '@/data/parTimes';
 import { missingLetters, normalizeWord } from '@/systems/cipher';
-import type { DeathCause, LevelDef, ThemeName } from '@/types';
+import type { DeathCause, LevelDef } from '@/types';
 import { askJson } from './client';
 import {
   Cooldown,
@@ -21,6 +20,7 @@ import {
   moodForKind,
   nearestMissingHint,
   pickTape,
+  pickTapeForLevel,
   priorityForKind,
   validateDjReply,
   type HintLevel,
@@ -28,6 +28,7 @@ import {
   type TapeKind,
 } from './djCore';
 import { LinePriority, type AdvisorMood } from './advisorQueue';
+import { factsForPrompt, levelFacts, matchesFacts } from './levelFacts';
 
 /**
  * Signal FM: Puku, the pirate-radio host.
@@ -46,7 +47,9 @@ export const DJ_SYSTEM = [
   'You are a game advisor, not a announcer: you talk to one courier, warmly and directly, like a friend coaching them through a level.',
   'Voice: short, warm and playful. One idea per line. A concrete tip is better than a vague cheer.',
   'Rules: each line is at most 60 characters. No emojis, hashtags, links, @mentions, real people, brands, songs or lyrics.',
-  'Never mention controls other than: arrows or A and D to move, Space to jump, C swaps the pink and teal lanes, R restarts.',
+  'Never mention controls other than: arrows or A and D to move, Space to jump, R restarts.',
+  'The event JSON lists "mechanics": the things the courier can actually meet in this level. Only talk about those. Never suggest a mechanic that is not on that list.',
+  'Mention flipping between the pink and teal lanes (the C key) only when "lane switching" is listed. Mention collecting letters, spelling or cipher gates only when "cipher letters" or "cipher gates" are listed. Mention a jammer only when "static jammer" is listed.',
   'If a "hint" is present, your line must keep the hint letter and its direction, only rephrase it.',
   'For a "level_complete" event: if "beatPar" is true, celebrate beating the par time (you may mention timeSec); otherwise just sign off the level.',
   'Reply ONLY with JSON: {"lines":["...","...","..."]} with 1 to 3 alternative lines.',
@@ -157,12 +160,11 @@ interface Trigger {
 
 function buildContext(t: Trigger): Record<string, unknown> {
   const def = getLevel(levelId);
-  const theme = (def?.theme ?? 'meadow') as ThemeName;
+  const facts = levelFacts(def);
   const gate = nextGateWord(def);
   const ctx: Record<string, unknown> = {
     event: t.event,
-    channel: CHANNELS[theme]?.name ?? 'TEST PATTERN',
-    level: def?.name ?? levelId,
+    ...factsForPrompt(facts),
     letters: [...session.glyphs],
   };
   if (gate.word) ctx.nextWord = gate.word;
@@ -181,6 +183,8 @@ function fire(t: Trigger): void {
   // live AI line and its tape fallback always read the same way.
   const priority = priorityForKind(t.kind);
   const mood = moodForKind(t.kind);
+  // A line may only talk about mechanics the current level really has.
+  const facts = levelFacts(getLevel(levelId));
   // Every line goes through here: wait until `due`, drop it if the level changed.
   const say = (text: string, source: 'live' | 'tape'): void => {
     const wait = Math.max(0, due - Date.now());
@@ -216,7 +220,9 @@ function fire(t: Trigger): void {
     })
       .then((reply) => {
         const lines = reply === null ? null : validateDjReply(reply);
-        const usable = lines ? (t.accept ? lines.filter(t.accept) : lines) : null;
+        const usable = lines
+          ? lines.filter((line) => matchesFacts(line, facts)).filter(t.accept ?? (() => true))
+          : null;
         if (!usable || usable.length === 0) {
           limiter.markFailure();
           if (token !== runToken) return;
@@ -271,7 +277,8 @@ function onLevelStarted(payload: { levelId: string }): void {
     fire({
       cacheKey: '',
       event: 'level_intro',
-      tape: pickTape(kind, nextSeed()),
+      // The taped intro must only mention mechanics this level has.
+      tape: pickTapeForLevel(kind, nextSeed(), levelFacts(def)),
       kind,
     });
   }, INTRO_DELAY_MS);
@@ -340,7 +347,7 @@ function onJammerNear(p: { strength: number }): void {
   fire({
     cacheKey: '',
     event: 'jammer_near',
-    tape: pickTape('jammer_warn', nextSeed()),
+    tape: pickTapeForLevel('jammer_warn', nextSeed(), levelFacts(getLevel(levelId))),
     kind: 'jammer_warn',
     extra: { strength },
   });
@@ -352,7 +359,7 @@ function onChannelDenied(p: { reason: string }): void {
   fire({
     cacheKey: '',
     event: 'channel_denied_jammed',
-    tape: pickTape('channel_jammed', nextSeed()),
+    tape: pickTapeForLevel('channel_jammed', nextSeed(), levelFacts(getLevel(levelId))),
     kind: 'channel_jammed',
     extra: { reason: 'jammed', hint: 'move away from the jammer, then press C again' },
   });

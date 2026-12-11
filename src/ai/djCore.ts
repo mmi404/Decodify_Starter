@@ -1,6 +1,7 @@
 import { TAPE, WORD_TOKEN, type TapeKind } from '../data/djLines';
 import { missingLetters } from '../systems/cipher';
 import { LinePriority, type AdvisorMood } from './advisorQueue';
+import { matchesFacts, type LevelFacts } from './levelFacts';
 
 /**
  * Pure logic behind the Signal FM DJ: reply validation, tape picking, rate
@@ -72,6 +73,20 @@ export function pickTape(kind: TapeKind, seed: number): string {
   const pool = TAPE[kind] ?? TAPE.intro_default;
   const n = Number.isFinite(seed) ? Math.abs(Math.floor(seed)) : 0;
   return pool[n % pool.length] ?? 'Signal FM, comin\' at you through the static!';
+}
+
+/**
+ * A tape line that only talks about mechanics the level really has.
+ *
+ * The taped intros are written per channel, so a line can mention something
+ * the level does not contain ("flip with C" on a level without lane blocks).
+ * Such lines are skipped; the picker falls back to a line that fits.
+ */
+export function pickTapeForLevel(kind: TapeKind, seed: number, facts: LevelFacts): string {
+  const pool = (TAPE[kind] ?? TAPE.intro_default).filter((line) => matchesFacts(line, facts));
+  if (pool.length === 0) return pickTape('intro_default', seed);
+  const n = Number.isFinite(seed) ? Math.abs(Math.floor(seed)) : 0;
+  return pool[n % pool.length] ?? pickTape('intro_default', seed);
 }
 
 export function introKind(theme: string | undefined): TapeKind {

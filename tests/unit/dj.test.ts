@@ -14,10 +14,17 @@ import {
   moodForKind,
   nearestMissingHint,
   pickTape,
+  pickTapeForLevel,
   priorityForKind,
   validateDjReply,
 } from '../../src/ai/djCore';
+import { levelFacts, matchesFacts } from '../../src/ai/levelFacts';
 import { LinePriority } from '../../src/ai/advisorQueue';
+import level11 from '../../src/levels/world1/1-1.json';
+import level22 from '../../src/levels/world2/2-2.json';
+import type { LevelDef } from '../../src/types';
+
+const asLevel = (raw: unknown) => raw as unknown as LevelDef;
 
 const KINDS = Object.keys(TAPE) as TapeKind[];
 
@@ -86,6 +93,63 @@ describe('tape', () => {
     expect(deathKind('fall', 1)).toBe('death_fall');
     expect(deathKind('spike', 3)).toBe('death_many');
     expect(deathKind('fall', 9)).toBe('death_many');
+  });
+});
+
+describe('tape lines only mention mechanics the level has', () => {
+  const facts11 = levelFacts(asLevel(level11));
+  const facts22 = levelFacts(asLevel(level22));
+
+  it('never tapes a lane line on 1-1, which has no lanes', () => {
+    for (let seed = 0; seed < 40; seed++) {
+      const line = pickTapeForLevel('intro_neon', seed, facts11);
+      expect(matchesFacts(line, facts11), line).toBe(true);
+    }
+  });
+
+  it('keeps the lane lines on 2-2, which has lanes', () => {
+    let sawLaneLine = false;
+    for (let seed = 0; seed < 40; seed++) {
+      const line = pickTapeForLevel('intro_neon', seed, facts22);
+      expect(matchesFacts(line, facts22), line).toBe(true);
+      if (/lane|flip|pink|teal/i.test(line)) sawLaneLine = true;
+    }
+    expect(sawLaneLine).toBe(true);
+  });
+
+  it('never tapes a letter or gate line on 1-1, which has none', () => {
+    for (let seed = 0; seed < 40; seed++) {
+      const line = pickTapeForLevel('intro_lcd', seed, facts11);
+      expect(matchesFacts(line, facts11), line).toBe(true);
+    }
+  });
+
+  it('never tapes a jammer line on a level without a jammer', () => {
+    for (let seed = 0; seed < 40; seed++) {
+      const line = pickTapeForLevel('jammer_warn', seed, facts11);
+      expect(matchesFacts(line, facts11), line).toBe(true);
+    }
+  });
+
+  it('always returns a non-empty line, even when nothing fits', () => {
+    const empty = levelFacts(asLevel({ id: 'x', world: 1, name: 'x', playerStart: { x: 0, y: 0 }, legend: {}, map: [] }));
+    for (const kind of KINDS) {
+      const line = pickTapeForLevel(kind, 3, empty);
+      expect(line.length).toBeGreaterThan(0);
+      expect(line.length).toBeLessThanOrEqual(60);
+    }
+  });
+
+  it('keeps the taped intros of every shipped level honest', () => {
+    const levels = [level11, level22];
+    for (const raw of levels) {
+      const facts = levelFacts(asLevel(raw));
+      const kind = introKind(facts.id === '1-1' ? 'meadow' : 'neon');
+      for (let seed = 0; seed < 40; seed++) {
+        const line = pickTapeForLevel(kind, seed, facts);
+        expect(matchesFacts(line, facts), line).toBe(true);
+      }
+    }
   });
 });
 

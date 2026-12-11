@@ -12,6 +12,20 @@ import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
 import { session } from '@/systems/session';
 import { addCrtOverlay } from '@/ui/crt';
+import {
+  BOOTH_H,
+  BOOTH_PORTRAIT_PX,
+  BOOTH_W,
+  BOOTH_X,
+  BOOTH_Y,
+  bodyY,
+  headlineY,
+  headerRect,
+  nameplateY,
+  portraitRect,
+  stationY,
+  statusY,
+} from '@/ui/boothLayout';
 import type { LevelDef } from '@/types';
 
 interface Card {
@@ -28,7 +42,6 @@ interface Card {
 /** Cards sit in the left band; DJ booth owns the right ~220px. */
 const GUIDE_LEFT = 24;
 const GUIDE_WIDTH = 700;
-const BOOTH_X = 820;
 const ROWS_TOP = 108;
 const ROWS_HEIGHT = 360;
 const CARD_GAP = 14;
@@ -170,24 +183,21 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   private buildDjBooth(): void {
-    const boothW = 210;
-    const boothH = 430;
-    const bx = BOOTH_X;
-    const by = GAME.HEIGHT / 2 + 4;
-
     const panel = this.add
-      .rectangle(0, 0, boothW, boothH, 0x100828, 0.92)
+      .rectangle(0, 0, BOOTH_W, BOOTH_H, 0x100828, 0.92)
       .setStrokeStyle(2, 0x19e3d0, 0.55);
 
+    // The "ON AIR" sign sits in its own band at the top of the booth, clear
+    // of Puku's portrait below it.
     const header = this.add
-      .text(0, -boothH / 2 + 18, 'ON AIR', {
+      .text(0, headerRect().y + headerRect().h / 2, 'ON AIR', {
         fontFamily: GAME.PIXEL,
         fontSize: '10px',
         color: '#ff3d8b',
       })
       .setOrigin(0.5);
 
-    const liveDot = this.add.circle(-34, -boothH / 2 + 18, 4, 0xff3d8b, 1);
+    const liveDot = this.add.circle(-34, headerRect().y + headerRect().h / 2, 4, 0xff3d8b, 1);
     this.tweens.add({
       targets: liveDot,
       alpha: 0.25,
@@ -197,12 +207,15 @@ export class LevelSelectScene extends Phaser.Scene {
     });
 
     // The big advisor portrait: Puku as the courier meets him in the booth.
-    // It fills the top half of the booth and gently bobs.
-    const dj = this.add.image(0, -54, TEX.pukuPortrait, 0).setOrigin(0.5, 1);
-    dj.setDisplaySize(158, 158);
+    // It sits under the sign and gently bobs.
+    const portrait = portraitRect();
+    const dj = this.add
+      .image(0, portrait.y + portrait.h, TEX.pukuPortrait, 0)
+      .setOrigin(0.5, 1);
+    dj.setDisplaySize(BOOTH_PORTRAIT_PX, BOOTH_PORTRAIT_PX);
     this.tweens.add({
       targets: dj,
-      y: -60,
+      y: portrait.y + portrait.h - 6,
       duration: 900,
       yoyo: true,
       repeat: -1,
@@ -210,7 +223,7 @@ export class LevelSelectScene extends Phaser.Scene {
     });
 
     const nameplate = this.add
-      .text(0, -44, 'PUKU', {
+      .text(0, nameplateY(), 'PUKU', {
         fontFamily: GAME.PIXEL,
         fontSize: '13px',
         color: '#ffffff',
@@ -220,7 +233,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const station = this.add
-      .text(0, -22, 'SIGNAL FM', {
+      .text(0, stationY(), 'SIGNAL FM', {
         fontFamily: GAME.TERM,
         fontSize: '14px',
         color: '#19e3d0',
@@ -228,17 +241,17 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.tipHeadline = this.add
-      .text(0, -4, '', {
+      .text(0, headlineY(), '', {
         fontFamily: GAME.PIXEL,
         fontSize: '10px',
         color: '#ffc857',
         align: 'center',
-        wordWrap: { width: boothW - 28 },
+        wordWrap: { width: BOOTH_W - 28 },
       })
       .setOrigin(0.5, 0);
 
     this.tipStatus = this.add
-      .text(0, 16, '', {
+      .text(0, statusY(), '', {
         fontFamily: GAME.PIXEL,
         fontSize: '11px',
         color: '#ff8fa3',
@@ -247,18 +260,18 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5, 0);
 
     this.tipBody = this.add
-      .text(0, 38, '', {
+      .text(0, bodyY(false), '', {
         fontFamily: GAME.TERM,
         fontSize: '13px',
         color: '#eaf3ff',
         align: 'center',
         lineSpacing: 8,
-        wordWrap: { width: boothW - 28 },
+        wordWrap: { width: BOOTH_W - 28 },
       })
       .setOrigin(0.5, 0);
 
     this.tipPanel = this.add
-      .container(bx, by, [
+      .container(BOOTH_X, BOOTH_Y, [
         panel,
         liveDot,
         header,
@@ -430,8 +443,7 @@ export class LevelSelectScene extends Phaser.Scene {
     this.tipStatus.setText(tip.status ?? '');
     this.tipStatus.setVisible(Boolean(tip.status));
     // Keep the coaching block clear of a 1- or 2-line headline.
-    const bodyY = tip.status ? 38 : 20;
-    this.tipBody.setY(bodyY);
+    this.tipBody.setY(bodyY(Boolean(tip.status)));
     this.tipBody.setText(tip.lines.join('\n'));
     this.tweens.add({
       targets: [this.tipHeadline, this.tipStatus, this.tipBody],

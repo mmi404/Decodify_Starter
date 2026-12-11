@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
 import { AdvisorQueue, type AdvisorLine, type AdvisorMood } from '@/ai/advisorQueue';
 import { PUKU_MOODS, PUKU_PORTRAIT_SIZE, TEX } from '@/core/textures';
+import { BOTTOM, BUBBLE_GAP, BUBBLE_H, BUBBLE_W, LEFT, PORTRAIT_PX, hitArea } from '@/ui/advisorLayout';
 
 /**
  * Puku's advisor popup: a big mascot portrait that bounces in from the
@@ -19,18 +20,6 @@ import { PUKU_MOODS, PUKU_PORTRAIT_SIZE, TEX } from '@/core/textures';
  * (Phaser-free, unit tested). This class only draws what it is told.
  */
 
-/** Portrait size on screen, in pixels. */
-const PORTRAIT_PX = 128;
-/** Bubble width, in pixels. */
-const BUBBLE_W = 340;
-/** Bubble height, in pixels. */
-const BUBBLE_H = 92;
-/** Gap between the portrait and the bubble. */
-const BUBBLE_GAP = 10;
-/** Left margin of the whole popup. */
-const LEFT = 22;
-/** Bottom of the popup, above the on-screen touch buttons. */
-const BOTTOM = GAME.HEIGHT - 132;
 /** Milliseconds per typed character. */
 const TYPE_MS = 22;
 /** Extra delay after typing before the bubble may be dismissed by the timer. */
@@ -67,6 +56,8 @@ export class AdvisorPopup {
   private frozen = false;
   /** True while the popup is on its way in or out. */
   private animating = false;
+  /** Optional hook the scene uses to play a sound when a line goes up. */
+  private onShow?: (line: AdvisorLine) => void;
 
   constructor(scene: Phaser.Scene, options: AdvisorPopupOptions = {}) {
     this.scene = scene;
@@ -117,12 +108,17 @@ export class AdvisorPopup {
 
     this.layout();
 
-    // Clicking or tapping the bubble sends Puku on his way.
-    this.root.setSize(LEFT + PORTRAIT_PX + BUBBLE_GAP + BUBBLE_W, BUBBLE_H + 20);
-    this.root.setInteractive(new Phaser.Geom.Rectangle(0, 0, this.root.width, this.root.height), Phaser.Geom.Rectangle.Contains);
+    // Clicking or tapping the popup sends Puku on his way. The hit area is
+    // the popup's own box, so a click anywhere else on screen is ignored.
+    const area = hitArea();
+    this.root.setSize(area.w, area.h);
+    this.root.setInteractive(
+      new Phaser.Geom.Rectangle(area.x, area.y, area.w, area.h),
+      Phaser.Geom.Rectangle.Contains,
+    );
     this.root.on('pointerdown', () => this.dismiss());
 
-    options.onShow?.(undefined as unknown as AdvisorLine);
+    this.onShow = options.onShow;
   }
 
   /* ------------------------------------------------------------- layout */
@@ -176,7 +172,7 @@ export class AdvisorPopup {
     // Slide in from the bottom-left, then bounce.
     this.scene.tweens.killTweensOf(this.root);
     this.root.setAlpha(0);
-    this.root.y = 0;
+    this.root.y = 26;
     this.scene.tweens.add({
       targets: this.root,
       alpha: 1,
@@ -192,15 +188,18 @@ export class AdvisorPopup {
         this.animating = false;
       },
     });
-    // A little hop on the portrait itself.
+    // A little hop on the portrait itself. The portrait keeps its own
+    // bottom-anchored position (BOTTOM); only the hop is relative to it.
     this.scene.tweens.killTweensOf(this.portrait);
-    this.portrait.y = 0;
+    this.portrait.y = BOTTOM;
     this.scene.tweens.add({
       targets: this.portrait,
-      y: { from: 10, to: 0 },
+      y: { from: BOTTOM + 10, to: BOTTOM },
       duration: 420,
       ease: 'Back.easeOut',
     });
+
+    this.onShow?.(line);
   }
 
   /** Takes the popup off the screen right now. */
@@ -286,6 +285,7 @@ export class AdvisorPopup {
       this.root.setVisible(Boolean(this.shown));
       this.root.setAlpha(1);
       this.root.y = 0;
+      this.portrait.y = BOTTOM;
       this.animating = false;
     }
   }
