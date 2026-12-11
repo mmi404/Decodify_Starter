@@ -55,6 +55,8 @@ export interface WorldGroups {
   prisms: Phaser.Physics.Arcade.Group;
   /** The Null Walls: blockers that jam the lane flip around them. */
   nullWalls: Phaser.Physics.Arcade.StaticGroup;
+  /** The shut shells of the Twin Drones: the walls they turn into. */
+  twinShells: Phaser.Physics.Arcade.StaticGroup;
 }
 
 interface GameSceneData {
@@ -144,6 +146,7 @@ export class GameScene extends Phaser.Scene {
       deadWalls: this.physics.add.staticGroup(),
       prisms: this.physics.add.group({ allowGravity: false }),
       nullWalls: this.physics.add.staticGroup(),
+      twinShells: this.physics.add.staticGroup(),
     };
 
     this.level = new LevelManager(this, def);
@@ -258,12 +261,11 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.player, this.groups.bands, undefined, bandIsSolid);
     this.physics.add.collider(this.groups.enemies, this.groups.bands, undefined, bandIsSolid);
 
-    // The Twin Drone's shell is a wall while it is shut. The drone turns its
-    // own collision off when the shell pops open, so this collider only bites
-    // while the drone is armoured. Every other enemy is only ever an overlap.
-    this.physics.add.collider(this.player, this.groups.enemies, undefined, (_mover, enemy) =>
-      enemy instanceof TwinDrone && enemy.isSolid,
-    );
+    // The Twin Drone's shell is a wall while it is shut. The shell is a
+    // separate body that hangs from the drone down to the floor, and it is
+    // disabled the moment the shell pops open. Every other enemy is only ever
+    // an overlap.
+    this.physics.add.collider(this.player, this.groups.twinShells);
 
     this.physics.add.overlap(this.player, this.groups.coins, (_p, object) => {
       this.handleCoin(object as Coin);
