@@ -27,10 +27,16 @@ export class DeadWall extends Phaser.GameObjects.Container {
 
   private art: Phaser.GameObjects.Graphics;
 
+  /**
+   * A wall of `w` by `h` tiles, its top-left tile at `left`, `top` pixels.
+   */
   constructor(scene: GameScene, left: number, top: number, w: number, h: number) {
-    super(scene, left + w / 2, top + h / 2);
+    const size = GAME.TILE_SIZE;
+    const width = w * size;
+    const height = h * size;
+    super(scene, left + width / 2, top + height / 2);
     this.wallState = new DeadWallState(() => scene.time.now);
-    this.rect = { x: left, y: top, w, h };
+    this.rect = { x: left, y: top, w: width, h: height };
 
     scene.add.existing(this);
     this.setDepth(DEPTH.platforms);
@@ -40,15 +46,15 @@ export class DeadWall extends Phaser.GameObjects.Container {
     for (let ty = 0; ty < h; ty++) {
       for (let tx = 0; tx < w; tx++) {
         this.art.fillStyle(0xffffff, 1);
-        this.art.fillRect(left + tx * GAME.TILE_SIZE, top + ty * GAME.TILE_SIZE, GAME.TILE_SIZE, GAME.TILE_SIZE);
+        this.art.fillRect(left + tx * size, top + ty * size, size, size);
       }
     }
     // The texture on top of the fill, so the wall has its own art.
     const tile = scene.add.tileSprite(
-      left + w / 2,
-      top + h / 2,
-      w * GAME.TILE_SIZE,
-      h * GAME.TILE_SIZE,
+      left + width / 2,
+      top + height / 2,
+      width,
+      height,
       TEX.deadWall,
     );
     this.add([this.art, tile]);
@@ -56,7 +62,7 @@ export class DeadWall extends Phaser.GameObjects.Container {
     // The solid body. It is disabled once the wall opens. The overlap handler
     // finds the wall again through `owner`, because the static group holds the
     // rectangle, not the container.
-    this.solid = scene.add.rectangle(left + w / 2, top + h / 2, w * GAME.TILE_SIZE, h * GAME.TILE_SIZE, 0, 0);
+    this.solid = scene.add.rectangle(left + width / 2, top + height / 2, width, height, 0, 0);
     this.solid.setData('owner', this);
     scene.physics.add.existing(this.solid, true);
     scene.groups.deadWalls.add(this.solid);

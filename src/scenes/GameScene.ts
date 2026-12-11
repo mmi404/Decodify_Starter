@@ -235,6 +235,23 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.player, this.groups.gates);
     this.physics.add.collider(this.groups.enemies, this.groups.gates);
 
+    // The Dead Channel Wall bars the way until it burns open. An opened wall
+    // disables its own body, so this collider stops biting at that moment.
+    //
+    // The burn is triggered from the collide callback, not from an overlap:
+    // a solid body stops the courier *flush* against the wall, and Phaser's
+    // overlap needs a real intersection, so an overlap would never fire.
+    this.physics.add.collider(this.player, this.groups.deadWalls, (_p, object) => {
+      const wall = (object as Phaser.GameObjects.Rectangle).getData('owner') as DeadWall | undefined;
+      if (wall) this.handleDeadWall(wall);
+    });
+    this.physics.add.collider(this.groups.enemies, this.groups.deadWalls);
+
+    // The Null Wall is a solid slab of dead signal in every band, so it is
+    // always in the way.
+    this.physics.add.collider(this.player, this.groups.nullWalls);
+    this.physics.add.collider(this.groups.enemies, this.groups.nullWalls);
+
     // Band blocks always have a body; only the active band actually blocks.
     const bandIsSolid = (_mover: unknown, block: unknown) =>
       (block as BandBlock).band === channel.band;
@@ -281,22 +298,10 @@ export class GameScene extends Phaser.Scene {
       this.handleCell(object as SignalCell);
     });
 
-    // The Dead Channel Wall: only burns open while the courier is overdriven.
-    this.physics.add.overlap(this.player, this.groups.deadWalls, (_p, object) => {
-      const wall = (object as Phaser.GameObjects.Rectangle).getData('owner') as DeadWall | undefined;
-      if (wall) this.handleDeadWall(wall);
-    });
-
     // The Prism Shard: picking it up swaps the lane, and it works even where
     // the flip is jammed.
     this.physics.add.overlap(this.player, this.groups.prisms, (_p, object) => {
       this.handlePrism(object as PrismShard);
-    });
-
-    // The Null Wall: solid in every band, and it jams the flip around it.
-    this.physics.add.overlap(this.player, this.groups.nullWalls, (_p, object) => {
-      const wall = (object as Phaser.GameObjects.Rectangle).getData('owner') as NullWall | undefined;
-      if (wall) this.handleNullWall(wall);
     });
 
     if (this.level.goal) {
@@ -640,6 +645,7 @@ export class GameScene extends Phaser.Scene {
       const nearestY = Math.max(wall.rect.y, Math.min(this.player.y, wall.rect.y + wall.rect.h));
       const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, nearestX, nearestY);
       strongest = Math.max(strongest, nullJamStrength(dist, wall.jamRadius));
+      this.handleNullWall(wall);
     }
 
     const jammed = strongest > 0;

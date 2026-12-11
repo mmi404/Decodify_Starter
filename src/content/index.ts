@@ -117,7 +117,8 @@ registerEntity('block.dead', (scene, spec) => {
   const w = clampInt(spec.w, 1, 1, 20);
   const h = clampInt(spec.h, 1, 1, 20);
   // The loader passes the pixel centre of the (x, y) tile; we want its top-left.
-  return new DeadWall(scene, spec.x - size / 2, spec.y - size / 2, w * size, h * size);
+  // The Dead Wall counts its own tiles, so it takes tiles, not pixels.
+  return new DeadWall(scene, spec.x - size / 2, spec.y - size / 2, w, h);
 });
 
 /* ---- Neon Dusk: the Prism Shard, the Twin Drone and the Null Wall */
@@ -133,7 +134,8 @@ registerEntity('block.null', (scene, spec) => {
   const w = clampInt(spec.w, 1, 1, 20);
   const h = clampInt(spec.h, 1, 1, 20);
   // The loader passes the pixel centre of the (x, y) tile; we want its top-left.
-  return new NullWall(scene, spec.x - size / 2, spec.y - size / 2, w * size, h * size);
+  // The Null Wall counts its own tiles, so it takes tiles, not pixels.
+  return new NullWall(scene, spec.x - size / 2, spec.y - size / 2, w, h);
 });
 
 /* ------------------------------------------------- PARTICIPANT ZONE ___ */

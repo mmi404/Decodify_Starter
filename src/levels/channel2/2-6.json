@@ -37,16 +37,16 @@
     {
       "type": "block.null",
       "x": 50,
-      "y": 11,
+      "y": 13,
       "w": 1,
-      "h": 4
+      "h": 2
     },
     {
       "type": "block.null",
       "x": 88,
-      "y": 10,
+      "y": 13,
       "w": 2,
-      "h": 5
+      "h": 2
     },
     {
       "type": "block.band",

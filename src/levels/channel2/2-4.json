@@ -37,9 +37,9 @@
     {
       "type": "block.null",
       "x": 44,
-      "y": 11,
+      "y": 13,
       "w": 1,
-      "h": 4
+      "h": 2
     },
     {
       "type": "item.prism",
