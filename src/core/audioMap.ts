@@ -44,6 +44,32 @@ export type MusicKey = (typeof MUSIC_KEYS)[number];
 /** Every audio key the preloader should fetch. */
 export const ALL_AUDIO_KEYS: readonly string[] = [...SFX_KEYS, ...MUSIC_KEYS];
 
+/**
+ * The keys that only have a WAV file.
+ *
+ * The Green Glass sounds are plain WAV because a WAV is trivial to write by
+ * hand. There is no Ogg or MP3 copy of them.
+ *
+ * This matters because a dev server answers a request for a missing file with
+ * its HTML fallback page and a `200` status. The browser then tries to decode
+ * that page as audio, fails, and the whole fallback chain for the key is
+ * abandoned — the sound is never loaded, even though the WAV is right there.
+ *
+ * So the loader asks for exactly the format a key has. See `audioSources`.
+ */
+export const WAV_ONLY_KEYS: readonly string[] = ['sfx_cell', 'sfx_charge', 'sfx_dash', 'sfx_burn'];
+
+/**
+ * The file formats a key is loaded from, most preferred first.
+ *
+ * Ogg first, then MP3 for Safari, then WAV for the sounds that were
+ * synthesised locally.
+ */
+export function audioFormats(key: string): string[] {
+  if (WAV_ONLY_KEYS.includes(key)) return ['wav'];
+  return ['ogg', 'mp3'];
+}
+
 const MUSIC_BY_THEME: Record<string, MusicKey> = {
   meadow: 'music_meadow',
   dusk: 'music_dusk',

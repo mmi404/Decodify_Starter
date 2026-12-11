@@ -1,5 +1,5 @@
 import { buildGrid } from './grid';
-import { modelFor } from './movement';
+import { modelFor, overdriveModelFor } from './movement';
 import { computeReachability } from './reach';
 import { allRules, makeContext, type ReachProblem } from './rules';
 import type { LevelDef } from '../types';
@@ -48,9 +48,10 @@ export interface SolvabilityResult {
 export function checkSolvable(level: LevelDef): SolvabilityResult {
   const grid = buildGrid(level);
   const model = modelFor(grid.tileSize);
+  const boostedModel = overdriveModelFor(grid.tileSize);
   const spawn = { x: level.playerStart?.x ?? 0, y: level.playerStart?.y ?? 0 };
 
-  const reach = computeReachability(grid, spawn, model);
+  const reach = computeReachability(grid, spawn, model, boostedModel);
   const context = makeContext(level, grid, reach.tiles, reach.air, reach.bandTiles);
 
   const errors: ReachProblem[] = [];

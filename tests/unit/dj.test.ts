@@ -21,6 +21,9 @@ import {
 import { levelFacts, matchesFacts } from '../../src/ai/levelFacts';
 import { LinePriority } from '../../src/ai/advisorQueue';
 import level11 from '../../src/levels/channel1/1-1.json';
+import level14 from '../../src/levels/channel1/1-4.json';
+import level15 from '../../src/levels/channel1/1-5.json';
+import level16 from '../../src/levels/channel1/1-6.json';
 import level21 from '../../src/levels/channel2/2-1.json';
 import type { LevelDef } from '../../src/types';
 
@@ -61,8 +64,12 @@ describe('validateDjReply', () => {
 
 describe('tape', () => {
   it('has enough lines of the right length for every kind', () => {
-    expect(KINDS).toHaveLength(15);
+    expect(KINDS).toHaveLength(18);
     expect(KINDS).toContain('level_complete_par');
+    // The Green Glass mechanics each get their own intro tape.
+    expect(KINDS).toContain('cell_intro');
+    expect(KINDS).toContain('charger_intro');
+    expect(KINDS).toContain('deadwall_intro');
     for (const kind of KINDS) {
       expect(TAPE[kind].length, kind).toBeGreaterThanOrEqual(10);
       for (const line of TAPE[kind]) {
@@ -150,6 +157,61 @@ describe('tape lines only mention mechanics the level has', () => {
         expect(matchesFacts(line, facts), line).toBe(true);
       }
     }
+  });
+});
+
+describe('the Green Glass intro tape', () => {
+  const facts11 = levelFacts(asLevel(level11));
+  const facts14 = levelFacts(asLevel(level14));
+  const facts15 = levelFacts(asLevel(level15));
+  const facts16 = levelFacts(asLevel(level16));
+
+  it('only tapes a signal cell line where there is a signal cell', () => {
+    for (let seed = 0; seed < 40; seed++) {
+      const line = pickTapeForLevel('cell_intro', seed, facts14);
+      expect(matchesFacts(line, facts14), line).toBe(true);
+    }
+    // On a level without a cell the picker falls back to a neutral line.
+    for (let seed = 0; seed < 40; seed++) {
+      const line = pickTapeForLevel('cell_intro', seed, facts11);
+      expect(matchesFacts(line, facts11), line).toBe(true);
+    }
+  });
+
+  it('only tapes a charger line where there is a charger', () => {
+    for (let seed = 0; seed < 40; seed++) {
+      const line = pickTapeForLevel('charger_intro', seed, facts15);
+      expect(matchesFacts(line, facts15), line).toBe(true);
+    }
+    for (let seed = 0; seed < 40; seed++) {
+      const line = pickTapeForLevel('charger_intro', seed, facts11);
+      expect(matchesFacts(line, facts11), line).toBe(true);
+    }
+  });
+
+  it('only tapes a dead wall line where there is a dead wall', () => {
+    for (let seed = 0; seed < 40; seed++) {
+      const line = pickTapeForLevel('deadwall_intro', seed, facts16);
+      expect(matchesFacts(line, facts16), line).toBe(true);
+    }
+    for (let seed = 0; seed < 40; seed++) {
+      const line = pickTapeForLevel('deadwall_intro', seed, facts11);
+      expect(matchesFacts(line, facts11), line).toBe(true);
+    }
+  });
+
+  it('keeps every Green Glass tape line at 60 characters or fewer', () => {
+    for (const kind of ['cell_intro', 'charger_intro', 'deadwall_intro'] as const) {
+      for (const line of TAPE[kind]) {
+        expect(line.length, line).toBeLessThanOrEqual(60);
+      }
+    }
+  });
+
+  it('marks the Green Glass intros important, so they cut in', () => {
+    expect(priorityForKind('cell_intro')).toBe(LinePriority.Important);
+    expect(priorityForKind('charger_intro')).toBe(LinePriority.Important);
+    expect(priorityForKind('deadwall_intro')).toBe(LinePriority.Important);
   });
 });
 

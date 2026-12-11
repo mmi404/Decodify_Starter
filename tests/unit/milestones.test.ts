@@ -32,6 +32,9 @@ const history = (over: Partial<RunHistory> = {}): RunHistory => ({
   ...over,
 });
 
+/** Every level of channel 1: clearing them all completes the channel. */
+const CHANNEL_ONE_IDS = ['1-1', '1-2', '1-3', '1-4', '1-5', '1-6', '1-7', '1-8'];
+
 describe('the milestone list', () => {
   it('has about fifteen data-driven milestones', () => {
     expect(MILESTONE_COUNT).toBeGreaterThanOrEqual(15);
@@ -78,6 +81,13 @@ describe('the milestone list', () => {
     const stats = { ...emptyStats(), levelsCleared: 1 };
     expect(isComplete(milestone, stats)).toBe(true);
     expect(isComplete(milestone, emptyStats())).toBe(false);
+  });
+
+  it('has a milestone for each of the three Green Glass mechanics', () => {
+    const metrics = new Set(MILESTONES.map((milestone) => milestone.metric));
+    for (const metric of ['cellsCollected', 'chargersStomped', 'wallsBurned']) {
+      expect(metrics.has(metric as Milestone['metric']), metric).toBe(true);
+    }
   });
 });
 
@@ -138,6 +148,9 @@ describe('milestone progress', () => {
       gatesOpened: 10,
       parClears: 15,
       deathlessStreak: 8,
+      cellsCollected: 12,
+      wallsBurned: 10,
+      chargersStomped: 15,
     };
     expect(completedMilestoneCount(stats)).toBe(MILESTONE_COUNT);
   });
@@ -202,6 +215,21 @@ describe('statsFor', () => {
     expect(stats.stars).toBe(3 + 1);
   });
 
+  it('adds up the Green Glass counters from the best runs', () => {
+    const stats = statsFor(
+      history({
+        clearedOrder: ['1-5', '1-6'],
+        best: {
+          '1-5': { coins: 0, score: 1, chargers: 4 },
+          '1-6': { coins: 0, score: 1, cells: 1, walls: 2, chargers: 3 },
+        },
+      }),
+    );
+    expect(stats.chargersStomped).toBe(7);
+    expect(stats.cellsCollected).toBe(1);
+    expect(stats.wallsBurned).toBe(2);
+  });
+
   it('counts a channel only when every authored level on it is cleared', () => {
     const partial = statsFor(
       history({
@@ -211,14 +239,11 @@ describe('statsFor', () => {
     );
     expect(partial.channelsCompleted).toBe(0);
 
+    // Channel 1 holds eight levels, so all eight have to be cleared.
     const whole = statsFor(
       history({
-        clearedOrder: ['1-1', '1-2', '1-3'],
-        best: {
-          '1-1': { coins: 0, score: 0 },
-          '1-2': { coins: 0, score: 0 },
-          '1-3': { coins: 0, score: 0 },
-        },
+        clearedOrder: CHANNEL_ONE_IDS,
+        best: Object.fromEntries(CHANNEL_ONE_IDS.map((id) => [id, { coins: 0, score: 0 }])),
       }),
     );
     expect(whole.channelsCompleted).toBe(1);
@@ -228,12 +253,8 @@ describe('statsFor', () => {
     // Channel 5 has no authored levels yet, so it must not count.
     const stats = statsFor(
       history({
-        clearedOrder: ['1-1', '1-2', '1-3'],
-        best: {
-          '1-1': { coins: 0, score: 0 },
-          '1-2': { coins: 0, score: 0 },
-          '1-3': { coins: 0, score: 0 },
-        },
+        clearedOrder: CHANNEL_ONE_IDS,
+        best: Object.fromEntries(CHANNEL_ONE_IDS.map((id) => [id, { coins: 0, score: 0 }])),
       }),
     );
     expect(stats.channelsCompleted).toBe(1);

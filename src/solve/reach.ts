@@ -160,15 +160,32 @@ export function computeReachability(
   grid: LevelGrid,
   spawn: { x: number; y: number },
   model: MovementModel,
+  boostedModel: MovementModel = model,
 ): Reachability {
   const tiles = new Set<string>();
   const air = new Set<string>();
   const bandTiles = new Set<string>();
 
-  const arcs = jumpArcs(model);
+  /**
+   * The jump family the search uses right now.
+   *
+   * Normally the player jumps with their own legs. But the Signal Cell makes
+   * them faster and higher-jumping for a while, and a level may only open up
+   * during that window. So the search runs twice: once with the ordinary
+   * jumps, and once — after the player has shown they can reach a cell —
+   * with the overdriven jumps.
+   */
+  const plainArcs = jumpArcs(model);
+  const boostedArcs = jumpArcs(boostedModel);
   const springArcList = springArcs(model);
-  const tallest = arcs.reduce((max, arc) => Math.max(max, arc.height), 0);
-  const reach = arcs.reduce((max, arc) => Math.max(max, arc.reach), 0);
+
+  /** True while the search assumes the overdrive is running. */
+  let overdriven = false;
+
+  const arcs = () => (overdriven ? boostedArcs : plainArcs);
+  const tallest = () =>
+    arcs().reduce((max, arc) => Math.max(max, arc.height), 0);
+  const reach = () => arcs().reduce((max, arc) => Math.max(max, arc.reach), 0);
 
   /**
    * The jammers that are still in the way.
@@ -355,7 +372,7 @@ export function computeReachability(
       // The arc of the jump: every landing spot it can reach, to the right
       // and to the left.
       for (const dir of [1, -1] as const) {
-        for (const landing of jumpLandings(grid, arcs, x, y, dir, band, air)) {
+        for (const landing of jumpLandings(grid, arcs(), x, y, dir, band, air)) {
           const lx = landing.x;
           const ly = landing.y;
           addAir(lx, ly);
@@ -415,7 +432,8 @@ export function computeReachability(
         // platform is three tiles wide and sits at its own row, so the player
         // can step on it from any spot within a jump of it.
         const canBoard =
-          Math.abs(px - x) <= Math.ceil(reach) + 2 && Math.abs(py - y) <= Math.ceil(tallest) + 1;
+          Math.abs(px - x) <= Math.ceil(reach()) + 2 &&
+          Math.abs(py - y) <= Math.ceil(tallest()) + 1;
         if (!canBoard) continue;
 
         for (const [tx, ty] of [
@@ -433,7 +451,7 @@ export function computeReachability(
 
           // From the platform the player can step off wherever there is ground
           // next to it, and jump off it as far as a normal jump reaches.
-          for (let ddx = -Math.ceil(reach) - 1; ddx <= Math.ceil(reach) + 1; ddx++) {
+          for (let ddx = -Math.ceil(reach()) - 1; ddx <= Math.ceil(reach()) + 1; ddx++) {
             const gx = tx + ddx;
             if (gx < 0 || gx >= grid.width) continue;
             if (!grounded(gx, ty, band)) continue;
@@ -443,7 +461,7 @@ export function computeReachability(
           }
 
           for (const dir of [1, -1] as const) {
-            for (const landing of jumpLandings(grid, arcs, tx, ty, dir, band, air)) {
+            for (const landing of jumpLandings(grid, arcs(), tx, ty, dir, band, air)) {
               const lx = landing.x;
               const ly = landing.y;
               addAir(lx, ly);
@@ -464,6 +482,16 @@ export function computeReachability(
   sweep();
   liveJammers = grid.jammers.filter((jammer) => !canStomp(jammer));
   if (liveJammers.length !== grid.jammers.length) sweep();
+
+  // The Signal Cell changes what the courier can do, so the search has to
+  // change with it. Once the player can reach a cell, they can start the
+  // overdrive, and the overdriven courier jumps further and runs faster. The
+  // search runs again with those numbers, and the result is the honest
+  // answer: what a player who found the cell can reach.
+  if (grid.cells.length > 0 && cellInReach()) {
+    overdriven = true;
+    sweep();
+  }
 
   // The Dead Channel Walls come down in the same spirit. A wall is solid
   // until the courier touches it while overdriven, so the search first runs

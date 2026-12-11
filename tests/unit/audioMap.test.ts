@@ -1,7 +1,13 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ALL_AUDIO_KEYS, MUSIC_KEYS, musicForTheme } from '../../src/core/audioMap';
+import {
+  ALL_AUDIO_KEYS,
+  MUSIC_KEYS,
+  WAV_ONLY_KEYS,
+  audioFormats,
+  musicForTheme,
+} from '../../src/core/audioMap';
 
 describe('audio map', () => {
   it('gives every level theme its own music, separate from the menu loop', () => {
@@ -24,8 +30,7 @@ describe('audio map', () => {
 
   it('has a file in public/audio for every key', () => {
     // The loader tries Ogg, then MP3 for Safari, then WAV. A key needs at
-    // least one of them; the sounds synthesised in `scripts/make-sfx.ts` are
-    // WAV only.
+    // least one of them; the Green Glass sounds are WAV only.
     const formats = ['ogg', 'mp3', 'wav'];
     const missing = ALL_AUDIO_KEYS.filter(
       (key) =>
@@ -34,5 +39,26 @@ describe('audio map', () => {
         ),
     );
     expect(missing).toEqual([]);
+  });
+
+  it('only asks for a format a key really has', () => {
+    // A dev server answers a request for a missing file with its HTML
+    // fallback and a 200 status, so the browser tries to decode that page as
+    // audio and the fallback chain for the key is lost. Every format the
+    // loader asks for therefore has to exist on disk.
+    for (const key of ALL_AUDIO_KEYS) {
+      for (const format of audioFormats(key)) {
+        expect(
+          existsSync(resolve(__dirname, '../../public/audio', `${key}.${format}`)),
+          `${key}.${format} is requested but does not exist`,
+        ).toBe(true);
+      }
+    }
+  });
+
+  it('loads the synthesised Green Glass sounds as WAV', () => {
+    for (const key of WAV_ONLY_KEYS) {
+      expect(audioFormats(key)).toEqual(['wav']);
+    }
   });
 });

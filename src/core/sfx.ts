@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { bus } from '@/core/EventBus';
-import { ALL_AUDIO_KEYS, MUTE_STORAGE_KEY, musicForTheme, type MusicKey, type SfxKey } from '@/core/audioMap';
+import { ALL_AUDIO_KEYS, MUTE_STORAGE_KEY, audioFormats, musicForTheme, type MusicKey, type SfxKey } from '@/core/audioMap';
 import { getLevel } from '@/levels/worlds';
 
 /**
@@ -40,12 +40,14 @@ function writeMuted(muted: boolean): void {
  * Queue every audio file. Call from a scene's `preload()`.
  *
  * Phaser picks the first URL the device can actually play, so the list is a
- * fallback chain: Ogg first, then MP3 for Safari, then WAV for the sounds
- * that were synthesised locally (see `scripts/make-sfx.ts`).
+ * fallback chain: Ogg first, then MP3 for Safari. The sounds that were
+ * synthesised locally are WAV only and are asked for by that name alone (see
+ * `audioFormats` in `src/core/audioMap.ts`).
  */
 export function preloadAudio(scene: Phaser.Scene): void {
   for (const key of ALL_AUDIO_KEYS) {
-    scene.load.audio(key, [`audio/${key}.ogg`, `audio/${key}.mp3`, `audio/${key}.wav`]);
+    const urls = audioFormats(key).map((format) => `audio/${key}.${format}`);
+    scene.load.audio(key, urls);
   }
 }
 

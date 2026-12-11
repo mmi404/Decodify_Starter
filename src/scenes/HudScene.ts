@@ -8,6 +8,7 @@ import { getLevel } from '@/levels/worlds';
 import { channel } from '@/systems/channel';
 import { canSpell, normalizeWord, slotStates } from '@/systems/cipher';
 import { gameState } from '@/systems/GameState';
+import { overdrive } from '@/systems/overdrive';
 import { session } from '@/systems/session';
 import { AdvisorPopup } from '@/ui/AdvisorPopup';
 import type { AdvisorMood } from '@/ai/advisorQueue';
@@ -40,6 +41,9 @@ export class HudScene extends Phaser.Scene {
   private wordLabel?: Phaser.GameObjects.Text;
   private wordSlots: Phaser.GameObjects.Text[] = [];
   private bandText?: Phaser.GameObjects.Text;
+  /** The overdrive meter: a bar that drains while the cell's charge lasts. */
+  private chargeBar?: Phaser.GameObjects.Graphics;
+  private chargeLabel?: Phaser.GameObjects.Text;
   private advisor?: AdvisorPopup;
   private touch?: TouchControls;
   private unsubscribers: Array<() => void> = [];
@@ -147,6 +151,20 @@ export class HudScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => this.pauseGame());
 
+    // The overdrive meter. It only appears while the Signal Cell's charge is
+    // running, so the player can see the power draining and plan the run.
+    // It sits in row 2, between the cipher slots and the band readout.
+    this.chargeBar = this.add.graphics().setDepth(DEPTH.hud);
+    this.chargeLabel = this.add
+      .text(300, 74, 'OVERDRIVE', {
+        fontFamily: GAME.PIXEL,
+        fontSize: '10px',
+        color: '#9dff5c',
+      })
+      .setOrigin(0, 0.5)
+      .setDepth(DEPTH.hud)
+      .setVisible(false);
+
     /* ------------------------------------------------------------ row 2 */
     if (this.words.length > 0) {
       this.wordLabel = this.add
@@ -230,7 +248,7 @@ export class HudScene extends Phaser.Scene {
     });
   }
 
-  override update(_time: number, delta: number): void {
+  override update(time: number, delta: number): void {
     // The popup freezes while the game is paused and wakes up afterwards.
     const paused = this.scene.isPaused(SCENES.GAME);
     if (paused !== this.gamePaused) {
@@ -257,6 +275,43 @@ export class HudScene extends Phaser.Scene {
     if (muted !== this.lastMuted) {
       this.lastMuted = muted;
       this.refreshMute();
+    }
+    this.refreshCharge(time);
+  }
+
+  /**
+   * Draw the overdrive meter.
+   *
+   * The bar is hidden unless a Signal Cell is currently charged, so the HUD
+   * stays clean on levels without one.
+   */
+  private refreshCharge(time: number): void {
+    const bar = this.chargeBar;
+    if (!bar) return;
+    const charge = overdrive.charge(time);
+    const on = overdrive.active && charge > 0;
+    bar.clear();
+    if (!on) {
+      this.chargeLabel?.setVisible(false);
+      return;
+    }
+    this.chargeLabel?.setVisible(true);
+
+    const x = 374;
+    const y = 69;
+    const w = 110;
+    const h = 10;
+    bar.fillStyle(0x0b0716, 0.72);
+    bar.fillRect(x - 2, y - 2, w + 4, h + 4);
+    bar.fillStyle(0x2a2038, 1);
+    bar.fillRect(x, y, w, h);
+    // The charge drains from the right, so the bright part is what is left.
+    bar.fillStyle(0x9dff5c, 1);
+    bar.fillRect(x, y, w * charge, h);
+    // The shield wears off before the charge does: mark the shield window.
+    if (overdrive.hasShield) {
+      bar.fillStyle(0xffffff, 0.85);
+      bar.fillRect(x - 4, y, 3, h);
     }
   }
 

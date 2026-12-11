@@ -132,7 +132,7 @@ export interface GameEvents {
   /** The player left the ground with a jump. */
   'player:jumped': { x: number; y: number };
   /** An enemy was stomped. */
-  'enemy:stomped': { x: number; y: number; points: number };
+  'enemy:stomped': { x: number; y: number; points: number; kind: string };
   /** A Signal FM line for Puku's advisor popup. */
   'radio:line': {
     text: string;
@@ -148,6 +148,16 @@ export interface GameEvents {
   'audio:muted': { muted: boolean };
   /** Touch button asked for a channel flip (same as pressing C). */
   'input:flip': Record<string, never>;
+
+  /* ---- Green Glass additions (the three new mechanics) ---- */
+  /** The courier picked up a Signal Cell and the overdrive started. */
+  'cell:collected': { x: number; y: number };
+  /** The courier came close enough to a Charger to see its wind-up tell. */
+  'charger:near': { x: number; y: number };
+  /** The courier touched a Dead Channel Wall. */
+  'deadwall:near': { x: number; y: number };
+  /** A Dead Channel Wall finished burning open. */
+  'deadwall:opened': { x: number; y: number };
 }
 
 /** Result handed to the ResultScene. */

@@ -517,6 +517,34 @@ describe('the dead channel wall', () => {
     expect(result.errors).toEqual([]);
   });
 
+  it('lets the overdrive open a gap that is too wide to jump', () => {
+    // A six-tile gap: a normal jump carries about five tiles, so only the
+    // overdriven courier gets across. The cell is on the near side, so the
+    // player can pick it up and then jump.
+    const result = checkSolvable(
+      level(
+        mapWithGap(30, 8, 6),
+        [
+          { type: 'item.cell', x: 4, y: 0 },
+          { type: 'goal', x: 25, y: 0 },
+        ],
+        { playerStart: { x: 2, y: 0 } },
+      ),
+    );
+    expect(result.errors).toEqual([]);
+    expect(result.solvable).toBe(true);
+  });
+
+  it('calls a level impossible when the gap needs the overdrive and there is no cell', () => {
+    const result = checkSolvable(
+      level(mapWithGap(30, 8, 6), [{ type: 'goal', x: 25, y: 0 }], {
+        playerStart: { x: 2, y: 0 },
+      }),
+    );
+    expect(result.solvable).toBe(false);
+    expect(solvabilityMessages(result).errors.join(' ')).toContain('goal');
+  });
+
   it('reports a cell the player cannot reach when the level has a wall', () => {
     const result = checkSolvable(
       level(

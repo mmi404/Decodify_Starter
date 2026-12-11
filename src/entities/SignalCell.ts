@@ -31,6 +31,9 @@ export class SignalCell extends Phaser.Physics.Arcade.Image {
     this.body.setSize(22, 22);
     this.body.setOffset(5, 5);
 
+    // The game scene overlaps the player against this group to pick the cell up.
+    scene.groups.cells.add(this);
+
     // A slow bob, plus a soft glow ring that pulses on the same beat.
     scene.tweens.add({
       targets: this,

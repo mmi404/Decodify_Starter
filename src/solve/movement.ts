@@ -1,4 +1,5 @@
 import { TUNING } from '../config/physics';
+import { OVERDRIVE_JUMP, OVERDRIVE_SPEED } from '../systems/overdrive';
 
 /**
  * The movement model the solvability check uses.
@@ -42,6 +43,25 @@ export function modelFor(tileSize: number): MovementModel {
     springVelocity: TUNING.springVelocity,
     stompBounce: TUNING.stompBounce,
     tileSize,
+  };
+}
+
+/**
+ * The movement model of an overdriven courier.
+ *
+ * The Signal Cell speeds the courier up and makes them jump higher. A level
+ * that only opens up while the overdrive is running has to be checked with
+ * these numbers, otherwise the checker would call it impossible.
+ *
+ * The multipliers live in `src/systems/overdrive.ts`, next to the rules they
+ * come from, so the checker and the game never drift apart.
+ */
+export function overdriveModelFor(tileSize: number): MovementModel {
+  const base = modelFor(tileSize);
+  return {
+    ...base,
+    maxRun: base.maxRun * OVERDRIVE_SPEED,
+    jumpVelocity: base.jumpVelocity * OVERDRIVE_JUMP,
   };
 }
 

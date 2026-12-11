@@ -87,6 +87,26 @@ export function headerRect(): Rect {
   return { x: GRID_LEFT, y: HEADER_TOP, w: GRID_WIDTH - 78, h: HEADER_HEIGHT };
 }
 
+/**
+ * The gap between the channel number and the channel name.
+ *
+ * The two are separate text objects side by side, so the name has to be
+ * placed after the number rather than at a fixed offset: `CH 01` and `CH 05`
+ * are not the same width, and a name pinned to a constant x either overlaps
+ * the number or leaves a hole.
+ */
+export const HEADER_NAME_GAP = 14;
+
+/**
+ * Where the channel name starts, given how wide the channel number is.
+ *
+ * The name is always clear of the number by `HEADER_NAME_GAP` pixels, so
+ * "CH 01 GREEN GLASS" never reads as "CH 01GREEN GLASS".
+ */
+export function headerNameX(numberWidth: number): number {
+  return GRID_LEFT + Math.max(0, numberWidth) + HEADER_NAME_GAP;
+}
+
 /** The rectangle of the footer strip with the key hints. */
 export function footerRect(): Rect {
   return { x: 0, y: GAME.HEIGHT - 34, w: GAME.WIDTH, h: 34 };

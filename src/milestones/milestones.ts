@@ -33,7 +33,13 @@ export type MilestoneMetric =
   /** Levels cleared under par time. */
   | 'parClears'
   /** Longest streak of levels cleared without dying. */
-  | 'deathlessStreak';
+  | 'deathlessStreak'
+  /** Signal Cells picked up. */
+  | 'cellsCollected'
+  /** Dead Channel Walls burned open. */
+  | 'wallsBurned'
+  /** Charger drones stomped. */
+  | 'chargersStomped';
 
 /** One tier of a milestone. */
 export interface MilestoneTier {
@@ -239,6 +245,42 @@ export const MILESTONES: Milestone[] = [
       { at: 5, name: 'Deep Freeze', blurb: 'Five in a row, not a scratch. The static freezes too.' },
     ],
   },
+  {
+    id: 'overdrive',
+    name: 'Overdrive',
+    description: 'Pick up Signal Cells.',
+    metric: 'cellsCollected',
+    icon: '🔋',
+    tiers: [
+      { at: 1, name: 'Powered Up', blurb: 'One signal cell. Everything is a little faster now.' },
+      { at: 5, name: 'Overdrive', blurb: 'Five cells. The overdrive is becoming a habit.' },
+      { at: 12, name: 'Full Charge', blurb: 'Twelve cells. You never run on empty any more.' },
+    ],
+  },
+  {
+    id: 'breaker',
+    name: 'Signal Breaker',
+    description: 'Burn open Dead Channel Walls.',
+    metric: 'wallsBurned',
+    icon: '🧱',
+    tiers: [
+      { at: 1, name: 'First Breach', blurb: 'One wall burned open. Dead pixels are just pixels now.' },
+      { at: 4, name: 'Breaker', blurb: 'Four walls open. The dead channel is a shortcut now.' },
+      { at: 10, name: 'Demolition', blurb: 'Ten walls. Puku did not hear half of them.' },
+    ],
+  },
+  {
+    id: 'dodger',
+    name: 'Dodger',
+    description: 'Stomp Charger drones.',
+    metric: 'chargersStomped',
+    icon: '🛩️',
+    tiers: [
+      { at: 1, name: 'First Dodge', blurb: 'One drone down. You read the wind-up.' },
+      { at: 5, name: 'Dodger', blurb: 'Five drones. They never reach you.' },
+      { at: 15, name: 'Untouchable', blurb: 'Fifteen. The dash is always too slow for you.' },
+    ],
+  },
 ];
 
 /** The stats a milestone is measured against. */
@@ -261,6 +303,12 @@ export interface MilestoneStats {
   parClears: number;
   /** Longest run of levels cleared back to back without dying. */
   deathlessStreak: number;
+  /** Signal Cells picked up across all clears. */
+  cellsCollected: number;
+  /** Dead Channel Walls burned open across all clears. */
+  wallsBurned: number;
+  /** Charger drones stomped across all clears. */
+  chargersStomped: number;
 }
 
 /** An empty stats object: nothing earned yet. */
@@ -275,6 +323,9 @@ export function emptyStats(): MilestoneStats {
     gatesOpened: 0,
     parClears: 0,
     deathlessStreak: 0,
+    cellsCollected: 0,
+    wallsBurned: 0,
+    chargersStomped: 0,
   };
 }
 

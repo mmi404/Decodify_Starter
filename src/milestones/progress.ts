@@ -32,6 +32,12 @@ export interface RunHistory {
       stomps?: number;
       /** How many cipher gates were opened in that run. */
       gates?: number;
+      /** How many Signal Cells were picked up in that run. */
+      cells?: number;
+      /** How many Dead Channel Walls were burned open in that run. */
+      walls?: number;
+      /** How many Charger drones were stomped in that run. */
+      chargers?: number;
       /** True when the run beat the par time. */
       beatPar?: boolean;
     }
@@ -60,6 +66,9 @@ export function statsFor(history: RunHistory): MilestoneStats {
     stats.coins += entry.coins;
     stats.stomps += entry.stomps ?? 0;
     stats.gatesOpened += entry.gates ?? 0;
+    stats.cellsCollected += entry.cells ?? 0;
+    stats.wallsBurned += entry.walls ?? 0;
+    stats.chargersStomped += entry.chargers ?? 0;
     if (entry.noDeath) stats.noDeathClears += 1;
     if (entry.beatPar) stats.parClears += 1;
   }

@@ -8,9 +8,11 @@ import {
   FOOTER_HINT,
   GRID_LEFT,
   GRID_WIDTH,
+  HEADER_NAME_GAP,
   cardRect,
   footerRect,
   gridRect,
+  headerNameX,
   headerRect,
   insideCanvas,
   overlaps,
@@ -106,6 +108,21 @@ describe('the level select layout', () => {
     expect(FOOTER_HINT.length).toBeGreaterThan(0);
     // The footer text is 13px monospace; it must not run past the right edge.
     expect(FOOTER_HINT.length * 8).toBeLessThanOrEqual(GAME.WIDTH);
+  });
+
+  it('leaves a space between the channel number and the channel name', () => {
+    // The header draws "CH 01" and the channel name as two text objects, so
+    // the name has to be placed clear of the number. The gap must be the same
+    // on every channel, and the name must never sit on top of the number.
+    for (const numberWidth of [0, 105, 118]) {
+      const nameX = headerNameX(numberWidth);
+      expect(nameX - (GRID_LEFT + numberWidth), `width ${numberWidth}`).toBe(HEADER_NAME_GAP);
+      expect(nameX).toBeGreaterThanOrEqual(GRID_LEFT + numberWidth);
+    }
+    // The gap is wide enough to read as a space, not as a run-together word.
+    expect(HEADER_NAME_GAP).toBeGreaterThanOrEqual(10);
+    // The name still fits inside the header band.
+    expect(headerNameX(118)).toBeLessThan(headerRect().x + headerRect().w);
   });
 });
 

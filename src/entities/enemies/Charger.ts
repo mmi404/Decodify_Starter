@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { TEX } from '@/core/textures';
 import { playSfx } from '@/core/sfx';
+import { bus } from '@/core/EventBus';
 import { Enemy } from '@/entities/Enemy';
 import {
   CHARGE_DASH_SPEED,
@@ -28,6 +29,7 @@ export class Charger extends Enemy {
 
   constructor(scene: GameScene, x: number, y: number) {
     super(scene, x, y, TEX.charger, 0);
+    this.kind = 'charger';
     this.brain = new ChargerBrain(() => scene.time.now);
     this.brain.x = x;
     this.points = 250;
@@ -45,6 +47,10 @@ export class Charger extends Enemy {
       });
     }
     this.play('charger-cycle');
+
+    // The game scene collides and overlaps the enemies group, so the drone has
+    // to be in it: otherwise it floats through walls and the player cannot hit it.
+    scene.groups.enemies.add(this);
 
     this.glow = scene.add.graphics().setDepth(this.depth - 1);
     this.once(Phaser.GameObjects.Events.DESTROY, () => this.glow.destroy());
@@ -94,6 +100,9 @@ export class Charger extends Enemy {
     if (state === 'windup') {
       // The tell: a rising chirp so the player hears it coming.
       playSfx('sfx_charge', 0.4);
+      // The courier has come into range and the drone is about to lunge:
+      // this is the moment to warn them about the new enemy.
+      bus.emit('charger:near', { x: this.x, y: this.y });
     } else if (state === 'dash') {
       playSfx('sfx_dash', 0.45);
     }

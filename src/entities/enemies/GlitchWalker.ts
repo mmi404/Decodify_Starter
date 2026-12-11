@@ -21,6 +21,7 @@ export class GlitchWalker extends Walker {
 
   constructor(scene: GameScene, x: number, y: number) {
     super(scene, x, y);
+    this.kind = 'glitch';
     this.setTexture(TEX.glitchWalker, 0);
     this.points = 200;
     this.speed = 70;

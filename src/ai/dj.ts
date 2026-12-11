@@ -28,7 +28,7 @@ import {
   type TapeKind,
 } from './djCore';
 import { LinePriority, type AdvisorMood } from './advisorQueue';
-import { factsForPrompt, levelFacts, matchesFacts } from './levelFacts';
+import { factsForPrompt, hasMechanic, levelFacts, matchesFacts, type Mechanic } from './levelFacts';
 
 /**
  * Signal FM: Puku, the pirate-radio host.
@@ -59,6 +59,8 @@ const INTRO_DELAY_MS = 1200;
 const DEATH_LINE_GAP_MS = 3000;
 const AI_TIMEOUT_MS = 8000;
 const CHANNEL_TIP_GAP_MS = 8000;
+/** How long after a level starts a "first sighting" line may still fire. */
+const MECHANIC_INTRO_WINDOW_MS = 60_000;
 
 let started = false;
 let aiOn = true;
@@ -67,9 +69,19 @@ let levelId = '';
 let tapeCounter = Math.floor(Math.random() * 1000);
 let lastDeathLineAt = -Infinity;
 let playerTile: { x: number; y: number } | null = null;
+/** When the current level started, so a late sighting still gets a line. */
+let levelStartedAt = 0;
 const limiter = new RateLimiter(() => Date.now());
 const jammerWarn = new OncePerLevel();
 const channelTip = new Cooldown(() => Date.now(), CHANNEL_TIP_GAP_MS);
+/**
+ * The mechanics Puku has already introduced in this level.
+ *
+ * Each new mechanic gets one line, the first time the courier meets it. Once
+ * it has been said the mechanic is not explained again, so the radio stays
+ * useful instead of nagging.
+ */
+const introducedMechanics = new Set<string>();
 /** Spare AI lines per event kind, used before asking again. */
 const spare = new Map<string, string[]>();
 
@@ -269,6 +281,8 @@ function onLevelStarted(payload: { levelId: string }): void {
   lastDeathLineAt = -Infinity;
   jammerWarn.reset();
   channelTip.reset();
+  introducedMechanics.clear();
+  levelStartedAt = Date.now();
 
   setTimeout(() => {
     if (token !== runToken) return;
@@ -365,6 +379,43 @@ function onChannelDenied(p: { reason: string }): void {
   });
 }
 
+/**
+ * Introduce a mechanic the courier has just met.
+ *
+ * Each new mechanic gets exactly one explanation per level, the first time
+ * the courier runs into it. The line is only ever about a mechanic the level
+ * really has, so Puku cannot talk about a wall that is not there.
+ */
+function introduceMechanic(mechanic: Mechanic, kind: TapeKind, event: string): void {
+  if (introducedMechanics.has(mechanic)) return;
+  // A level that takes a long to get going should not suddenly explain an
+  // old mechanic halfway through.
+  if (Date.now() - levelStartedAt > MECHANIC_INTRO_WINDOW_MS) return;
+  const def = getLevel(levelId);
+  const facts = levelFacts(def);
+  // The level must really hold the mechanic, or there is nothing to say.
+  if (!hasMechanic(facts, mechanic)) return;
+  introducedMechanics.add(mechanic);
+  fire({
+    cacheKey: '',
+    event,
+    tape: pickTapeForLevel(kind, nextSeed(), facts),
+    kind,
+  });
+}
+
+function onCellCollected(): void {
+  introduceMechanic('signal cell', 'cell_intro', 'mechanic_signal_cell');
+}
+
+function onChargerNear(): void {
+  introduceMechanic('charger', 'charger_intro', 'mechanic_charger');
+}
+
+function onDeadWallNear(): void {
+  introduceMechanic('dead wall', 'deadwall_intro', 'mechanic_dead_wall');
+}
+
 function onLevelComplete(p: { levelId: string; coins: number; score: number; lives: number }): void {
   // Sign-off: no spare-line cache and no delay. If the limiter refuses, `fire` plays tape.
   // Same time the result screen shows (GameScene emits this before the result scene reads it).
@@ -411,6 +462,9 @@ export function initSignalFm(): void {
   bus.on('jammer:near', (p) => guarded(() => onJammerNear(p)));
   bus.on('channel:denied', (p) => guarded(() => onChannelDenied(p)));
   bus.on('level:complete', (p) => guarded(() => onLevelComplete(p)));
+  bus.on('cell:collected', () => guarded(() => onCellCollected()));
+  bus.on('charger:near', () => guarded(() => onChargerNear()));
+  bus.on('deadwall:near', () => guarded(() => onDeadWallNear()));
 }
 
 function guarded(fn: () => void): void {

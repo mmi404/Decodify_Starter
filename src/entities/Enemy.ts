@@ -16,6 +16,13 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   points = 100;
   /** How fast the enemy patrols, px/s. */
   speed = 60;
+  /**
+   * Which kind of enemy this is, e.g. `charger`.
+   *
+   * The milestones count some enemies on their own, so the stomped event has
+   * to say what was stomped. Set it in the constructor of the subclass.
+   */
+  kind = 'enemy';
 
   constructor(scene: Phaser.Scene, x: number, y: number, texture: string, frame = 0) {
     super(scene, x, y, texture, frame);

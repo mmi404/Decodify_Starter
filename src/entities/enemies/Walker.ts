@@ -13,6 +13,7 @@ export class Walker extends Enemy {
 
   constructor(scene: GameScene, x: number, y: number) {
     super(scene, x, y, TEX.walker, 0);
+    this.kind = 'walker';
     this.body.setSize(24, 26);
     this.body.setOffset(4, 6);
     this.speed = 62;

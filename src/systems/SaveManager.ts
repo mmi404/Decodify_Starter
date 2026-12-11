@@ -19,6 +19,12 @@ export interface BestEntry {
   stomps?: number;
   /** How many cipher gates were opened in that run. */
   gates?: number;
+  /** How many Signal Cells were picked up in that run. */
+  cells?: number;
+  /** How many Dead Channel Walls were burned open in that run. */
+  walls?: number;
+  /** How many Charger drones were stomped in that run. */
+  chargers?: number;
   /** True when the run beat the par time. */
   beatPar?: boolean;
 }
@@ -225,6 +231,12 @@ export class SaveManager {
     if (stomps > 0) next.stomps = stomps;
     const gates = Math.max(previous?.gates ?? 0, entry.gates ?? 0);
     if (gates > 0) next.gates = gates;
+    const cells = Math.max(previous?.cells ?? 0, entry.cells ?? 0);
+    if (cells > 0) next.cells = cells;
+    const walls = Math.max(previous?.walls ?? 0, entry.walls ?? 0);
+    if (walls > 0) next.walls = walls;
+    const chargers = Math.max(previous?.chargers ?? 0, entry.chargers ?? 0);
+    if (chargers > 0) next.chargers = chargers;
 
     this.data.best[levelId] = next;
     this.persist();

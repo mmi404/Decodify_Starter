@@ -336,7 +336,12 @@ export class GameScene extends Phaser.Scene {
       this.cameras.main.shake(70, 0.0035);
       this.floatText(enemy.x, enemy.y - 24, `+${enemy.points}`, '#ffffff', true);
       this.hitStop(60);
-      bus.emit('enemy:stomped', { x: enemy.x, y: enemy.y, points: enemy.points });
+      bus.emit('enemy:stomped', {
+        x: enemy.x,
+        y: enemy.y,
+        points: enemy.points,
+        kind: enemy.kind,
+      });
       return;
     }
 
@@ -376,6 +381,7 @@ export class GameScene extends Phaser.Scene {
     playSfx('sfx_cell', 0.55);
     this.burst(cell.x, cell.y, 0x9dff5c, 12);
     this.floatText(cell.x, cell.y - 18, 'OVERDRIVE', '#9dff5c');
+    bus.emit('cell:collected', { x: cell.x, y: cell.y });
   }
 
   /**
@@ -385,6 +391,10 @@ export class GameScene extends Phaser.Scene {
    * open for the rest of the attempt.
    */
   private handleDeadWall(wall: DeadWall): void {
+    bus.emit('deadwall:near', {
+      x: wall.rect.x + wall.rect.w / 2,
+      y: wall.rect.y + wall.rect.h / 2,
+    });
     if (!wall.touch(overdrive.active)) return;
     playSfx('sfx_burn', 0.6);
     this.burst(wall.rect.x + wall.rect.w / 2, wall.rect.y + wall.rect.h / 2, 0xff8ba5, 16);
@@ -400,7 +410,14 @@ export class GameScene extends Phaser.Scene {
     }
     for (const child of this.groups.deadWalls.getChildren()) {
       const wall = (child as Phaser.GameObjects.Rectangle).getData('owner') as DeadWall | undefined;
-      wall?.tick();
+      if (!wall) continue;
+      // `tick` returns true on the frame the wall finishes opening.
+      if (wall.tick()) {
+        bus.emit('deadwall:opened', {
+          x: wall.rect.x + wall.rect.w / 2,
+          y: wall.rect.y + wall.rect.h / 2,
+        });
+      }
     }
   }
 

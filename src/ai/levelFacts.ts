@@ -27,7 +27,13 @@ export type Mechanic =
   | 'checkpoints'
   | 'enemies'
   | 'coins'
-  | 'npcs';
+  | 'npcs'
+  /** The Green Glass pickup that starts the overdrive. */
+  | 'signal cell'
+  /** The Green Glass dash-drone. */
+  | 'charger'
+  /** The Green Glass wall that only the overdrive opens. */
+  | 'dead wall';
 
 export interface LevelFacts {
   /** The level id, e.g. `1-1`. */
@@ -55,8 +61,11 @@ const BAND_OBJECT = 'block.band';
 const MECHANIC_PATTERNS: Array<{ mechanic: Mechanic; pattern: RegExp }> = [
   {
     mechanic: 'lane switching',
+    // "pink" and "teal" are the lane colours, but they also describe the
+    // glitch walker's tell ("a pink flash"), so they only count next to a
+    // lane word.
     pattern:
-      /\blanes?\b|\bswaps?\b|\bswitch(?:ing)?\s+(?:the\s+)?(?:lane|channel|band)\b|\bflip(?:s|ping)?\s+(?:the\s+)?(?:lane|band|channel)\b|\bpink\b|\bteal\b|\b(?:press|hit|tap|use)\s+c\b|\b(?:with|using)\s+c\b|\bthe\s+c\s+key\b|\bc\s+to\s+(?:flip|swap|switch)\b/i,
+      /\blanes?\b|\bswaps?\b|\bswitch(?:ing)?\s+(?:the\s+)?(?:lane|channel|band)\b|\bflip(?:s|ping)?\s+(?:the\s+)?(?:lane|band|channel)\b|\b(?:pink|teal)\s+(?:and\s+(?:pink|teal)\s+)?lanes?\b|\blanes?\s+(?:and\s+)?(?:pink|teal)\b|\b(?:press|hit|tap|use)\s+c\b|\b(?:with|using)\s+c\b|\bthe\s+c\s+key\b|\bc\s+to\s+(?:flip|swap|switch)\b/i,
   },
   { mechanic: 'cipher letters', pattern: /\bletters?\b|\bspell(?:ing)?\b|\bglyphs?\b/i },
   { mechanic: 'cipher gates', pattern: /\bgates?\b|\bpassword\b|\bcodeword\b/i },
@@ -65,8 +74,27 @@ const MECHANIC_PATTERNS: Array<{ mechanic: Mechanic; pattern: RegExp }> = [
   { mechanic: 'springs', pattern: /\bsprings?\b|\bbounce\b/i },
   { mechanic: 'one-way platforms', pattern: /\bone[- ]ways?\b/i },
   { mechanic: 'moving platforms', pattern: /\bmoving\s+platforms?\b/i },
-  { mechanic: 'checkpoints', pattern: /\bcheckpoints?\b|\brelay\s+antennas?\b|\bantennas?\b/i },
+  // "antenna" alone is Puku's nickname for the mast and appears in generic
+  // sign-off lines, so it only counts as the mechanic next to "relay".
+  { mechanic: 'checkpoints', pattern: /\bcheckpoints?\b|\brelay\s+antennas?\b/i },
   { mechanic: 'enemies', pattern: /\benemies\b|\bcritters?\b|\bstomp\b|\bblobs?\b/i },
+  {
+    mechanic: 'signal cell',
+    pattern:
+      /\bsignal\s+cell\b|\bgreen\s+cell\b|\bpower\s+cell\b|\boverdrive\b|\boverdriven\b|\bspeed\s+boost\b/i,
+  },
+  {
+    mechanic: 'charger',
+    // "drone" is plural-tolerant, and "charge drone" is too, so a line that
+    // says "Charge drones do not walk" still points at the Charger. "Charge
+    // up with the signal cell" must not match: there "charge" is the cell.
+    pattern:
+      /\bchargers?\b|\bcharge[-\s]drones?\b|\bdash[-\s]drones?\b|\bdrones?\b|\bdash(?:es|ing)?\s+at\s+you\b/i,
+  },
+  {
+    mechanic: 'dead wall',
+    pattern: /\bdead\s+(?:channel\s+)?walls?\b|\bdead\s+pixels?\b|\bburn(?:s|ed|ing)?\s+(?:the\s+)?wall\b/i,
+  },
 ];
 
 /** Tile kinds that put a mechanic in the level. */
@@ -108,6 +136,9 @@ export function levelFacts(level: LevelDef | undefined): LevelFacts {
     if (object.type === 'platform.moving') mechanics.add('moving platforms');
     if (object.type === 'checkpoint') mechanics.add('checkpoints');
     if (object.type === 'coin') mechanics.add('coins');
+    if (object.type === 'item.cell') mechanics.add('signal cell');
+    if (object.type === 'enemy.charger') mechanics.add('charger');
+    if (object.type === 'block.dead') mechanics.add('dead wall');
     if (object.type.startsWith('enemy.')) mechanics.add('enemies');
     if (object.type.startsWith('npc.')) mechanics.add('npcs');
   }

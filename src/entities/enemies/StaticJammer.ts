@@ -20,6 +20,7 @@ export class StaticJammer extends Enemy {
 
   constructor(scene: GameScene, x: number, y: number) {
     super(scene, x, y, TEX.jammer, 0);
+    this.kind = 'jammer';
     this.x0 = x;
     this.y0 = y;
     this.points = 300;

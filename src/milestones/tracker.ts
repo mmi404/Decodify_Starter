@@ -24,6 +24,9 @@ let started = false;
 const levelRun = {
   stomps: 0,
   gates: 0,
+  cells: 0,
+  walls: 0,
+  chargers: 0,
 };
 
 /**
@@ -67,14 +70,28 @@ function announce(earned: EarnedMilestone): void {
 function onLevelStarted(): void {
   levelRun.stomps = 0;
   levelRun.gates = 0;
+  levelRun.cells = 0;
+  levelRun.walls = 0;
+  levelRun.chargers = 0;
 }
 
-function onStomp(): void {
+function onStomp(payload: { kind?: string }): void {
   levelRun.stomps += 1;
+  // The Charger has a milestone of its own, so it is counted apart.
+  if (payload?.kind === 'charger') levelRun.chargers += 1;
 }
 
 function onGateOpened(): void {
   levelRun.gates += 1;
+}
+
+function onCellCollected(): void {
+  levelRun.cells += 1;
+}
+
+/** A Dead Channel Wall burned open. */
+function onDeadWallOpened(): void {
+  levelRun.walls += 1;
 }
 
 /**
@@ -102,6 +119,9 @@ function onLevelComplete(payload: {
     noDeath,
     stomps: levelRun.stomps,
     gates: levelRun.gates,
+    cells: levelRun.cells,
+    walls: levelRun.walls,
+    chargers: levelRun.chargers,
     beatPar,
   });
 
@@ -114,8 +134,10 @@ export function initMilestones(): void {
   started = true;
 
   bus.on('level:started', () => onLevelStarted());
-  bus.on('enemy:stomped', () => onStomp());
+  bus.on('enemy:stomped', (payload) => onStomp(payload));
   bus.on('gate:opened', () => onGateOpened());
+  bus.on('cell:collected', () => onCellCollected());
+  bus.on('deadwall:opened', () => onDeadWallOpened());
   bus.on('level:complete', (payload) => {
     try {
       onLevelComplete(payload);

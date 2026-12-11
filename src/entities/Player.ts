@@ -42,6 +42,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private jumpCutDone = true;
   private invulnUntil = 0;
   private facing = 1;
+  /** True while the Signal Cell's overdrive is running. */
+  private overdriven = false;
+  /** Until when the red hurt tint is still showing. */
+  private hurtTintUntil = 0;
 
   constructor(scene: Phaser.Scene, x: number, y: number, spec: PlayerSpec) {
     super(scene, x, y, spec.texture, spec.anims.idle[0] ?? 0);
@@ -81,6 +85,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const boosted = overdrive.active;
     const maxRun = boosted ? TUNING.maxRun * OVERDRIVE_SPEED : TUNING.maxRun;
     const jumpVelocity = boosted ? TUNING.jumpVelocity * OVERDRIVE_JUMP : TUNING.jumpVelocity;
+    this.showOverdrive(boosted, time);
 
     // Terminal velocity is enforced here so the tuning panel can change it.
     this.body.setMaxVelocity(maxRun * 2.2, TUNING.maxFall);
@@ -143,6 +148,29 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
+  /**
+   * Show that the courier is overdriven.
+   *
+   * A green tint and a slow pulse make the charge visible on the sprite, so
+   * the player can tell at a glance that the Signal Cell is running. The tint
+   * is skipped while the hurt tint is up, so a hit still reads as a hit.
+   */
+  private showOverdrive(boosted: boolean, time: number): void {
+    if (!boosted) {
+      if (this.overdriven) {
+        this.overdriven = false;
+        if (!this.hurtTintUntil) this.clearTint();
+      }
+      return;
+    }
+    this.overdriven = true;
+    if (this.hurtTintUntil > time) return;
+    // The shield wears off before the charge does: the pulse stops once the
+    // courier has no shield left, but the tint stays until the charge ends.
+    const pulse = overdrive.hasShield ? 0.5 + 0.5 * Math.sin(time / 90) : 1;
+    this.setTint(Phaser.Display.Color.GetColor(90 + 90 * pulse, 255, 150 + 60 * pulse));
+  }
+
   /** A stomp bounce. Refills the jump so chaining feels good. */
   bounce(strength = TUNING.stompBounce): void {
     this.body.setVelocityY(-strength);
@@ -177,7 +205,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.play(PLAYER_ANIM.hurt, true);
 
     this.setTint(0xff8a8a);
-    this.scene.time.delayedCall(150, () => this.clearTint());
+    this.hurtTintUntil = time + 150;
+    this.scene.time.delayedCall(150, () => {
+      this.hurtTintUntil = 0;
+      // The overdrive tint takes over again if the charge is still running.
+      if (!this.overdriven) this.clearTint();
+    });
     return true;
   }
 

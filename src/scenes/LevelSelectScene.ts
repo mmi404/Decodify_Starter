@@ -42,6 +42,7 @@ import {
   GRID_WIDTH,
   cardRect,
   footerRect,
+  headerNameX,
   headerRect,
   pagerRect,
 } from '@/ui/levelSelectLayout';
@@ -209,7 +210,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .setDepth(DEPTH.overlay);
 
     this.channelNameText = this.add
-      .text(GRID_LEFT + 108, headerRect().y + 12, '', {
+      .text(GRID_LEFT, headerRect().y + 12, '', {
         fontFamily: GAME.PIXEL,
         fontSize: '22px',
         color: '#f8f4ff',
@@ -254,6 +255,8 @@ export class LevelSelectScene extends Phaser.Scene {
     this.channelNumberText.setText(`CH ${String(channel.number).padStart(2, '0')}`);
     this.channelNumberText.setColor(channel.accentCss);
     this.channelNameText.setText(channel.name.toUpperCase());
+    // The name sits clear of the number, whatever the number's width is.
+    this.channelNameText.setX(headerNameX(this.channelNumberText.width));
     this.channelBlurbText.setText(channel.blurb);
     this.pageDots.setText(
       CHANNEL_LIST.map((entry, index) =>
