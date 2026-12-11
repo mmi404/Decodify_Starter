@@ -20,25 +20,30 @@ class InputManager {
 
   constructor() {
     if (typeof window === 'undefined') return;
-    window.addEventListener('keydown', this.onKeyDown, { passive: false });
+    window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.onBlur);
   }
 
+  /**
+   * Track the key, but never call `preventDefault()`.
+   *
+   * Phaser ignores any key event that was already default-prevented, so a
+   * listener that swallows the event here would stop the menus from ever
+   * seeing a key press. The scrolling keys are captured by Phaser instead
+   * (see `input.keyboard.capture` in `src/main.ts`), which prevents the
+   * browser default *after* the event reached the game.
+   */
   private onKeyDown = (event: KeyboardEvent): void => {
-    if (CAPTURED.has(event.code)) {
-      event.preventDefault();
-      if (event.repeat) return;
-      this.held.add(event.code);
-      if (JUMP_KEYS.includes(event.code)) this.jumpQueued = true;
-    }
+    if (!CAPTURED.has(event.code)) return;
+    if (event.repeat) return;
+    this.held.add(event.code);
+    if (JUMP_KEYS.includes(event.code)) this.jumpQueued = true;
   };
 
   private onKeyUp = (event: KeyboardEvent): void => {
-    if (CAPTURED.has(event.code)) {
-      event.preventDefault();
-      this.held.delete(event.code);
-    }
+    if (!CAPTURED.has(event.code)) return;
+    this.held.delete(event.code);
   };
 
   private onBlur = (): void => {
