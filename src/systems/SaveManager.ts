@@ -67,6 +67,11 @@ function detectStorage(): StorageLike | null {
  * ids changed with them (`2-1` became `1-3`, and so on). This maps an old id
  * onto its new one so a save from before the move keeps every unlock, best
  * time and star the player earned.
+ *
+ * Only ever apply this to a save written *before* the move: the old and the
+ * new schemes share ids (`2-1` was a level of the old world 2 and is the
+ * first level of the new channel 2), so renaming a current save would move
+ * the player's progress to the wrong level. See `migrate()`.
  */
 export function migrateLevelId(levelId: string): string {
   return LEGACY_LEVEL_IDS[levelId] ?? levelId;
@@ -112,19 +117,31 @@ export class SaveManager {
     // them: a level with a recorded best was cleared.
     const clearedList = version < 2 ? Object.keys(best) : cleared;
 
+    // Only a save written *before* the channel move uses the old level ids.
+    //
+    // The old and the new schemes share ids: `2-1` was the first level of the
+    // old world 2 (now `1-3`), and it is also the first level of the new
+    // channel 2. Renaming a current save would therefore move the player's
+    // unlocks, best times and clears onto the wrong level — and because the
+    // rename is not idempotent (`2-2` -> `2-1` -> `1-3`), it would keep
+    // corrupting the save on every reload.
+    //
+    // Version 1 is the pre-move format, version 2 the current one.
+    const rename = version < 2 ? migrateLevelId : (id: string): string => id;
+
     const migratedUnlocked = new Set<string>(DEFAULT_UNLOCKED);
-    for (const id of unlocked) migratedUnlocked.add(migrateLevelId(id));
+    for (const id of unlocked) migratedUnlocked.add(rename(id));
 
     const migratedBest: Record<string, BestEntry> = {};
     for (const [id, entry] of Object.entries(best)) {
       if (!entry || typeof entry !== 'object') continue;
-      migratedBest[migrateLevelId(id)] = entry as BestEntry;
+      migratedBest[rename(id)] = entry as BestEntry;
     }
 
     const migratedCleared: string[] = [];
     for (const id of clearedList) {
       if (typeof id !== 'string') continue;
-      const next = migrateLevelId(id);
+      const next = rename(id);
       if (!migratedCleared.includes(next)) migratedCleared.push(next);
     }
 

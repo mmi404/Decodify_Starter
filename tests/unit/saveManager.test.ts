@@ -191,6 +191,78 @@ describe('migrating an old save to the channel layout', () => {
     expect(save.bestFor('1-2')?.coins).toBe(2);
     expect(save.milestoneState['first-signal']).toBe(0);
   });
+
+  /**
+   * Regression: the old and the new id schemes share ids, so renaming a save
+   * that is already in the current format moved the player's progress onto
+   * the wrong level — and did it again on every reload, because the rename
+   * is not idempotent (`2-2` -> `2-1` -> `1-3`).
+   */
+  it('does not rename the ids of a save that is already in the current format', () => {
+    const storage = memoryStorage();
+    storage.setItem(
+      'decodify.save.v1',
+      JSON.stringify({
+        version: 2,
+        unlocked: ['1-1', '2-1', '3-1'],
+        best: { '2-1': { coins: 7, score: 300, timeMs: 9000 } },
+        cleared: ['1-1', '2-1'],
+        milestones: { 'first-signal': 0 },
+      }),
+    );
+
+    const save = new SaveManager(storage);
+    expect(save.isUnlocked('2-1')).toBe(true);
+    expect(save.isUnlocked('3-1')).toBe(true);
+    // `2-1` must not have been renamed to `1-3`.
+    expect(save.isUnlocked('1-3')).toBe(false);
+    expect(save.bestFor('2-1')?.coins).toBe(7);
+    expect(save.bestFor('2-1')?.timeMs).toBe(9000);
+    expect(save.bestFor('1-3')).toBeUndefined();
+    expect(save.clearedLevels).toEqual(['1-1', '2-1']);
+  });
+
+  it('keeps the progress of a current save across any number of reloads', () => {
+    const storage = memoryStorage();
+    const first = new SaveManager(storage);
+    first.unlock('2-1');
+    first.unlock('3-1');
+    first.recordBest('2-1', { coins: 7, score: 300, timeMs: 9000 });
+    first.markCleared('2-1');
+
+    // Reload the same storage five times over.
+    for (let reload = 0; reload < 5; reload++) {
+      const save = new SaveManager(storage);
+      expect(save.isUnlocked('2-1')).toBe(true);
+      expect(save.isUnlocked('3-1')).toBe(true);
+      expect(save.isUnlocked('1-3')).toBe(false);
+      expect(save.bestFor('2-1')?.coins).toBe(7);
+      expect(save.bestFor('2-1')?.timeMs).toBe(9000);
+      expect(save.isCleared('2-1')).toBe(true);
+      expect(save.clearedLevels).toEqual(['2-1']);
+    }
+  });
+
+  it('never lets a rename chain move a current id onto a different level', () => {
+    const storage = memoryStorage();
+    storage.setItem(
+      'decodify.save.v1',
+      JSON.stringify({
+        version: 2,
+        unlocked: ['2-2', '2-3', '2-4'],
+        best: { '2-2': { coins: 1, score: 10 } },
+        cleared: ['2-2'],
+      }),
+    );
+
+    const save = new SaveManager(storage);
+    // `2-2` would have become `2-1` and then `1-3` if the rename ran twice.
+    expect(save.isUnlocked('2-2')).toBe(true);
+    expect(save.isUnlocked('2-1')).toBe(false);
+    expect(save.isUnlocked('1-3')).toBe(false);
+    expect(save.bestFor('2-2')?.coins).toBe(1);
+    expect(save.clearedLevels).toEqual(['2-2']);
+  });
 });
 
 describe('milestone state', () => {
