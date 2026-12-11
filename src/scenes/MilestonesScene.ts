@@ -8,16 +8,26 @@ import { earnedMap, earnedTierCount, statsFor, totalTierCount } from '@/mileston
 import { save } from '@/systems/SaveManager';
 import { addCrtOverlay } from '@/ui/crt';
 import {
+  CONFIRM_KEY_EVENTS,
+  DOWN_KEY_EVENTS,
+  UP_KEY_EVENTS,
+  onKeys,
+} from '@/ui/menuKeys';
+import {
   FOOTER_HINT,
   FOOTER_TOP,
   LIST_LEFT,
   LIST_WIDTH,
   LIST_TOP,
+  ROW_HEIGHT,
   SUMMARY_LEFT,
   SUMMARY_TOP,
   SUMMARY_WIDTH,
   footerRect,
   headerRect,
+  listPanelRect,
+  maxScroll,
+  maxVisibleRows,
   rowRect,
 } from '@/ui/milestonesLayout';
 
@@ -25,10 +35,11 @@ import {
  * The milestones screen: every milestone with its progress bar, what is
  * already earned and what is still missing.
  *
- * Reachable from the level select with `M`.
+ * Reachable from the level select with `G`.
  */
 export class MilestonesScene extends Phaser.Scene {
   private scroll = 0;
+  private scrollBar?: Phaser.GameObjects.Graphics;
   private rows: {
     milestone: (typeof MILESTONES)[number];
     reached: number;
@@ -58,13 +69,15 @@ export class MilestonesScene extends Phaser.Scene {
     createBackground(this, resolveTheme('neon'), GAME.WIDTH);
     addCrtOverlay(this);
 
+    // The neon skyline is far too busy to read text on, so the whole screen
+    // is dimmed down and the list gets a solid panel of its own.
     this.add
-      .rectangle(GAME.WIDTH / 2, GAME.HEIGHT / 2, GAME.WIDTH, GAME.HEIGHT, 0x05020e, 0.55)
+      .rectangle(GAME.WIDTH / 2, GAME.HEIGHT / 2, GAME.WIDTH, GAME.HEIGHT, 0x05020e, 0.72)
       .setDepth(DEPTH.background + 1);
 
     const header = headerRect();
     this.add
-      .text(LIST_LEFT, header.y + 2, 'MILESTONES', {
+      .text(LIST_LEFT, header.y, 'MILESTONES', {
         fontFamily: GAME.PIXEL,
         fontSize: '28px',
         color: '#f8f4ff',
@@ -74,36 +87,46 @@ export class MilestonesScene extends Phaser.Scene {
       .setOrigin(0, 0)
       .setDepth(DEPTH.overlay);
 
+    // The subtitle sits below the title, not on top of it.
     this.add
-      .text(
-        LIST_LEFT,
-        header.y + 36,
-        'Everything the tower keeps track of, in the spirit of Clash of Clans.',
-        {
-          fontFamily: GAME.TERM,
-          fontSize: '15px',
-          color: '#9fb4cc',
-        },
-      )
+      .text(LIST_LEFT, header.y + 46, 'Everything the tower keeps track of, in the spirit of Clash of Clans.', {
+        fontFamily: GAME.TERM,
+        fontSize: '15px',
+        color: '#9fb4cc',
+      })
       .setOrigin(0, 0)
       .setDepth(DEPTH.overlay);
 
+    this.buildListPanel();
     this.buildRows(stats);
     this.buildSummary(stats);
     this.buildFooter();
 
-    this.input.keyboard?.on('keydown-UP', () => this.scrollBy(-1));
-    this.input.keyboard?.on('keydown-DOWN', () => this.scrollBy(1));
+    onKeys(this, UP_KEY_EVENTS, () => this.scrollBy(-1));
+    onKeys(this, DOWN_KEY_EVENTS, () => this.scrollBy(1));
     this.input.keyboard?.on('keydown-ESC', () => {
       playSfx('sfx_back', 0.4);
       this.scene.start(SCENES.LEVEL_SELECT);
     });
-    this.input.keyboard?.on('keydown-ENTER', () => {
+    onKeys(this, CONFIRM_KEY_EVENTS, () => {
       playSfx('sfx_back', 0.4);
       this.scene.start(SCENES.LEVEL_SELECT);
     });
 
     this.cameras.main.fadeIn(200, 0, 0, 0);
+  }
+
+  /** The opaque panel the rows sit on, so the backdrop cannot swallow them. */
+  private buildListPanel(): void {
+    const panel = listPanelRect();
+    this.add
+      .rectangle(panel.x + panel.w / 2, panel.y + panel.h / 2, panel.w, panel.h, 0x0b0722, 0.95)
+      .setStrokeStyle(1, 0x19e3d0, 0.35)
+      .setDepth(DEPTH.overlay - 1);
+
+    // A slim scrollbar on the right edge of the panel, so it is obvious that
+    // the list continues below the visible rows.
+    this.scrollBar = this.add.graphics().setDepth(DEPTH.overlay);
   }
 
   private buildRows(stats: ReturnType<typeof statsFor>): void {
@@ -125,7 +148,7 @@ export class MilestonesScene extends Phaser.Scene {
       const name = this.add
         .text(
           rect.x + 36,
-          rect.y + 6,
+          rect.y + 4,
           milestone.name,
           {
             fontFamily: GAME.PIXEL,
@@ -139,7 +162,7 @@ export class MilestonesScene extends Phaser.Scene {
       const detail = this.add
         .text(
           rect.x + 36,
-          rect.y + 24,
+          rect.y + 22,
           next
             ? `${value} / ${next.at} · ${next.name}`
             : `${value} · all tiers earned`,
@@ -204,9 +227,9 @@ export class MilestonesScene extends Phaser.Scene {
         SUMMARY_WIDTH,
         250,
         0x100828,
-        0.92,
+        0.95,
       )
-      .setStrokeStyle(2, 0x19e3d0, 0.45)
+      .setStrokeStyle(2, 0x19e3d0, 0.55)
       .setDepth(DEPTH.overlay);
 
     this.add
@@ -252,7 +275,7 @@ export class MilestonesScene extends Phaser.Scene {
   private buildFooter(): void {
     const footer = footerRect();
     this.add
-      .rectangle(GAME.WIDTH / 2, footer.y + footer.h / 2, footer.w, footer.h, 0x05020e, 0.9)
+      .rectangle(GAME.WIDTH / 2, footer.y + footer.h / 2, footer.w, footer.h, 0x05020e, 0.95)
       .setDepth(DEPTH.overlay);
     this.add
       .text(GAME.WIDTH / 2, footer.y + footer.h / 2, FOOTER_HINT, {
@@ -267,20 +290,66 @@ export class MilestonesScene extends Phaser.Scene {
   }
 
   private scrollBy(delta: number): void {
+    const next = Math.min(maxScroll(this.rows.length), Math.max(0, this.scroll + delta));
+    if (next === this.scroll) return;
     playSfx('sfx_click', 0.25);
-    this.scroll = Math.max(0, this.scroll + delta);
+    this.scroll = next;
     this.applyScroll();
   }
 
-  /** Move the rows up by the scroll offset. */
+  /**
+   * Move the rows up by the scroll offset.
+   *
+   * Rows that scroll out of the panel are hidden, so the list never spills
+   * over the footer or under the summary panel.
+   */
   private applyScroll(): void {
-    const step = 52;
+    const step = ROW_HEIGHT + 4;
+    // The panel starts below the header, so a row is only drawn when its text
+    // sits fully inside the panel. Clipping on the text, not on the row box,
+    // stops the top row from sliding over the title and subtitle.
+    const top = LIST_TOP - 8;
+    const bottom = FOOTER_TOP;
     this.rows.forEach((row) => {
       const y = row.rowY - this.scroll * step;
-      row.name.y = y + 6;
-      row.detail.y = y + 24;
-      row.icon.y = y + 23;
-      this.drawBar(row, y);
+      row.name.y = y + 4;
+      row.detail.y = y + 22;
+      row.icon.y = y + ROW_HEIGHT / 2;
+      // A row is only drawn when it fits whole between the panel and the
+      // footer, so the last milestone never peeks out under the footer.
+      const visible = y + 4 >= top && y + ROW_HEIGHT <= bottom;
+      row.name.setVisible(visible);
+      row.detail.setVisible(visible);
+      row.icon.setVisible(visible);
+      row.bar.setVisible(visible);
+      if (visible) this.drawBar(row, y);
+      else row.bar.clear();
     });
+    this.drawScrollBar();
+  }
+
+  /** Draw the slim scrollbar that shows how far down the list is. */
+  private drawScrollBar(): void {
+    const bar = this.scrollBar;
+    if (!bar) return;
+
+    const total = this.rows.length;
+    const visible = maxVisibleRows();
+    const trackX = LIST_LEFT + LIST_WIDTH - 4;
+    const trackTop = LIST_TOP - 6;
+    const trackHeight = FOOTER_TOP - trackTop - 6;
+
+    bar.clear();
+    if (total <= visible) return;
+
+    bar.fillStyle(0x1c1436, 0.9);
+    bar.fillRect(trackX, trackTop, 4, trackHeight);
+
+    const thumbHeight = Math.max(18, Math.round((visible / total) * trackHeight));
+    const maxScrollValue = maxScroll(total);
+    const travel = trackHeight - thumbHeight;
+    const thumbY = trackTop + (maxScrollValue > 0 ? (this.scroll / maxScrollValue) * travel : 0);
+    bar.fillStyle(0x19e3d0, 0.9);
+    bar.fillRect(trackX, thumbY, 4, thumbHeight);
   }
 }

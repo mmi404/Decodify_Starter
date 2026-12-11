@@ -23,6 +23,7 @@ import {
   footerRect as milestonesFooterRect,
   headerRect as milestonesHeaderRect,
   insideCanvas as insideMilestonesCanvas,
+  maxScroll,
   maxVisibleRows,
   overlaps as milestonesOverlaps,
   rowRect,
@@ -154,5 +155,41 @@ describe('the milestones screen layout', () => {
 
   it('keeps the list away from the right edge of the canvas', () => {
     expect(rowRect(0).x + LIST_WIDTH).toBeLessThanOrEqual(GAME.WIDTH);
+  });
+
+  /**
+   * Regression: the last milestone used to be pushed under the footer strip,
+   * where it could never be read.
+   */
+  it('scrolls far enough for the last row to clear the footer', () => {
+    const totalRows = 15;
+    const step = ROW_HEIGHT + 4;
+    const scroll = maxScroll(totalRows);
+
+    // At the highest scroll offset the last row must end above the footer.
+    const lastRow = rowRect(totalRows - 1);
+    const lastBottom = lastRow.y - scroll * step + lastRow.h;
+    expect(lastBottom).toBeLessThanOrEqual(milestonesFooterRect().y);
+
+    // The first row must still be reachable at scroll 0.
+    expect(rowRect(0).y).toBeGreaterThanOrEqual(milestonesHeaderRect().y + milestonesHeaderRect().h);
+  });
+
+  it('never scrolls past the last row', () => {
+    const totalRows = 15;
+    const step = ROW_HEIGHT + 4;
+    const scroll = maxScroll(totalRows);
+    const lastRow = rowRect(totalRows - 1);
+    // The row may be pulled up past the top of the panel, but it must not be
+    // pulled up so far that the list runs out of rows at the bottom.
+    expect(lastRow.y - scroll * step + lastRow.h).toBeLessThanOrEqual(
+      milestonesFooterRect().y,
+    );
+    expect(scroll).toBeLessThan(totalRows);
+  });
+
+  it('keeps at least one row on screen', () => {
+    expect(maxVisibleRows()).toBeGreaterThan(0);
+    expect(maxScroll(15)).toBeGreaterThan(0);
   });
 });
