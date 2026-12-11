@@ -1,6 +1,8 @@
 import { basename, join, relative, resolve } from 'node:path';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { checkSolvable } from '../src/solve/solver';
 import { validateLevel } from '../src/utils/validateLevel';
+import type { LevelDef } from '../src/types';
 
 /**
  * Level validator.
@@ -9,6 +11,17 @@ import { validateLevel } from '../src/utils/validateLevel';
  *
  * Runs in CI and in `npm test`-adjacent checks. Files starting with `_` are
  * templates and are skipped on purpose.
+ *
+ * Two checks run on every level:
+ *
+ *   - the structural check (`validateLevel`): the map is well formed, the
+ *     legend is known, the spawn is not inside a wall, the gate words can be
+ *     spelled
+ *   - the solvability check (`checkSolvable`): the level can actually be
+ *     finished — the goal, every cipher letter and every gate are reachable
+ *     from the spawn with the real jump, run and spring numbers
+ *
+ * A level that cannot be finished fails the build.
  */
 
 const ROOT = resolve(process.cwd(), 'src/levels');
@@ -62,6 +75,20 @@ for (const file of files) {
     } else {
       ids.set(id, label);
     }
+  }
+
+  // The solvability check only runs on a structurally sound level: a broken
+  // map has no meaningful reachability to talk about.
+  if (errors.length === 0) {
+    const solvable = checkSolvable(raw as LevelDef);
+    for (const problem of solvable.errors) {
+      errors.push(`${label}: level cannot be finished — ${problem.message}`);
+    }
+    for (const problem of solvable.warnings) {
+      warnings.push(`${label}: ${problem.message}`);
+    }
+    errorCount += solvable.errors.length;
+    warningCount += solvable.warnings.length;
   }
 
   if (errors.length === 0) {

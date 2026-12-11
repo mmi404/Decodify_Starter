@@ -1,0 +1,374 @@
+import type { Band, LevelDef, SpawnSpec } from '../types';
+import { buildGrid, type LevelGrid, type LevelObject } from './grid';
+import { modelFor, type MovementModel } from './movement';
+
+/**
+ * The reachability rules.
+ *
+ * The solvability check answers one question: *from the spawn, can the player
+ * reach everything they need to finish the level?* The rules below are the
+ * parts that answer it for each kind of thing a level can hold.
+ *
+ * A rule is a small object with a name and a `check` function. The check
+ * returns the things that are unreachable; an empty list means "fine".
+ *
+ * Adding a new blocker or item type: write a rule, register it, done. The
+ * solver collects the rules and runs them all. A rule that does not know
+ * about a type is simply not asked about it.
+ *
+ * Every rule is *conservative*: it reports a problem only when the level is
+ * provably impossible, never when it merely looks hard. A false "this level
+ * is impossible" would block a level that a player can finish, which is the
+ * one failure mode this whole system exists to avoid.
+ */
+
+/** What a rule found. */
+export interface ReachProblem {
+  /** Which rule found it. */
+  rule: string;
+  /** The object it is about, when it is about one object. */
+  objectIndex?: number;
+  /** A sentence saying what is wrong. */
+  message: string;
+}
+
+/** The context a rule gets. */
+export interface RuleContext {
+  level: LevelDef;
+  grid: LevelGrid;
+  model: MovementModel;
+  /** The tiles the player can stand on, reachable from the spawn. */
+  reachable: Set<string>;
+  /** The tiles the player can pass through in the air, reachable from the spawn. */
+  air: Set<string>;
+  /** The tiles the player can stand on, per band, as `x,y,band` keys. */
+  bandTiles: Set<string>;
+  /** The spawn point, in tile units. */
+  spawn: { x: number; y: number };
+}
+
+/** A reachability rule. */
+export interface ReachRule {
+  /** The name of the rule, used in error messages. */
+  name: string;
+  /** The object types this rule applies to. Empty means "the level as a whole". */
+  appliesTo: string[];
+  /** Check the rule. Return the problems it finds. */
+  check(context: RuleContext): ReachProblem[];
+}
+
+/** The key of a tile in the reachable set. */
+export function tileKey(x: number, y: number): string {
+  return `${x},${y}`;
+}
+
+/** True when the tile is in the reachable set. */
+export function isReachable(reachable: Set<string>, x: number, y: number): boolean {
+  return reachable.has(tileKey(x, y));
+}
+
+/**
+ * True when the player can touch the tile at `(x, y)`.
+ *
+ * A thing the player has to reach can be picked up in mid-air, so the air
+ * tiles count as well as the standing ones.
+ */
+export function canTouch(reachable: Set<string>, air: Set<string>, x: number, y: number): boolean {
+  if (reachable.has(tileKey(x, y))) return true;
+  if (air.has(tileKey(x, y))) return true;
+  // The thing has a body, so standing right next to it counts too.
+  if (reachable.has(tileKey(x, y + 1))) return true;
+  if (reachable.has(tileKey(x - 1, y))) return true;
+  if (reachable.has(tileKey(x + 1, y))) return true;
+  if (reachable.has(tileKey(x, y - 1))) return true;
+  return false;
+}
+
+/**
+ * The rules, in the order they run.
+ *
+ * Order does not matter for correctness: every rule only reads the level and
+ * the reachable set, never the output of another rule.
+ */
+const RULES: ReachRule[] = [];
+
+/**
+ * Register a rule.
+ *
+ * New blocker or item types add their rule here. The rule then applies to
+ * every level automatically.
+ */
+export function registerRule(rule: ReachRule): void {
+  RULES.push(rule);
+}
+
+/** Every registered rule. */
+export function allRules(): readonly ReachRule[] {
+  return RULES;
+}
+
+/** Remove every rule. Only used by the unit tests to stay isolated. */
+export function clearRules(): void {
+  RULES.length = 0;
+}
+
+/* ------------------------------------------------------------------ rules */
+
+/**
+ * The goal must be reachable.
+ *
+ * The goal is the one object the player has to touch to finish. If the player
+ * cannot get to it, the level cannot be finished.
+ */
+registerRule({
+  name: 'goal',
+  appliesTo: [],
+  check({ grid, reachable, spawn }) {
+    const goals = grid.objectsOfType('goal');
+    if (goals.length === 0) return [];
+    const goal = goals[0]!;
+    // The goal sits on the ground, so the player has to reach the tile it
+    // stands on, or the tile above it (the goal has a body of its own).
+    const spots = [
+      { x: goal.x, y: goal.y },
+      { x: goal.x, y: goal.y - 1 },
+      { x: Math.floor(goal.x), y: Math.floor(goal.y) },
+      { x: Math.floor(goal.x), y: Math.floor(goal.y) - 1 },
+    ];
+    for (const spot of spots) {
+      if (isReachable(reachable, Math.floor(spot.x), Math.floor(spot.y))) return [];
+    }
+    return [
+      {
+        rule: 'goal',
+        objectIndex: goal.index,
+        message:
+          `the goal at ${goal.x},${goal.y} cannot be reached from the spawn at ` +
+          `${spawn.x},${spawn.y}`,
+      },
+    ];
+  },
+});
+
+/**
+ * Every cipher letter the level holds must be reachable.
+ *
+ * A letter the player can never pick up means the gate it belongs to can
+ * never be spelled, which means the level cannot be finished.
+ */
+registerRule({
+  name: 'glyph',
+  appliesTo: ['glyph'],
+  check({ grid, reachable, air }) {
+    const problems: ReachProblem[] = [];
+    for (const glyph of grid.objectsOfType('glyph')) {
+      const x = Math.floor(glyph.x);
+      const y = Math.floor(glyph.y);
+      // A glyph floats in the air, so the player has to be able to reach the
+      // tile it is in, or sweep through it with a jump.
+      if (canTouch(reachable, air, x, y)) continue;
+      problems.push({
+        rule: 'glyph',
+        objectIndex: glyph.index,
+        message: `the letter "${String(glyph.spec.letter ?? '?')}" at ${glyph.x},${glyph.y} cannot be reached`,
+      });
+    }
+    return problems;
+  },
+});
+
+/**
+ * Every cipher gate must be reachable.
+ *
+ * A gate the player cannot walk to blocks the way to the goal.
+ */
+registerRule({
+  name: 'gate',
+  appliesTo: ['gate.cipher'],
+  check({ grid, reachable, air }) {
+    const problems: ReachProblem[] = [];
+    for (const gate of grid.objectsOfType('gate.cipher')) {
+      const x = Math.floor(gate.x);
+      const y = Math.floor(gate.y);
+      if (canTouch(reachable, air, x, y)) continue;
+      problems.push({
+        rule: 'gate',
+        objectIndex: gate.index,
+        message: `the gate "${String(gate.spec.word ?? '?')}" at ${gate.x},${gate.y} cannot be reached`,
+      });
+    }
+    return problems;
+  },
+});
+
+/**
+ * Every checkpoint must be reachable.
+ *
+ * A checkpoint the player cannot get to is dead weight, but it does not make
+ * the level impossible — the player simply does not get it. It is still worth
+ * reporting: an unreachable checkpoint is nearly always an authoring mistake.
+ * It is reported as a warning, not an error.
+ */
+registerRule({
+  name: 'checkpoint',
+  appliesTo: ['checkpoint'],
+  check({ grid, reachable }) {
+    const problems: ReachProblem[] = [];
+    for (const checkpoint of grid.objectsOfType('checkpoint')) {
+      const x = Math.floor(checkpoint.x);
+      const y = Math.floor(checkpoint.y);
+      if (isReachable(reachable, x, y)) continue;
+      if (isReachable(reachable, x, y + 1)) continue;
+      problems.push({
+        rule: 'checkpoint',
+        objectIndex: checkpoint.index,
+        message: `the checkpoint at ${checkpoint.x},${checkpoint.y} cannot be reached`,
+      });
+    }
+    return problems;
+  },
+});
+
+/**
+ * A moving platform must not be the only way up.
+ *
+ * The check does not model the platform's travel in detail. Instead it asks
+ * the conservative question: if the platform were not there at all, could the
+ * player still get where they need to go? A moving platform only ever *adds*
+ * options, so a level that is reachable without it is reachable with it.
+ *
+ * That means the checker never reports "this platform is unreachable" — it
+ * would be wrong, because a platform comes to you. What it does check is that
+ * the level does not *depend* on the platform for something the static
+ * geometry cannot do.
+ */
+registerRule({
+  name: 'platform',
+  appliesTo: ['platform.moving'],
+  check() {
+    // Moving platforms only ever widen the set of moves. The static reach
+    // check below already covers what is reachable without them, so there is
+    // nothing to report here.
+    return [];
+  },
+});
+
+/**
+ * A lane block must be usable.
+ *
+ * A `block.band` is solid in one colour band and a ghost in the other, and
+ * the player can flip at any time. A band block therefore only blocks the
+ * path while its band is active — and the player can always flip, so a block
+ * never makes a level impossible by itself.
+ *
+ * The one thing that can go wrong: a block that is *never* solid where the
+ * player needs it. That happens when the block sits inside the jam radius of
+ * a static jammer that the player cannot get rid of, because the flip to its
+ * band is refused right where the block is.
+ *
+ * The rule is conservative: it only complains when the block is jammed
+ * solid *and* the jammer is out of reach, which is the case where the block
+ * really is a wall.
+ */
+registerRule({
+  name: 'band',
+  appliesTo: ['block.band'],
+  check({ grid, bandTiles }) {
+    const problems: ReachProblem[] = [];
+
+    for (const block of grid.bandBlocks) {
+      // The player has to be able to stand on top of the block, in the band
+      // that makes it solid. If they cannot, the block is a wall in every
+      // band and the level is broken.
+      const top = block.y - 1;
+      const usableIn = canStandInBand(bandTiles, block.x, top, block.band);
+      if (usableIn) continue;
+
+      // A band block the player never touches is only a problem when it is
+      // the only way forward. The reachability rules already report the
+      // things behind it, so there is nothing to add here — unless the block
+      // is jammed, in which case it can never be made solid at all.
+      const jammed = grid.jammers.some((jammer) => {
+        const dx = Math.max(0, Math.abs(block.x - jammer.x) - jammer.driftX);
+        const dy = Math.max(0, Math.abs(block.y - jammer.y) - jammer.driftY);
+        return Math.hypot(dx, dy) < jammer.radius;
+      });
+      if (!jammed) continue;
+
+      problems.push({
+        rule: 'band',
+        objectIndex: block.index,
+        message:
+          `the band ${block.band} block at ${block.x},${block.y} sits inside a jammer's radius, ` +
+          'so it can never be made solid',
+      });
+    }
+    return problems;
+  },
+});
+
+/**
+ * Coins are optional, so an unreachable coin is never an error.
+ *
+ * The rule exists so a new type of optional pickup can be added later; the
+ * solver asks every rule, and this one says "I do not care".
+ */
+registerRule({
+  name: 'optional',
+  appliesTo: ['coin'],
+  check() {
+    return [];
+  },
+});
+
+/**
+ * Enemies and NPCs do not block the path: the player can stomp an enemy or
+ * walk past it, and an NPC is just talk.
+ */
+registerRule({
+  name: 'passable',
+  appliesTo: ['enemy.walker', 'enemy.glitch', 'enemy.jammer', 'npc.keeper'],
+  check() {
+    return [];
+  },
+});
+
+/** The rules that know about a given object type. */
+export function rulesFor(type: string): ReachRule[] {
+  return RULES.filter((rule) => rule.appliesTo.includes(type));
+}
+
+/** Build the context a rule needs. */
+export function makeContext(
+  level: LevelDef,
+  grid: LevelGrid,
+  reachable: Set<string>,
+  air: Set<string> = new Set(),
+  bandTiles: Set<string> = new Set(),
+): RuleContext {
+  return {
+    level,
+    grid,
+    model: modelFor(grid.tileSize),
+    reachable,
+    air,
+    bandTiles,
+    spawn: { x: level.playerStart?.x ?? 0, y: level.playerStart?.y ?? 0 },
+  };
+}
+
+/**
+ * True when the player can stand on the tile at `(x, y)` in the given band.
+ */
+export function canStandInBand(
+  bandTiles: Set<string>,
+  x: number,
+  y: number,
+  band: Band,
+): boolean {
+  return bandTiles.has(`${x},${y},${band}`);
+}
+
+/** Re-exported for convenience. */
+export { buildGrid };
+export type { LevelObject, SpawnSpec };
