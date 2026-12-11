@@ -15,6 +15,14 @@ import { gameState } from '@/systems/GameState';
 import { session } from '@/systems/session';
 import { addCrtOverlay } from '@/ui/crt';
 import {
+  CONFIRM_KEY_EVENTS,
+  DOWN_KEY_EVENTS,
+  LEFT_KEY_EVENTS,
+  RIGHT_KEY_EVENTS,
+  UP_KEY_EVENTS,
+  onKeys,
+} from '@/ui/menuKeys';
+import {
   BOOTH_H,
   BOOTH_PORTRAIT_PX,
   BOOTH_W,
@@ -65,6 +73,10 @@ export class LevelSelectScene extends Phaser.Scene {
   private selected = 0;
   private channelIndex = 0;
   private starting = false;
+  /** The backdrop objects, so they can be replaced when the channel changes. */
+  private backdrop: Phaser.GameObjects.GameObject[] = [];
+  /** Stops the animations of the backdrop that is being replaced. */
+  private disposeBackdropFn?: () => void;
   private tipHeadline!: Phaser.GameObjects.Text;
   private tipStatus!: Phaser.GameObjects.Text;
   private tipBody!: Phaser.GameObjects.Text;
@@ -88,7 +100,7 @@ export class LevelSelectScene extends Phaser.Scene {
     // Start on the channel that holds the furthest level the player reached.
     this.channelIndex = this.initialChannelIndex(guide);
 
-    createBackground(this, resolveTheme(guide[this.channelIndex]?.channel.theme), GAME.WIDTH);
+    this.buildBackdrop();
     addCrtOverlay(this);
 
     // Soft left glass for the card grid.
@@ -114,13 +126,12 @@ export class LevelSelectScene extends Phaser.Scene {
 
     this.select(0);
 
-    this.input.keyboard?.on('keydown-LEFT', () => this.move(-1));
-    this.input.keyboard?.on('keydown-RIGHT', () => this.move(1));
-    this.input.keyboard?.on('keydown-UP', () => this.changeChannel(-1));
-    this.input.keyboard?.on('keydown-DOWN', () => this.changeChannel(1));
-    this.input.keyboard?.on('keydown-ENTER', () => this.startSelected());
-    this.input.keyboard?.on('keydown-SPACE', () => this.startSelected());
-    this.input.keyboard?.on('keydown-M', () => this.openMilestones());
+    onKeys(this, LEFT_KEY_EVENTS, () => this.move(-1));
+    onKeys(this, RIGHT_KEY_EVENTS, () => this.move(1));
+    onKeys(this, UP_KEY_EVENTS, () => this.changeChannel(-1));
+    onKeys(this, DOWN_KEY_EVENTS, () => this.changeChannel(1));
+    onKeys(this, CONFIRM_KEY_EVENTS, () => this.startSelected());
+    this.input.keyboard?.on('keydown-G', () => this.openMilestones());
     this.input.keyboard?.on('keydown-U', () => {
       if (this.starting) return;
       const ids = channelGuide().flatMap((entry) =>
@@ -158,6 +169,29 @@ export class LevelSelectScene extends Phaser.Scene {
     return best;
   }
 
+  /**
+   * Draw the backdrop of the current channel.
+   *
+   * Every channel has its own scenery, and the guide page shows one channel
+   * at a time, so the backdrop is rebuilt when the player changes channel.
+   */
+  private buildBackdrop(): void {
+    this.disposeBackdrop();
+
+    const channel = channelGuide()[this.channelIndex]?.channel;
+    const before = this.children.list.length;
+    this.disposeBackdropFn = createBackground(this, resolveTheme(channel?.theme), GAME.WIDTH);
+    this.backdrop = this.children.list.slice(before);
+  }
+
+  /** Remove the backdrop of the previous channel. */
+  private disposeBackdrop(): void {
+    this.disposeBackdropFn?.();
+    this.disposeBackdropFn = undefined;
+    for (const object of this.backdrop) object.destroy();
+    this.backdrop = [];
+  }
+
   /* ------------------------------------------------------------ header */
 
   private buildHeader(): void {
@@ -185,11 +219,16 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0, 0)
       .setDepth(DEPTH.overlay);
 
+    // The channel blurb sits straight on the backdrop, which is a bright
+    // green on CH 01 and near black on CH 05. A dark stroke and a light fill
+    // keep it readable on every channel.
     this.channelBlurbText = this.add
       .text(GRID_LEFT, headerRect().y + 52, '', {
         fontFamily: GAME.TERM,
         fontSize: '15px',
-        color: '#9fb4cc',
+        color: '#eaf3ff',
+        stroke: '#05020e',
+        strokeThickness: 5,
         wordWrap: { width: headerRect().w },
       })
       .setOrigin(0, 0)
@@ -573,6 +612,7 @@ export class LevelSelectScene extends Phaser.Scene {
     if (next === this.channelIndex) return;
     playSfx('sfx_click', 0.3);
     this.channelIndex = next;
+    this.buildBackdrop();
     this.updateHeader();
     this.buildPage();
     this.select(Math.min(this.selected, this.cards.length - 1));

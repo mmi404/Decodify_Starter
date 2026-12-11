@@ -3,29 +3,37 @@ import { DEPTH, GAME } from '@/config/game';
 import { seededRandom } from '@/utils/math';
 import type { Theme } from '@/types';
 
+/** A backdrop that has nothing to clean up. */
+function noop(): void {
+  /* nothing to dispose */
+}
+
 /**
  * Cheap parallax backdrop: three layers of shapes at different scroll factors.
  * No textures, no assets. Swap in tile sprites if you want a richer look.
+ *
+ * Returns a function that removes the backdrop again. The backdrops animate
+ * themselves with timers and tweens, so a scene that swaps its backdrop (the
+ * level guide does, when the player changes channel) has to stop those too.
  */
-export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: number): void {
+export function createBackground(
+  scene: Phaser.Scene,
+  theme: Theme,
+  widthPx: number,
+): () => void {
   scene.cameras.main.setBackgroundColor(theme.sky);
 
   switch (theme.style) {
     case 'lcd':
-      createLcdBackdrop(scene, theme, widthPx);
-      return;
+      return createLcdBackdrop(scene, theme, widthPx);
     case 'neon':
-      createNeonBackdrop(scene, theme, widthPx);
-      return;
+      return createNeonBackdrop(scene, theme, widthPx);
     case 'glitch':
-      createGlitchBackdrop(scene, theme, widthPx);
-      return;
+      return createGlitchBackdrop(scene, theme, widthPx);
     case 'vhs':
-      createVhsBackdrop(scene, theme, widthPx);
-      return;
+      return createVhsBackdrop(scene, theme, widthPx);
     case 'blackout':
-      createBlackoutBackdrop(scene, theme, widthPx);
-      return;
+      return createBlackoutBackdrop(scene, theme, widthPx);
     default:
       break;
   }
@@ -66,6 +74,8 @@ export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: num
     clouds.fillEllipse(x, y, 150, 34);
     clouds.fillEllipse(x + 50, y - 12, 100, 30);
   }
+
+  return noop;
 }
 
 /** Blend two 0xRRGGBB colours. t=0 gives a, t=1 gives b. */
@@ -77,7 +87,7 @@ function mix(a: number, b: number, t: number): number {
 }
 
 /** CH 01: stepped pixel mountains, dot-matrix overlay and a signal-bars icon. */
-function createLcdBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: number): void {
+function createLcdBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: number): () => void {
   const rand = seededRandom(11);
   const STEP = 8;
 
@@ -130,10 +140,12 @@ function createLcdBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: number): 
     const h = 4 + i * 4;
     bars.fillRect(bx + i * 7, 70 + 16 - h, 4, h);
   }
+
+  return noop;
 }
 
 /** CH 02: synthwave dusk, striped sun, city skyline and palm trees. */
-function createNeonBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: number): void {
+function createNeonBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: number): () => void {
   const rand = seededRandom(23);
   const PINK = 0xff3d8b;
   const GOLD = 0xffc857;
@@ -252,10 +264,12 @@ function createNeonBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: number):
       near.strokePath();
     }
   }
+
+  return noop;
 }
 
 /** CH 03: scattered data blocks, jagged mountains with RGB-split outlines, glitch bars. */
-function createGlitchBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: number): void {
+function createGlitchBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: number): () => void {
   const rand = seededRandom(37);
   const CYAN = 0x00f0ff;
   const PINK = 0xff2e93;
@@ -316,11 +330,13 @@ function createGlitchBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: number
     }
   };
   shuffle();
-  scene.time.addEvent({ delay: 180, loop: true, callback: shuffle });
+  const shuffleTimer = scene.time.addEvent({ delay: 180, loop: true, callback: shuffle });
+
+  return () => shuffleTimer.remove(false);
 }
 
 /** CH 04: perspective grid floor, tracking-noise bands and a PLAY OSD. */
-function createVhsBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: number): void {
+function createVhsBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: number): () => void {
   const rand = seededRandom(53);
   const TEAL = theme.cloud;
   const MAGENTA = theme.accent;
@@ -381,7 +397,7 @@ function createVhsBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: number): 
     noise.fillStyle(i % 2 === 0 ? TEAL : 0xffffff, 0.07);
     noise.fillRect(0, i * 130, GAME.WIDTH, 3 + Math.floor(rand() * 6));
   }
-  scene.tweens.add({
+  const noiseTween = scene.tweens.add({
     targets: noise,
     y: { from: -40, to: 60 },
     duration: 2600,
@@ -402,10 +418,12 @@ function createVhsBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: number): 
     .setScrollFactor(0)
     .setDepth(DEPTH.clouds)
     .setAlpha(0.8);
+
+  return () => noiseTween.remove();
 }
 
 /** CH 05: the dead tower. Emergency amber beacons in the dark, no signal. */
-function createBlackoutBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: number): void {
+function createBlackoutBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: number): () => void {
   const rand = seededRandom(71);
   const AMBER = theme.accent;
   const EMBER = theme.cloud;
@@ -452,19 +470,22 @@ function createBlackoutBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: numb
     near.fillRect(bx - 3, baseY - height, 6, height);
     beacons.push({ x: bx, y: baseY - height });
   }
+  const beaconTweens: Phaser.Tweens.Tween[] = [];
   for (const beacon of beacons) {
     const glow = scene.add
       .circle(beacon.x, beacon.y, 7, AMBER, 0.85)
       .setScrollFactor(0.45)
       .setDepth(DEPTH.hills + 2);
-    scene.tweens.add({
-      targets: glow,
-      alpha: 0.15,
-      duration: 900 + Math.floor(rand() * 500),
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
-    });
+    beaconTweens.push(
+      scene.tweens.add({
+        targets: glow,
+        alpha: 0.15,
+        duration: 900 + Math.floor(rand() * 500),
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      }),
+    );
   }
 
   // Ash drifting across the screen, screen-fixed.
@@ -473,7 +494,7 @@ function createBlackoutBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: numb
   for (let i = 0; i < 90; i++) {
     ash.fillRect(Math.floor(rand() * GAME.WIDTH), Math.floor(rand() * GAME.HEIGHT), 2, 2);
   }
-  scene.tweens.add({
+  const ashTween = scene.tweens.add({
     targets: ash,
     y: { from: -20, to: 20 },
     duration: 4200,
@@ -494,4 +515,9 @@ function createBlackoutBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: numb
     .setScrollFactor(0)
     .setDepth(DEPTH.clouds)
     .setAlpha(0.7);
+
+  return () => {
+    for (const tween of beaconTweens) tween.remove();
+    ashTween.remove();
+  };
 }
