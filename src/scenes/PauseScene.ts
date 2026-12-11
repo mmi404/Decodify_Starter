@@ -44,7 +44,7 @@ export class PauseScene extends Phaser.Scene {
     );
 
     this.add
-      .text(GAME.WIDTH / 2, 424, 'ESC / P  resume      R  restart      Q  quit', {
+      .text(GAME.WIDTH / 2, 424, 'ESC / P / SPACE  resume      R  restart      Q  quit', {
         fontFamily: GAME.TERM,
         fontSize: '20px',
         color: '#c9d6e8',
@@ -72,6 +72,8 @@ export class PauseScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-P', () => this.resume());
     this.input.keyboard?.on('keydown-R', () => this.restart());
     this.input.keyboard?.on('keydown-Q', () => this.quit());
+    // Space resumes, like it does everywhere else in the game.
+    this.input.keyboard?.on('keydown-SPACE', () => this.resume());
   }
 
   private resume(): void {

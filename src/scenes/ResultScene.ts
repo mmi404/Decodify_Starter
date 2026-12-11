@@ -9,6 +9,7 @@ import { save } from '@/systems/SaveManager';
 import { session } from '@/systems/session';
 import { Button } from '@/ui/Button';
 import { addCrtOverlay } from '@/ui/crt';
+import { CONFIRM_KEY_EVENTS, onKeys } from '@/ui/menuKeys';
 import { formatTime } from '@/utils/time';
 import type { RunResult } from '@/types';
 
@@ -226,14 +227,14 @@ export class ResultScene extends Phaser.Scene {
         GAME.WIDTH / 2,
         GAME.HEIGHT - 24,
         nextId
-          ? 'ENTER  next      R  retry      ESC  level select'
-          : 'ENTER / ESC  level select      R  retry',
+          ? 'ENTER / SPACE  next      R  retry      ESC  level select'
+          : 'ENTER / SPACE / ESC  level select      R  retry',
         { fontFamily: GAME.TERM, fontSize: '20px', color: '#c9d6e8' },
       )
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
-    this.input.keyboard?.on('keydown-ENTER', () => {
+    onKeys(this, CONFIRM_KEY_EVENTS, () => {
       if (nextId) this.startNext(nextId);
       else this.toSelect();
     });
@@ -293,7 +294,7 @@ export class ResultScene extends Phaser.Scene {
       callback: () => this.onCountdownTick(),
     });
 
-    this.input.keyboard?.on('keydown-ENTER', () => this.tryContinue(data.levelId));
+    onKeys(this, CONFIRM_KEY_EVENTS, () => this.tryContinue(data.levelId));
     this.input.keyboard?.on('keydown-R', () => this.tryContinue(data.levelId));
     this.input.keyboard?.on('keydown-ESC', () => this.giveUp());
   }

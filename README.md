@@ -52,10 +52,10 @@ stars (out of three), its best time and its lock state.
 
 | Action | Keys |
 | :--- | :--- |
-| Move between slots | `←` / `→` |
-| Change channel | `↑` / `↓` |
+| Move between slots | `←` / `→` (or `A` / `D`) |
+| Change channel | `↑` / `↓` (or `W` / `S`) |
 | Play the selected level | `Enter` or `Space` |
-| Open the milestones screen | `M` |
+| Open the milestones screen | `G` |
 | Unlock everything | `U` |
 
 The cards are laid out by a Phaser-free module (`src/ui/levelSelectLayout.ts`),
@@ -72,7 +72,7 @@ tiers and a progress bar. They are defined in one data file
 and the state lives in the save file. When you earn one, **Puku announces it**
 through the advisor popup.
 
-Press **`M`** on the level guide for the **milestones screen**: every goal with
+Press **`G`** on the level guide for the **milestones screen**: every goal with
 its progress bar, what is already earned and what is still to do.
 
 ### Custom mechanics
@@ -108,10 +108,10 @@ its progress bar, what is already earned and what is still to do.
 | Pause | `Esc` or `P` |
 | Restart level | `R` (clears checkpoint; starts from the beginning) |
 | Quit to Level Select | `Q` (from Pause) |
-| Move between slots (Level Select) | `←` / `→` |
-| Change channel (Level Select) | `↑` / `↓` |
+| Move between slots (Level Select) | `←` / `→` (or `A` / `D`) |
+| Change channel (Level Select) | `↑` / `↓` (or `W` / `S`) |
 | Play the selected level | `Enter` or `Space` |
-| Milestones screen (Level Select) | `M` |
+| Milestones screen (Level Select) | `G` |
 | Unlock all levels (Level Select) | `U` |
 | Tuning panel | `~` (backtick) |
 | Erase saved progress | `R` twice on the title screen |
@@ -210,7 +210,7 @@ public/audio, public/fonts      CC0 sound and music, OFL fonts
 
 The level guide is a **channel guide**: five channels of eight slots. On Level
 Select press **`↑` / `↓`** to change channel and **`←` / `→`** to move between
-slots, **`M`** for the milestones screen and **`U`** to unlock every level.
+slots, **`G`** for the milestones screen and **`U`** to unlock every level.
 To see the offline fallback, press **`F`** to turn Signal FM AI off (lines
 switch to TAPE), or run without `.env.local`.
 

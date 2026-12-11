@@ -124,4 +124,4 @@ export function insideCanvas(rect: Rect): boolean {
  * Kept here so the unit tests can check that it fits the 960px width.
  */
 export const FOOTER_HINT =
-  '← → slot    ↑ ↓ channel    ENTER play    M milestones    U unlock all    ESC back';
+  '← → slot    ↑ ↓ channel    ENTER play    G goals    U unlock all    ESC back';
