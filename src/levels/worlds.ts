@@ -1,6 +1,11 @@
 import level11 from './channel1/1-1.json';
 import level12 from './channel1/1-2.json';
 import level13 from './channel1/1-3.json';
+import level14 from './channel1/1-4.json';
+import level15 from './channel1/1-5.json';
+import level16 from './channel1/1-6.json';
+import level17 from './channel1/1-7.json';
+import level18 from './channel1/1-8.json';
 import level21 from './channel2/2-1.json';
 import level31 from './channel3/3-1.json';
 import level41 from './channel4/4-1.json';
@@ -40,11 +45,18 @@ export interface ChannelWithSlots {
  * slots: the missing slots show as "coming soon".
  */
 const CHANNEL_LEVELS: Record<number, LevelDef[]> = {
-  // CH 01 Green Glass: the two test-pattern levels and the first real level.
+  // CH 01 Green Glass: the two test-pattern levels and the first real level,
+  // then the five Green Glass levels that introduce the Signal Cell, the
+  // Charger and the Dead Channel Wall.
   1: [
     level11 as unknown as LevelDef,
     level12 as unknown as LevelDef,
     level13 as unknown as LevelDef,
+    level14 as unknown as LevelDef,
+    level15 as unknown as LevelDef,
+    level16 as unknown as LevelDef,
+    level17 as unknown as LevelDef,
+    level18 as unknown as LevelDef,
   ],
   // CH 02 Neon Dusk Strip.
   2: [level21 as unknown as LevelDef],
