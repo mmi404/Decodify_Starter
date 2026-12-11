@@ -93,7 +93,7 @@ export class ResultScene extends Phaser.Scene {
         .text(
           GAME.WIDTH / 2,
           126,
-          'The tower is back on air. DJ Nibble owes you a song.',
+          'The tower is back on air. Puku owes you a song.',
           { fontFamily: GAME.TERM, fontSize: '20px', color: '#9fb4cc' },
         )
         .setOrigin(0.5)

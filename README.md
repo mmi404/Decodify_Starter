@@ -2,7 +2,7 @@
 
 **Decodify: Signal Lost** is a retro-TV platformer built on the Decodify starter (Phaser 3 + TypeScript) for the Decode December Online Preliminary Hackathon.
 
-The broadcast tower went dark and every channel is scrambled. You are the Courier. Tune through dead channels, collect floating letters to **spell each channel's cipher word**, **flip between the pink and teal lanes** to cross the gaps, and bring the signal back. A pirate radio host, **DJ Nibble on Signal FM**, reacts to your run live through an AI model, and falls back to pre-recorded "tape" lines when you are offline.
+The broadcast tower went dark and every channel is scrambled. You are the Courier. Tune through dead channels, collect floating letters to **spell each channel's cipher word**, **flip between the pink and teal lanes** to cross the gaps, and bring the signal back. A pirate radio host, **Puku on Signal FM**, reacts to your run live through an AI model, and falls back to pre-recorded "tape" lines when you are offline.
 
 **Play online:** https://mmi404.github.io/Decodify_Starter/ (GitHub Pages; Signal FM uses its offline TAPE lines there)
 
@@ -46,7 +46,7 @@ Each channel has its own backdrop, tiles, HUD accent colour and music. Level JSO
 
 ### Arcade shell and polish
 
-- Channel-guide Level Select with a Signal FM booth where **DJ Nibble** coaches you on the selected channel, a CRT tuning transition into play, Orbitron / Share Tech Mono fonts, and a per-channel HUD (cipher word, lane indicator, Signal FM ticker).
+- Channel-guide Level Select with a Signal FM booth where **Puku** coaches you on the selected channel, a CRT tuning transition into play, Orbitron / Share Tech Mono fonts, and a per-channel HUD (cipher word, lane indicator, Signal FM ticker).
 - Par times: every level has a target time (`src/data/parTimes.ts`). Beat it for a gold ★ on the result screen and the Level Select card. Clearing the last level shows an "All channels restored" ending with the total of your best times.
 - Title screen with CRT scanlines and INSERT COIN, a speedrun timer with best times, and an arcade **CONTINUE? 9…0** countdown with credits.
 - Sound effects for every action, a music loop per channel, and `M` to mute (remembered).
@@ -71,7 +71,7 @@ Each channel has its own backdrop, tiles, HUD accent colour and music. Level JSO
 
 ## AI: Signal FM (optional bonus) and offline behaviour
 
-DJ Nibble comments on your run in a ticker at the bottom of the screen: when a channel starts, when you die (by cause), when a gate opens (he names the word), the first time a Static Jammer gets close, when a jammer blocks your lane flip (a tip, at most once every 8 s), and when you clear the channel. On your **second death in a level** (your last life), he gives a **Cipher Whisper** hint pointing to the nearest missing letter, for example *"The N is ahead and up high, about 12 tiles."* The direction is computed by the game; the AI may only rephrase it.
+Puku comments on your run in a ticker at the bottom of the screen: when a channel starts, when you die (by cause), when a gate opens (they name the word), the first time a Static Jammer gets close, when a jammer blocks your lane flip (a tip, at most once every 8 s), and when you clear the channel. On your **second death in a level** (your last life), they give a **Cipher Whisper** hint pointing to the nearest missing letter, for example *"The N is ahead and up high, about 12 tiles."* The direction is computed by the game; the AI may only rephrase it.
 
 - **Live:** requests go to an OpenAI-compatible `/v1/chat/completions` endpoint through the Vite dev proxy (`/llm`). The model returns JSON (`{"lines": [...]}`); every line is validated (at most 70 characters, no links, no mentions, ASCII only) before it is shown with a **LIVE** badge.
 - **Never blocks the game:** requests run in the background with an 8 s timeout, at most one in flight, at least 6 s apart, at most 12 per level, and a 30 s back-off after a failure. Replies for an old level are dropped.
@@ -137,4 +137,4 @@ public/audio, public/fonts      CC0 sound and music, OFL fonts
 
 On Level Select, press **`U`** to unlock every level. To see the offline fallback, press **`F`** to turn Signal FM AI off (lines switch to TAPE), or run without `.env.local`.
 
-Try the finale, **CH 04 · 2-4 Rewind**: spell TAPE, then REWIND, and press **`C`** to switch lanes for the teal bridge and back for the pink one. Beat the par time for a gold ★, press **`V`** to hear DJ Nibble, and clear it for the "All channels restored" ending.
+Try the finale, **CH 04 · 2-4 Rewind**: spell TAPE, then REWIND, and press **`C`** to switch lanes for the teal bridge and back for the pink one. Beat the par time for a gold ★, press **`V`** to hear Puku, and clear it for the "All channels restored" ending.

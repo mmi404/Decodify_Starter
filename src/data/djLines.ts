@@ -1,5 +1,5 @@
 /**
- * Authored "tape" lines for DJ Nibble, the Signal FM host.
+ * Authored "tape" lines for Puku, the Signal FM host.
  *
  * Pure data: no Phaser, no `@/` imports. These play whenever the AI is off,
  * rate-limited, offline or slow, so the radio never goes silent.
@@ -50,7 +50,7 @@ export const TAPE: Record<TapeKind, string[]> = {
   ],
   intro_default: [
     'Signal FM, comin\' at you through the static!',
-    'DJ Nibble here, keeping the airwaves warm.',
+    'Puku here, keeping the airwaves warm.',
     'You are tuned to Signal FM. Do not touch that dial!',
     'Next stop on the dial. Hold on to your antenna!',
     'Late night, loud static, good company. Let us roll!',
@@ -87,7 +87,7 @@ export const TAPE: Record<TapeKind, string[]> = {
     'Gate open! That is the sound of a good decode.',
     'Click! Word cracked. Nice reading, courier!',
     'Smooth decode! The road ahead is wide open.',
-    'You cracked the cipher! DJ Nibble approves.',
+    'You cracked the cipher! Puku approves.',
     'Open sesame, or whatever that word was. Run!',
   ],
   // `{WORD}` is replaced by the decoded word (at most 12 letters).
@@ -95,7 +95,7 @@ export const TAPE: Record<TapeKind, string[]> = {
     '{WORD} decoded! That is a clean pull, courier.',
     'Click! {WORD} cracked. Nice reading!',
     '{WORD}, loud and clear. The gate is open!',
-    'You spelled {WORD}. DJ Nibble approves.',
+    'You spelled {WORD}. Puku approves.',
     'Decoded: {WORD}. Now run for the gap!',
   ],
   jammer_warn: [
@@ -114,7 +114,7 @@ export const TAPE: Record<TapeKind, string[]> = {
   ],
   level_complete: [
     'Level cleared! That is a wrap on this channel.',
-    'You made it, courier! DJ Nibble salutes you.',
+    'You made it, courier! Puku salutes you.',
     'Signal received, package delivered. Great run!',
     'Smooth ride! Stay tuned for the next stop.',
     'Channel conquered. Sign-off time, but not for long!',

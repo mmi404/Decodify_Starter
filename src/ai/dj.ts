@@ -27,7 +27,7 @@ import {
 } from './djCore';
 
 /**
- * Signal FM: DJ Nibble, the pirate-radio host.
+ * Signal FM: Puku, the pirate-radio host.
  *
  * Reacts to game events with one short line for the HUD ticker. Lines come
  * from the AI when it is on and answering, otherwise from the authored tape
@@ -39,7 +39,7 @@ import {
 export const AI_STORAGE_KEY = 'decodify.ai.v1';
 
 export const DJ_SYSTEM = [
-  'You are DJ Nibble, the upbeat late-night pirate-radio host of Signal FM, speaking to a courier in a retro platformer called Decodify.',
+  'You are Puku, the upbeat late-night pirate-radio host of Signal FM, speaking to a courier in a retro platformer called Decodify.',
   'Reply with short, playful, PG one-liners reacting to the event in the JSON you are given.',
   'Rules: each line is at most 70 characters. No emojis, hashtags, links, @mentions, real people, brands, songs or lyrics.',
   'Never mention controls other than: arrows or A and D to move, Space to jump, C swaps the pink and teal lanes, R restarts.',

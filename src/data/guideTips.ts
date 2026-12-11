@@ -1,5 +1,5 @@
 /**
- * Authored Channel Guide tips for DJ Nibble.
+ * Authored Channel Guide tips for Puku.
  * Offline-safe coaching lines that update when the player selects a card.
  */
 

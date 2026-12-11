@@ -34,7 +34,7 @@ const ROWS_HEIGHT = 360;
 const CARD_GAP = 14;
 
 /**
- * Level select, styled as a TV channel guide with DJ Nibble coaching
+ * Level select, styled as a TV channel guide with Puku coaching
  * from the Signal FM booth.
  */
 export class LevelSelectScene extends Phaser.Scene {
@@ -217,7 +217,7 @@ export class LevelSelectScene extends Phaser.Scene {
     });
 
     const nameplate = this.add
-      .text(0, -18, 'DJ NIBBLE', {
+      .text(0, -18, 'PUKU', {
         fontFamily: GAME.PIXEL,
         fontSize: '12px',
         color: '#ffffff',

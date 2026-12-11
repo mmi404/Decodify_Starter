@@ -21,7 +21,7 @@ export const TEX = {
   jammer: 'jammer',
   npc: 'npc',
   /** Signal FM host (2×32 idle frames) for the Channel Guide booth. */
-  dj: 'dj-nibble',
+  dj: 'puku',
   coin: 'coin',
   goal: 'goal',
   spring: 'spring',
@@ -279,7 +279,7 @@ function drawNpc(ctx: Ctx): void {
   ctx.fill();
 }
 
-/** Two 32×32 frames: idle bob for DJ Nibble (headphones + mic). */
+/** Two 32×32 frames: idle bob for Puku (headphones + mic). */
 function drawDj(ctx: Ctx): void {
   ctx.clearRect(0, 0, 64, 32);
   const frame = (ox: number, bob: number) => {
