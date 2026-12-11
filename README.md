@@ -24,13 +24,13 @@ Open the printed URL, press Enter twice, and play. On Windows PowerShell, use `n
 ### The channel guide: 5 channels of 8 slots
 
 The game is built around a **channel guide**: five channels, eight level slots
-each, forty slots in total. Six levels are authored so far; the rest are empty
+each, forty slots in total. Eleven levels are authored so far; the rest are empty
 slots that show as **"coming soon"** and are skipped by "next level", so an
 empty slot never breaks progression.
 
 | Channel | Key | Theme | Levels | Word | What it teaches |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **CH 01 Green Glass** | `lcd` | Monochrome green handset screen: stepped pixel hills, dot-matrix glass | 1-1 Warm Up, 1-2 Color Bars, 1-3 Ping | PING | Basic movement, then letters and cipher gates; first Glitch Walker |
+| **CH 01 Green Glass** | `lcd` | Monochrome green handset screen: stepped pixel hills, dot-matrix glass | 1-1 Warm Up, 1-2 Color Bars, 1-3 Ping, 1-4 Charge, 1-5 Charger, 1-6 Dead Wall, 1-7 Relay, 1-8 Blackout | PING | Basic movement, then letters and cipher gates; the Signal Cell, the Charger and the Dead Channel Wall |
 | **CH 02 Neon Dusk Strip** | `neon` | 80s synthwave dusk: striped sun, skyline, palms | 2-1 Night Drive | TUNE | Lane flip (`C`), mid-air flips, the Static Jammer |
 | **CH 03 Chromatic Lag** | `glitch` | Glitchcore: RGB-split mountains, data blocks, jittering scanlines | 3-1 Lag Spike | CODE, then DECODE | Everything together, two gates, three lane bridges |
 | **CH 04 VHS Rewind** | `vhs` | Vaporwave VHS: teal and magenta grid floor, tracking-noise bands, a PLAY OSD | 4-1 Rewind | TAPE, then REWIND | Two forced lane flips, jammer over spikes, two checkpoints |
@@ -63,14 +63,16 @@ and the unit tests prove that every card sits inside the 960×540 canvas, that
 no card overlaps another, and that no card runs under the Puku booth or the
 pager dots.
 
-### Milestones: 15 data-driven goals
+### Milestones: 18 data-driven goals
 
-Fifteen achievements in the spirit of Clash of Clans — first signal, channel
+Eighteen achievements in the spirit of Clash of Clans — first signal, channel
 completed, star totals, coins, stomps, deathless clears and more — each with
-tiers and a progress bar. They are defined in one data file
-(`src/milestones/milestones.ts`), the logic is Phaser-free and unit tested,
-and the state lives in the save file. When you earn one, **Puku announces it**
-through the advisor popup.
+tiers and a progress bar. Three of them are about the Green Glass mechanics:
+**Overdrive** (Signal Cells picked up), **Dodger** (Charger drones stomped) and
+**Signal Breaker** (Dead Channel Walls burned open). They are defined in one
+data file (`src/milestones/milestones.ts`), the logic is Phaser-free and unit
+tested, and the state lives in the save file. When you earn one, **Puku
+announces it** through the advisor popup.
 
 Press **`G`** on the level guide for the **milestones screen**: every goal with
 its progress bar, what is already earned and what is still to do.
@@ -81,10 +83,45 @@ its progress bar, what is already earned and what is still to do.
 - **Channel Flip.** Press **`C`** to swap which lane is solid: pink (A) or teal (B) blocks (`block.band`). The other lane becomes a ghost you pass through. A flip is refused with **BLOCKED** if a block would appear inside you, so you can never be crushed or stuck. Code: `src/systems/channel.ts`, `src/entities/BandBlock.ts`.
 - **Relay antennas (checkpoints).** Touch an antenna (`checkpoint`) and it lights up: SIGNAL SAVED. After a death, or after an arcade CONTINUE, you respawn there with the letters, lane and level time you had when you touched it. Night Drive has one; Lag Spike and Rewind have two each. Pressing **`R`** (or Pause → Restart) clears the antenna and starts the level from the beginning. Code: `src/entities/Checkpoint.ts`, `src/systems/session.ts`.
 
+### The Green Glass mechanics (CH 01, levels 1-4 to 1-8)
+
+CH 01 gets three new mechanics that only appear on that channel. Each one has
+its own object type, its own sound and its own milestone.
+
+- **Signal Cell** (`item.cell`): a floating green cell that starts the
+  **overdrive**. While the overdrive is running you run faster and jump
+  higher, the overdrive meter on the HUD runs down, and it **eats one hit** —
+  so a drone that catches you while overdriven costs you nothing but the
+  meter. The cell is what makes the wide gaps on 1-4 jumpable, and it is what
+  burns the Dead Channel Walls open on 1-6 to 1-8. Code:
+  `src/entities/SignalCell.ts`, `src/systems/overdrive.ts`.
+- **Charger** (`enemy.charger`): the Green Glass dash-drone. It does not
+  patrol. It stands still, **winds up** with a visible pink halo and a rising
+  chirp, and then **dashes** straight at you. A player who waits for the tell
+  can step aside or jump it. Code: `src/entities/enemies/Charger.ts`,
+  `src/systems/charger.ts`.
+- **Dead Channel Wall** (`block.dead`): a grey wall of dead pixels. It is
+  solid, and only the overdrive opens it: while the overdrive is running the
+  wall burns open and stays open. A burnt wall is a shortcut for the rest of
+  the level, so the cell has to be picked up before the wall, not after.
+  Code: `src/entities/DeadWall.ts`.
+
+The five new levels build on each other: **1-4 Charge** teaches the cell and
+the overdrive, **1-5 Charger** teaches the drone, **1-6 Dead Wall** teaches the
+wall, **1-7 Relay** puts all three together with three antennas, and **1-8
+Blackout** is the finale with two walls to burn. Every one of them has a
+coaching tip on its level card, a par time and a milestone.
+
+Puku introduces each mechanic the first time the player meets it, in a line
+of its own: *"That green cell is a signal cell. Grab it!"* — and a line is
+never played on a level that does not have the mechanic, so Puku cannot talk
+about a wall that is not there.
+
 ### New enemies
 
 - **Glitch Walker** (`enemy.glitch`): flickers cyan and pink as a warning, then blinks two tiles forward, but only onto solid floor. Code: `src/entities/enemies/GlitchWalker.ts`, `src/systems/blink.ts`.
 - **Static Jammer** (`enemy.jammer`): a hovering TV-static drone. Within 5 tiles it **jams your `C` flip** (the HUD shows `C JAMMED`). Stomp it, or flip from outside its ring. Code: `src/entities/enemies/StaticJammer.ts`.
+- **Charger** (`enemy.charger`): the dash-drone of the Green Glass channel. Winds up, then dashes. Code: `src/entities/enemies/Charger.ts`.
 
 ### Arcade shell and polish
 
@@ -119,6 +156,12 @@ its progress bar, what is already earned and what is still to do.
 ## AI: Signal FM (optional bonus) and offline behaviour
 
 Puku comments on your run in an **advisor popup**: a big hand-drawn portrait of Puku slides up from the bottom-left with a rounded speech bubble, a `PUKU` name tag and typewriter text. It appears when a channel starts, when you die (by cause), when a gate opens (they name the word), the first time a Static Jammer gets close, when a jammer blocks your lane flip (a tip, at most once every 8 s), and when you clear the channel. On your **second death in a level** (your last life), they give a **Cipher Whisper** hint pointing to the nearest missing letter, for example *"The N is ahead and up high, about 12 tiles."* The direction is computed by the game; the AI may only rephrase it.
+
+On CH 01 they also **introduce each new mechanic** the first time the player
+meets it: the Signal Cell, the Charger and the Dead Channel Wall each get
+their own line, once per level. A line is never played on a level that does
+not have the mechanic — the game reads what the level really contains and
+drops any line that talks about something that is not there.
 
 The popup never pauses the game and never takes keyboard input. Lines queue by priority (a jammer warning can cut in on a channel intro, a hint cuts in on anything), never stack, leave on their own once the line has been readable, and can be dismissed early with a click or tap. Puku's face changes with the mood of the line (happy, worried, excited). `M` cancels the popup along with the speech.
 
@@ -185,17 +228,21 @@ runs in plain Node and is unit tested. New blocker or item types plug in with
 src/
   ai/dj.ts, ai/djCore.ts        Signal FM: triggers, validation, rate limits, hints
   ai/advisorQueue.ts            advisor popup queue, priority and timing
+  ai/levelFacts.ts              what a level really contains, so Puku stays on topic
   ai/voice.ts                   optional DJ voice (V), browser speech, offline
   channels/channels.ts          the 5 channels: names, themes, accent colours
   core/sfx.ts, core/audioMap.ts sound and music, mute
   core/fonts.ts                 UI font loading
   core/textures.ts              all runtime art, including the Puku portraits
   data/djLines.ts               offline "tape" lines
+  data/guideTips.ts             the coaching tip on each level card
   data/parTimes.ts              par time per level (HUD, result star, DJ brag)
   entities/Glyph.ts, CipherGate.ts, BandBlock.ts, Checkpoint.ts
-  entities/enemies/GlitchWalker.ts, StaticJammer.ts
+  entities/SignalCell.ts, DeadWall.ts     the Green Glass cell and wall
+  entities/enemies/GlitchWalker.ts, StaticJammer.ts, Charger.ts
   systems/cipher.ts, channel.ts, session.ts, blink.ts
-  milestones/milestones.ts      the 15 milestone definitions and their logic
+  systems/overdrive.ts, charger.ts, deadwall.ts   the Green Glass rules
+  milestones/milestones.ts      the 18 milestone definitions and their logic
   solve/grid.ts, reach.ts       the solvability check: the level grid, the flood fill
   solve/movement.ts, rules.ts   the jump model, the reachability rules
   solve/solver.ts               the check itself
@@ -213,6 +260,13 @@ Select press **`↑` / `↓`** to change channel and **`←` / `→`** to move b
 slots, **`G`** for the milestones screen and **`U`** to unlock every level.
 To see the offline fallback, press **`F`** to turn Signal FM AI off (lines
 switch to TAPE), or run without `.env.local`.
+
+**CH 01 Green Glass** is the channel to try: eight levels, and the last five
+introduce the three new mechanics one at a time — **1-4 Charge** (pick up the
+Signal Cell for the overdrive), **1-5 Charger** (the dash-drone), **1-6 Dead
+Wall** (the wall the overdrive burns open), **1-7 Relay** and **1-8 Blackout**
+put all three together. Puku explains each new mechanic the first time you
+meet it.
 
 Try the finale, **CH 04 · 4-1 Rewind**: spell TAPE, then REWIND, and press
 **`C`** to switch lanes for the teal bridge and back for the pink one. Beat

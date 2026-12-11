@@ -24,13 +24,13 @@ one channel, and its id says which:
 <channel>-<slot>      e.g.  3-4   = channel 3, slot 4
 ```
 
-| Channel | Key       | Name             | Theme      |
-| :------ | :-------- | :--------------- | :--------- |
-| 1      | `lcd`     | Green Glass      | `lcd`      |
-| 2      | `neon`    | Neon Dusk Strip  | `neon`     |
-| 3      | `glitch`  | Chromatic Lag    | `glitch`   |
-| 4      | `vhs`     | VHS Rewind       | `vhs`      |
-| 5      | `blackout`| Signal Blackout  | `blackout` |
+| Channel | Key       | Name             | Theme      | Levels |
+| :------ | :-------- | :--------------- | :--------- | :----- |
+| 1      | `lcd`     | Green Glass      | `lcd`      | 1-1 … 1-8 (all eight) |
+| 2      | `neon`    | Neon Dusk Strip  | `neon`     | 2-1 |
+| 3      | `glitch`  | Chromatic Lag    | `glitch`   | 3-1 |
+| 4      | `vhs`     | VHS Rewind       | `vhs`      | 4-1 |
+| 5      | `blackout`| Signal Blackout  | `blackout` | *(not authored yet)* |
 
 The channel list lives in `src/channels/channels.ts` and is the single source
 of truth for the channel numbers, names, themes and accent colours.
@@ -165,11 +165,14 @@ passed through untouched — that is how each type gets its own options.
 | `enemy.walker`    | —                   | Patrols, turns at walls and ledges. Stomp to defeat. |
 | `enemy.glitch`    | —                   | Flickers, then blinks two tiles forward.             |
 | `enemy.jammer`    | —                   | Hovers. Jams the lane flip within five tiles.        |
+| `enemy.charger`   | —                   | Stands still, winds up with a pink halo, then dashes at you. Stomp to defeat. |
 | `npc.keeper`      | `name`, `lines[]`   | Friendly NPC. Bumps into them to read dialogue.      |
 | `platform.moving` | `dx`, `dy`, `speed` | Glides back and forth. `dx`/`dy` are in tiles.       |
 | `glyph`           | `letter`            | A floating cipher letter.                            |
 | `gate.cipher`     | `word`, `h`         | A gate that opens when its word can be spelled.      |
 | `block.band`      | `band`, `w`, `h`    | A lane block: solid in one colour band, a ghost in the other. |
+| `block.dead`      | `w`, `h`            | A Dead Channel Wall: solid, unless the overdrive burns it open. |
+| `item.cell`       | —                   | A Signal Cell. Picking it up starts the overdrive.   |
 | `checkpoint`      | —                   | A relay antenna that saves your run.                 |
 
 Example with options:
@@ -202,12 +205,83 @@ Most objects are centred on their tile. Two useful exceptions:
 - `block.band` is anchored at its **top-left** tile and covers `w` × `h` tiles
   from there. A block at `x: 20, y: 15, w: 4, h: 2` fills tiles
   (20…23, 15…16). It sits in the map the way a floor tile would.
+- `block.dead` is anchored at its **top-left** tile as well, and covers
+  `w` × `h` tiles.
 
 ### Unknown types do not crash
 
 If a level references a type that is not registered, the loader logs a warning
 and skips it. That keeps a participant's typo from making the level
 unplayable. The warning lists every registered type.
+
+---
+
+## The Green Glass mechanics (CH 01)
+
+CH 01 has three mechanics of its own. They only appear on that channel, and
+each one adds a new object type.
+
+### Signal Cell — `item.cell`
+
+A floating green cell. Picking it up starts the **overdrive**: the courier runs
+faster and jumps higher, and the overdrive meter on the HUD runs down. The
+overdrive also **eats one hit**, so a drone that catches you while overdriven
+costs you the meter and nothing else.
+
+```json
+{ "type": "item.cell", "x": 16, "y": 11 }
+```
+
+Put the cell somewhere the player passes on the way, not somewhere they have
+to go back for. A level that needs the cell twice wants **two** cells.
+
+### Dead Channel Wall — `block.dead`
+
+A grey wall of dead pixels. It is solid, and only the overdrive opens it: run
+into it while overdriven and it burns open, and it **stays open** for the rest
+of the level.
+
+```json
+{ "type": "block.dead", "x": 40, "y": 9, "w": 1, "h": 5 }
+```
+
+A burnt wall is a shortcut for the rest of the level, so the cell has to be
+picked up **before** the wall. The wall is the reason a level with a wall
+always has a cell too.
+
+### Charger — `enemy.charger`
+
+The Green Glass dash-drone. Unlike every other enemy it does not patrol: it
+stands still, winds up with a visible pink halo and a rising chirp, and then
+dashes straight at the courier. A player who waits for the tell can step aside
+or jump it.
+
+```json
+{ "type": "enemy.charger", "x": 40, "y": 11 }
+```
+
+Give it room to dash into. A wall right behind the drone stops the dash, and
+a gap in front of it is a trap for the player who did not wait for the tell.
+
+### The five new levels
+
+| Level | Name | What it adds |
+| :--- | :--- | :--- |
+| `1-4` | Charge | The Signal Cell and the overdrive. One cell, one wide gap. |
+| `1-5` | Charger | The dash-drone. Four chargers, no cell. |
+| `1-6` | Dead Wall | The cell *and* the wall: one cell, one wall, one charger. |
+| `1-7` | Relay | All three, plus three relay antennas. One cell, one wall, two chargers. |
+| `1-8` | Blackout | The finale: two walls, one cell, four chargers, five antennas. |
+
+Every new level also needs three things outside the JSON:
+
+- a **coaching tip** on its level card, in `src/data/guideTips.ts` — and the
+  tip may only mention mechanics the level really has;
+- a **par time** in `src/data/parTimes.ts`;
+- the level has to be registered in `src/levels/worlds.ts`.
+
+`npm run validate` and the unit tests check the first two of these, so a tip
+that talks about a wall on a level without walls fails the build.
 
 ---
 
@@ -248,6 +322,13 @@ The level is also played through in the abstract: starting at the spawn, the
 checker works out what the player can reach, using the **real** jump height,
 run speed, spring power, moving platforms and lane-flip numbers from the game
 config (`src/config/physics.ts` and `src/entities/enemies/StaticJammer.ts`).
+
+On a level with a Signal Cell the search runs **twice**: once with the plain
+jump and run numbers, and once with the overdrive numbers. The overdrive
+search picks up the cell, so it knows the courier is faster and jumps further
+from that point on, and it burns the Dead Channel Walls open on the way. A
+level whose goal is only reachable while overdriven still passes, and a level
+whose goal is only reachable *without* the cell still passes.
 
 A level fails when the checker cannot reach:
 
@@ -316,11 +397,17 @@ A rule returns a list of problems. An empty list means "fine".
    3: [level31 as unknown as LevelDef, level32 as unknown as LevelDef],
    ```
 
-4. Run `npm run validate`, then `npm run dev`.
+4. Add a **coaching tip** for the level in `src/data/guideTips.ts`. The tip is
+   what Puku says on the level card, and the unit tests check that it only
+   mentions mechanics the level really has — a tip about a wall on a level
+   without walls fails the build.
+5. Add a **par time** for the level in `src/data/parTimes.ts`. The par time
+   drives the gold ★ on the result screen and on the level card.
+6. Run `npm run validate`, then `npm run dev`.
 
 That is the whole process. Level select, the next-level button, unlocking,
-saved bests, par times, milestones and the solvability check all update
-automatically. You do not touch any scene.
+saved bests, milestones and the solvability check all update automatically.
+You do not touch any scene.
 
 > Why the `as unknown as LevelDef` casts? JSON imports are typed structurally
 > and the `legend` values come in as `string`. The validator is the real

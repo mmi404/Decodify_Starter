@@ -24,7 +24,13 @@ export type TapeKind =
   | 'channel_jammed'
   | 'level_complete'
   | 'level_complete_par'
-  | 'hint_generic';
+  | 'hint_generic'
+  /** The Signal Cell: the pickup that starts the overdrive. */
+  | 'cell_intro'
+  /** The Charger: the dash-drone that telegraphs before it rushes. */
+  | 'charger_intro'
+  /** The Dead Channel Wall: the wall the overdrive burns open. */
+  | 'deadwall_intro';
 
 /** Placeholder replaced by the decoded word in `gate_word` lines. */
 export const WORD_TOKEN = '{WORD}';
@@ -253,5 +259,47 @@ export const TAPE: Record<TapeKind, string[]> = {
     'Look for the letters that glow. They spell the gate.',
     'Every gate wants its word. Find the letters, one by one.',
     'Tip: the letters are the level. The gate is just the door.',
+  ],
+  cell_intro: [
+    'That green cell is a signal cell. Grab it!',
+    'A signal cell! Pick it up and you overdrive.',
+    'Grab the green signal cell. Overdrive, courier!',
+    'The signal cell is yours for the taking. Take it.',
+    'Hold the signal cell and you run faster. Go get it.',
+    'Signal cell on the board. That is free speed.',
+    'One signal cell, ten seconds of overdrive. Grab it!',
+    'The green cell charges you up. Go on, grab it.',
+    'Signal cell! Run faster, jump higher, take a hit.',
+    'That cell hums. It is a signal cell. Pick it up.',
+    'Found a signal cell? Great. Now everything is easier.',
+    'Charge up with the signal cell, courier. It is worth it.',
+  ],
+  charger_intro: [
+    'That pink drone flashes before it dashes. Watch it.',
+    'A charger drone! It winds up, then rushes at you.',
+    'See the flash? That drone is about to dash. Move.',
+    'The drone telegraphs, then charges. Step aside.',
+    'Charger drone ahead. Let it wind up, then jump it.',
+    'Pink drone, straight dash, no warning. Well, one warning.',
+    'That drone will rush you. Wait for the flash first.',
+    'A charger drone. It stands still, then dashes. Be ready.',
+    'Drone on the screen. It dashes when you come close.',
+    'Charge drones do not walk. They lunge. Watch the flash.',
+    'The drone flashes, then lunges. Jump it, do not run.',
+    'Heads up: a dash drone. Step aside when it glows.',
+  ],
+  deadwall_intro: [
+    'That grey wall is dead pixels. It is solid.',
+    'The dead wall is shut. Overdrive burns it open.',
+    'Dead wall ahead. You cannot walk through that one.',
+    'That wall is dead signal. Only the overdrive opens it.',
+    'Dead channel wall. Get the cell, then burn it open.',
+    'The grey wall does not move. The overdrive moves it.',
+    'Dead wall. Solid until you are overdriven.',
+    'That shutter is dead pixels. Overdrive burns a hole.',
+    'Dead wall, courier. Cell first. Then burn.',
+    'The dead wall only opens while you are overdriven.',
+    'A dead wall is just a wall until the cell says otherwise.',
+    'Burn the dead wall open. You will need the overdrive.',
   ],
 };

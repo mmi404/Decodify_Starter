@@ -46,6 +46,46 @@ const TIPS: Record<string, GuideTip> = {
       'Watch for Glitch Walkers — they blink after a pink flash.',
     ],
   },
+  '1-4': {
+    headline: 'Charge Up',
+    lines: [
+      'The green cell is a signal cell. Grab it.',
+      'Overdrive: you run faster and jump higher.',
+      'A wide gap needs that speed. Cell first, then jump.',
+    ],
+  },
+  '1-5': {
+    headline: 'The Charger',
+    lines: [
+      'The pink drone flashes before it dashes.',
+      'That flash is your cue: step aside or jump it.',
+      'Never run at it head on. Wait, then move.',
+    ],
+  },
+  '1-6': {
+    headline: 'Dead Wall',
+    lines: [
+      'The grey wall is dead pixels. It is solid.',
+      'Overdrive burns it open. Get the cell first.',
+      'An open wall stays open. Do not waste the cell.',
+    ],
+  },
+  '1-7': {
+    headline: 'Relay Race',
+    lines: [
+      'Cell first, drone second, dead wall last.',
+      'Overdrive eats one hit, so scout before you dash.',
+      'Three antennas. Use them all.',
+    ],
+  },
+  '1-8': {
+    headline: 'Blackout',
+    lines: [
+      'Everything at once: cell, drones, dead walls.',
+      'Two walls to burn. One cell to burn them.',
+      'The longest run on this channel. Take your time.',
+    ],
+  },
   '2-1': {
     headline: 'Neon Dusk Strip',
     lines: [
