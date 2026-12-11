@@ -10,6 +10,7 @@ import { initSignalFm } from '@/ai/dj';
 import { initDjVoice } from '@/ai/voice';
 import { initAudio, isMuted, preloadAudio } from '@/core/sfx';
 import { PLAYER_SPEC } from '@/content/player';
+import { initMilestones } from '@/milestones/tracker';
 import { save } from '@/systems/SaveManager';
 import { addCrtOverlay } from '@/ui/crt';
 
@@ -78,6 +79,7 @@ export class PreloadScene extends Phaser.Scene {
     registerAnimations(this, PLAYER_SPEC);
     initAudio(this.game);
     initSignalFm();
+    initMilestones();
     initDjVoice();
     void loadPixelFonts().then(() => this.scene.start(SCENES.TITLE));
   }
