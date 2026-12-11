@@ -1,0 +1,136 @@
+import { bus } from '@/core/EventBus';
+import { beatsPar } from '@/data/parTimes';
+import { save } from '@/systems/SaveManager';
+import { session } from '@/systems/session';
+import { LinePriority } from '@/ai/advisorQueue';
+import { earnedMap, newlyEarned, statsFor, type EarnedMilestone } from './progress';
+import type { MilestoneStats } from './milestones';
+
+/**
+ * Watches the run and keeps the milestone state up to date.
+ *
+ * The tracker listens to the game's own events, so no scene has to remember
+ * to report anything: the moment a level is cleared, the moment a gate opens,
+ * the moment an enemy is stomped, the milestone stats are recomputed and any
+ * newly earned tier is announced through Puku's advisor popup.
+ *
+ * The rules themselves live in `src/milestones/milestones.ts` (data) and
+ * `src/milestones/progress.ts` (pure maths). This file is the wiring.
+ */
+
+let started = false;
+
+/** Counters for the current level attempt. */
+const levelRun = {
+  stomps: 0,
+  gates: 0,
+};
+
+/**
+ * Recompute the stats, work out what is newly earned, save it and announce it.
+ *
+ * Returns the milestones that were earned by this call.
+ */
+export function refreshMilestones(): EarnedMilestone[] {
+  const before = save.milestoneState;
+  const stats = currentStats();
+  const earned = newlyEarned(before, stats);
+  if (earned.length === 0) return [];
+
+  save.setMilestoneTiers(earnedMap(stats));
+  for (const item of earned) announce(item);
+  return earned;
+}
+
+/** The player's milestone stats right now. */
+export function currentStats(): MilestoneStats {
+  const snapshot = save.snapshot;
+  return statsFor({
+    best: snapshot.best,
+    clearedOrder: snapshot.cleared,
+  });
+}
+
+/** Say the milestone out loud through Puku's advisor popup. */
+function announce(earned: EarnedMilestone): void {
+  const tier = earned.milestone.tiers[earned.tierIndex];
+  if (!tier) return;
+  bus.emit('radio:line', {
+    text: `Milestone! ${earned.milestone.name} - ${tier.name}`,
+    source: 'tape',
+    priority: LinePriority.Important,
+    mood: 'excited',
+  });
+}
+
+/** Reset the per-level counters. Call when a level starts. */
+function onLevelStarted(): void {
+  levelRun.stomps = 0;
+  levelRun.gates = 0;
+}
+
+function onStomp(): void {
+  levelRun.stomps += 1;
+}
+
+function onGateOpened(): void {
+  levelRun.gates += 1;
+}
+
+/**
+ * A level was cleared.
+ *
+ * Records the clear, the best run and then works out whether any milestone
+ * tier was reached.
+ */
+function onLevelComplete(payload: {
+  levelId: string;
+  coins: number;
+  score: number;
+  /** The clear time in ms, recorded by the scene before the event was sent. */
+  timeMs?: number;
+}): void {
+  const timeMs = payload.timeMs ?? 0;
+  const noDeath = session.deaths === 0;
+  const beatPar = beatsPar(payload.levelId, timeMs);
+
+  save.markCleared(payload.levelId);
+  save.recordBest(payload.levelId, {
+    coins: payload.coins,
+    score: payload.score,
+    timeMs,
+    noDeath,
+    stomps: levelRun.stomps,
+    gates: levelRun.gates,
+    beatPar,
+  });
+
+  refreshMilestones();
+}
+
+/** Wire the tracker to the game events. Call once, after the game has booted. */
+export function initMilestones(): void {
+  if (started) return;
+  started = true;
+
+  bus.on('level:started', () => onLevelStarted());
+  bus.on('enemy:stomped', () => onStomp());
+  bus.on('gate:opened', () => onGateOpened());
+  bus.on('level:complete', (payload) => {
+    try {
+      onLevelComplete(payload);
+    } catch (error) {
+      console.debug(
+        '[milestones] handler failed',
+        error instanceof Error ? error.name : 'unknown',
+      );
+    }
+  });
+}
+
+/** Test hook: forget that the tracker was started. */
+export function resetMilestoneTracker(): void {
+  started = false;
+  levelRun.stomps = 0;
+  levelRun.gates = 0;
+}
