@@ -16,13 +16,16 @@ import type { Glyph } from '@/entities/Glyph';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
 import type { Player } from '@/entities/Player';
+import type { SignalCell } from '@/entities/SignalCell';
 import type { Spring } from '@/entities/Spring';
+import type { DeadWall } from '@/entities/DeadWall';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { StaticJammer, JAM_RADIUS } from '@/entities/enemies/StaticJammer';
 import { channel, jamStrength } from '@/systems/channel';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
+import { overdrive } from '@/systems/overdrive';
 import { save } from '@/systems/SaveManager';
 import { session } from '@/systems/session';
 import { TuningPanel } from '@/ui/TuningPanel';
@@ -39,6 +42,10 @@ export interface WorldGroups {
   gates: Phaser.Physics.Arcade.StaticGroup;
   bands: Phaser.Physics.Arcade.StaticGroup;
   checkpoints: Phaser.Physics.Arcade.StaticGroup;
+  /** The Signal Cells: pickups that grant the overdrive. */
+  cells: Phaser.Physics.Arcade.Group;
+  /** The Dead Channel Walls: blockers that the overdrive burns through. */
+  deadWalls: Phaser.Physics.Arcade.StaticGroup;
 }
 
 interface GameSceneData {
@@ -88,6 +95,8 @@ export class GameScene extends Phaser.Scene {
     this.lastJamReported = 0;
     this.platformPrev.clear();
     channel.reset();
+    // A new attempt starts without an overdrive.
+    overdrive.reset();
     session.enterLevel(def.id);
 
     // Respawn from a relay antenna: restore letters BEFORE the level is built
@@ -119,6 +128,8 @@ export class GameScene extends Phaser.Scene {
       gates: this.physics.add.staticGroup(),
       bands: this.physics.add.staticGroup(),
       checkpoints: this.physics.add.staticGroup(),
+      cells: this.physics.add.group({ allowGravity: false }),
+      deadWalls: this.physics.add.staticGroup(),
     };
 
     this.level = new LevelManager(this, def);
@@ -174,6 +185,7 @@ export class GameScene extends Phaser.Scene {
     gameState.tick(delta);
 
     this.player.update(time, delta);
+    this.updateOverdrive(time);
     if (time - this.lastTileReport > 250) {
       this.lastTileReport = time;
       setPlayerTile(this.player.x / GAME.TILE_SIZE, this.player.y / GAME.TILE_SIZE);
@@ -241,6 +253,17 @@ export class GameScene extends Phaser.Scene {
 
     this.physics.add.overlap(this.player, this.groups.npcs, (_p, object) => {
       (object as Npc).talk(this.time.now);
+    });
+
+    // The Signal Cell: picking it up starts the overdrive.
+    this.physics.add.overlap(this.player, this.groups.cells, (_p, object) => {
+      this.handleCell(object as SignalCell);
+    });
+
+    // The Dead Channel Wall: only burns open while the courier is overdriven.
+    this.physics.add.overlap(this.player, this.groups.deadWalls, (_p, object) => {
+      const wall = (object as Phaser.GameObjects.Rectangle).getData('owner') as DeadWall | undefined;
+      if (wall) this.handleDeadWall(wall);
     });
 
     if (this.level.goal) {
@@ -317,6 +340,15 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    // The overdrive's shield eats one hit before it breaks.
+    if (overdrive.absorbHit()) {
+      this.burst(player.x, player.y, 0x9dff5c, 10);
+      this.floatText(player.x, player.y - 36, 'SHIELD DOWN', '#9dff5c');
+      playSfx('sfx_denied', 0.4);
+      player.grantInvulnerability(this.time.now, 400);
+      return;
+    }
+
     if (!player.hurt(enemy.x, this.time.now)) return;
     this.burst(player.x, player.y, 0xff6b6b, 5);
     const alive = gameState.loseLife();
@@ -333,6 +365,43 @@ export class GameScene extends Phaser.Scene {
     playSfx('sfx_spring', 0.45);
     player.springBounce();
     this.burst(spring.x, spring.y - 8, 0xff8ba5, 6);
+  }
+
+  /* ------------------------------------------------------- Green Glass */
+
+  /** The Signal Cell was picked up: start (or refresh) the overdrive. */
+  private handleCell(cell: SignalCell): void {
+    if (!cell.collect()) return;
+    overdrive.start(this.time.now);
+    playSfx('sfx_cell', 0.55);
+    this.burst(cell.x, cell.y, 0x9dff5c, 12);
+    this.floatText(cell.x, cell.y - 18, 'OVERDRIVE', '#9dff5c');
+  }
+
+  /**
+   * The courier touched a Dead Channel Wall.
+   *
+   * The wall only burns open while the overdrive is running; it then stays
+   * open for the rest of the attempt.
+   */
+  private handleDeadWall(wall: DeadWall): void {
+    if (!wall.touch(overdrive.active)) return;
+    playSfx('sfx_burn', 0.6);
+    this.burst(wall.rect.x + wall.rect.w / 2, wall.rect.y + wall.rect.h / 2, 0xff8ba5, 16);
+    this.floatText(wall.rect.x + wall.rect.w / 2, wall.rect.y - 6, 'CHANNEL OPEN', '#ff8ba5');
+    this.cameras.main.shake(90, 0.004);
+  }
+
+  /** Count the overdrive down and let the walls finish burning open. */
+  private updateOverdrive(time: number): void {
+    if (overdrive.tick(time)) {
+      playSfx('sfx_denied', 0.25);
+      this.floatText(this.player.x, this.player.y - 40, 'OVERDRIVE OFF', '#9a6cff');
+    }
+    for (const child of this.groups.deadWalls.getChildren()) {
+      const wall = (child as Phaser.GameObjects.Rectangle).getData('owner') as DeadWall | undefined;
+      wall?.tick();
+    }
   }
 
   /* ------------------------------------------------------------- state */

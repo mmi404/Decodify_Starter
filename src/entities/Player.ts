@@ -3,6 +3,7 @@ import { DEPTH } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { bus } from '@/core/EventBus';
 import { input } from '@/systems/InputManager';
+import { overdrive, OVERDRIVE_JUMP, OVERDRIVE_SPEED } from '@/systems/overdrive';
 import { approach } from '@/utils/math';
 import type { PlayerSpec } from '@/content/player';
 
@@ -65,14 +66,24 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return time < this.invulnUntil;
   }
 
+  /** Give the courier a short moment of safety (e.g. after a shield break). */
+  grantInvulnerability(time: number, ms: number): void {
+    this.invulnUntil = Math.max(this.invulnUntil, time + ms);
+  }
+
   override update(time: number, delta: number): void {
     if (this.dead) return;
 
     const dt = Math.min(delta, 40) / 1000;
     const onGround = this.body.blocked.down;
 
+    // The Signal Cell's overdrive: a faster run and a higher jump for a while.
+    const boosted = overdrive.active;
+    const maxRun = boosted ? TUNING.maxRun * OVERDRIVE_SPEED : TUNING.maxRun;
+    const jumpVelocity = boosted ? TUNING.jumpVelocity * OVERDRIVE_JUMP : TUNING.jumpVelocity;
+
     // Terminal velocity is enforced here so the tuning panel can change it.
-    this.body.setMaxVelocity(TUNING.maxRun * 2.2, TUNING.maxFall);
+    this.body.setMaxVelocity(maxRun * 2.2, TUNING.maxFall);
 
     // --- coyote time + jump buffer -------------------------------------
     this.coyote = onGround ? TUNING.coyoteMs : Math.max(0, this.coyote - delta);
@@ -81,7 +92,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     // --- horizontal movement -------------------------------------------
     const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    const target = dir * TUNING.maxRun;
+    const target = dir * maxRun;
     const accel = onGround ? (dir !== 0 ? TUNING.runAccel : TUNING.runDecel) : TUNING.airAccel;
     this.body.setVelocityX(approach(this.body.velocity.x, target, accel * dt));
 
@@ -95,7 +106,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     // a chance to spend the press on an air jump instead.
     if (this.buffer > 0) {
       if (this.coyote > 0) {
-        this.body.setVelocityY(-TUNING.jumpVelocity);
+        this.body.setVelocityY(-jumpVelocity);
         this.buffer = 0;
         this.coyote = 0;
         this.jumpCutDone = false;

@@ -31,6 +31,12 @@ export const TEX = {
   tileGrass: 'tile-grass',
   tileDirt: 'tile-dirt',
   tileOneway: 'tile-oneway',
+  /** The Signal Cell: the Green Glass pickup that grants the overdrive. */
+  cell: 'cell',
+  /** The Charger: the Green Glass dash-drone, four frames of wind-up. */
+  charger: 'charger',
+  /** The Dead Channel Wall: the Green Glass blocker, a closed panel. */
+  deadWall: 'dead-wall',
 } as const;
 
 /** The advisor portrait is a strip of three moods, side by side. */
@@ -732,6 +738,129 @@ function drawJammer(ctx: Ctx): void {
   }
 }
 
+/**
+ * The Signal Cell: a chunky battery with a segmented charge bar.
+ *
+ * It is drawn in the monochrome of the Green Glass channel — dark ink on a
+ * bright green body — so it reads on the lime backdrop.
+ */
+function drawCell(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  // The little terminal on top.
+  ctx.fillStyle = '#0f380f';
+  ctx.fillRect(12, 3, 8, 4);
+  // The body.
+  ctx.fillStyle = '#306230';
+  rounded(ctx, 5, 7, 22, 20, 3);
+  ctx.fill();
+  ctx.strokeStyle = '#0f380f';
+  ctx.lineWidth = 2;
+  rounded(ctx, 5, 7, 22, 20, 3);
+  ctx.stroke();
+  // The charge bar: three segments, the top one full.
+  ctx.fillStyle = '#9bbc0f';
+  ctx.fillRect(8, 11, 16, 4);
+  ctx.fillRect(8, 17, 16, 4);
+  ctx.fillRect(8, 23, 9, 4);
+  // A little bolt in the middle.
+  ctx.fillStyle = '#0f380f';
+  ctx.beginPath();
+  ctx.moveTo(17, 10);
+  ctx.lineTo(13, 17);
+  ctx.lineTo(16, 17);
+  ctx.lineTo(14, 24);
+  ctx.lineTo(19, 16);
+  ctx.lineTo(16, 16);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/**
+ * The Charger: a squat dash-drone.
+ *
+ * Four frames of 32×32: idle, wind-up (the tell), dashing (a blur trail) and
+ * recovering (squashed). The wind-up frame is the important one: it is how
+ * the player knows a dash is coming.
+ */
+function drawCharger(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 128, 32);
+
+  /** The drone body, drawn at `ox`. */
+  const body = (ox: number, squash: number): void => {
+    const h = 18 - squash;
+    const top = 30 - h;
+    // Treads.
+    ctx.fillStyle = '#0f380f';
+    ctx.fillRect(ox + 6, 27, 20, 4);
+    // Hull.
+    ctx.fillStyle = '#306230';
+    rounded(ctx, ox + 7, top, 18, h, 5);
+    ctx.fill();
+    ctx.strokeStyle = '#0f380f';
+    ctx.lineWidth = 1.5;
+    rounded(ctx, ox + 7, top, 18, h, 5);
+    ctx.stroke();
+    // The eye.
+    ctx.fillStyle = '#9bbc0f';
+    circle(ctx, ox + 16, top + 6, 3.4);
+    ctx.fill();
+    ctx.fillStyle = '#0f380f';
+    circle(ctx, ox + 16, top + 6, 1.6);
+    ctx.fill();
+  };
+
+  // Frame 0: idle.
+  body(0, 0);
+  // Frame 1: winding up. The eye flares and the treads compress.
+  body(32, 3);
+  ctx.fillStyle = '#9bbc0f';
+  circle(ctx, 32 + 16, 30 - 15 + 6, 5);
+  ctx.fill();
+  ctx.fillStyle = '#0f380f';
+  circle(ctx, 32 + 16, 30 - 15 + 6, 2.2);
+  ctx.fill();
+  // Frame 2: dashing. A speed trail behind the hull.
+  body(64, 1);
+  ctx.fillStyle = '#9bbc0f';
+  ctx.fillRect(64 + 1, 16, 5, 2);
+  ctx.fillRect(64 + 1, 20, 4, 2);
+  ctx.fillRect(64 + 1, 24, 3, 2);
+  // Frame 3: recovering. Flattened and dark.
+  body(96, 6);
+  ctx.fillStyle = '#8bac0f';
+  ctx.fillRect(96 + 9, 12, 14, 2);
+}
+
+/**
+ * The Dead Channel Wall: a shutter of dead pixels.
+ *
+ * It is a 32×32 tile that repeats: a dark slab with a broken scan line and a
+ * lightning mark, so a row of them reads as one long wall.
+ */
+function drawDeadWall(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.fillStyle = '#1b2a12';
+  ctx.fillRect(0, 0, 32, 32);
+  // Dead scan lines.
+  ctx.fillStyle = '#223318';
+  for (let y = 2; y < 32; y += 6) ctx.fillRect(0, y, 32, 2);
+  // The edge of the wall.
+  ctx.fillStyle = '#0f380f';
+  ctx.fillRect(0, 0, 2, 32);
+  ctx.fillRect(30, 0, 2, 32);
+  // A lightning mark in the middle.
+  ctx.fillStyle = '#8bac0f';
+  ctx.beginPath();
+  ctx.moveTo(18, 6);
+  ctx.lineTo(12, 16);
+  ctx.lineTo(16, 16);
+  ctx.lineTo(13, 26);
+  ctx.lineTo(20, 15);
+  ctx.lineTo(16, 15);
+  ctx.closePath();
+  ctx.fill();
+}
+
 function drawHero(ctx: Ctx): void {
   const ink = '#241a12';
   const skin = '#f7a83c';
@@ -890,6 +1019,9 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.walker, 64, 32, drawWalker);
   makeCanvas(scene, TEX.glitchWalker, 64, 32, drawGlitchWalker);
   makeCanvas(scene, TEX.jammer, 96, 32, drawJammer);
+  makeCanvas(scene, TEX.cell, 32, 32, drawCell);
+  makeCanvas(scene, TEX.charger, 128, 32, drawCharger);
+  makeCanvas(scene, TEX.deadWall, 32, 32, drawDeadWall);
   makeCanvas(scene, TEX.particle, 8, 8, (ctx) => {
     circle(ctx, 4, 4, 4);
     ctx.fillStyle = '#ffffff';
@@ -906,6 +1038,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
   addStripFrames(scene, TEX.walker, 2, 32);
   addStripFrames(scene, TEX.glitchWalker, 2, 32);
   addStripFrames(scene, TEX.jammer, 3, 32);
+  addStripFrames(scene, TEX.charger, 4, 32);
 }
 
 function addStripFrames(scene: Phaser.Scene, key: string, count: number, size: number): void {

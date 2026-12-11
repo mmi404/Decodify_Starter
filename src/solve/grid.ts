@@ -123,6 +123,31 @@ export interface Jammer {
   radius: number;
 }
 
+/**
+ * A Dead Channel Wall: a shutter of dead pixels that bars the way.
+ *
+ * The wall is solid like any other block, but it burns open when the courier
+ * is overdriven (see the Signal Cell). Once it is open it stays open, so the
+ * checker can treat "the cell is reachable" as the condition for "the wall is
+ * passable".
+ */
+export interface DeadBlock {
+  index: number;
+  /** The top-left corner, in tiles. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** A Signal Cell: the pickup that starts the overdrive. */
+export interface SignalCellSpot {
+  index: number;
+  /** The tile the cell is in. */
+  x: number;
+  y: number;
+}
+
 /** The grid plus the objects, ready to reason about. */
 export interface LevelGrid {
   def: LevelDef;
@@ -138,10 +163,27 @@ export interface LevelGrid {
   isSpike(x: number, y: number): boolean;
   /** True when the tile is a spring (bounces you up). */
   isSpring(x: number, y: number): boolean;
+  /** True when the tile is covered by a Dead Channel Wall. */
+  isDeadWall(x: number, y: number): boolean;
   /** The band blocks of the level. */
   bandBlocks: BandBlock[];
   /** The band block covering `(x, y)`, if any. */
   bandBlockAt(x: number, y: number): BandBlock | undefined;
+  /** The Dead Channel Walls of the level. */
+  deadBlocks: DeadBlock[];
+  /** The Dead Channel Wall covering `(x, y)`, if any. */
+  deadBlockAt(x: number, y: number): DeadBlock | undefined;
+  /**
+   * The Dead Channel Walls that have already burned open.
+   *
+   * A wall burns open when the courier touches it while overdriven, and then
+   * it stays open. The reachability search runs twice: once with every wall
+   * still solid, and once with the walls the player can burn open out of the
+   * way.
+   */
+  openDeadWalls: Set<number>;
+  /** The Signal Cells of the level. */
+  cells: SignalCellSpot[];
   /** The static jammers of the level. */
   jammers: Jammer[];
   /** The objects of the level. */
@@ -215,6 +257,38 @@ export function buildGrid(def: LevelDef): LevelGrid {
         x >= block.x && x < block.x + block.w && y >= block.y && y < block.y + block.h,
     );
 
+  // The Dead Channel Walls, in tiles. A wall is solid until the courier is
+  // overdriven, so it is a wall for the first pass of the reachability search.
+  const deadBlocks: DeadBlock[] = objects
+    .filter((object) => object.type === 'block.dead')
+    .map((object) => {
+      const raw = object.spec;
+      const w = typeof raw.w === 'number' ? raw.w : 1;
+      const h = typeof raw.h === 'number' ? raw.h : 1;
+      return {
+        index: object.index,
+        x: object.x,
+        y: object.y,
+        w,
+        h,
+      };
+    });
+
+  const deadBlockAt = (x: number, y: number): DeadBlock | undefined =>
+    deadBlocks.find(
+      (block) =>
+        x >= block.x && x < block.x + block.w && y >= block.y && y < block.y + block.h,
+    );
+
+  // The Signal Cells, in tiles.
+  const cells: SignalCellSpot[] = objects
+    .filter((object) => object.type === 'item.cell')
+    .map((object) => ({
+      index: object.index,
+      x: object.x,
+      y: object.y,
+    }));
+
   // The static jammers, in tiles.
   const jammers: Jammer[] = objects
     .filter((object) => object.type === 'enemy.jammer')
@@ -236,8 +310,13 @@ export function buildGrid(def: LevelDef): LevelGrid {
     isOneway: (x, y) => kindAt(x, y) === 'oneway',
     isSpike: (x, y) => kindAt(x, y) === 'spike',
     isSpring: (x, y) => kindAt(x, y) === 'spring',
+    isDeadWall: (x, y) => deadBlockAt(x, y) !== undefined,
     bandBlocks,
     bandBlockAt,
+    deadBlocks,
+    deadBlockAt,
+    openDeadWalls: new Set<number>(),
+    cells,
     jammers,
     objects,
     objectsOfType: (type) => objects.filter((object) => object.type === type),
@@ -298,10 +377,13 @@ export function canStand(grid: LevelGrid, x: number, y: number): boolean {
  * True when the tile at `(x, y)` is a wall in the given band.
  *
  * A plain solid tile is a wall in every band. A band block is a wall only in
- * its own band: in the other band it is a ghost the player passes through.
+ * its own band: in the other band it is a ghost the player passes through. A
+ * Dead Channel Wall is a wall until it has burned open.
  */
 export function isWallInBand(grid: LevelGrid, x: number, y: number, band: Band): boolean {
   if (grid.isSolid(x, y)) return true;
+  const dead = grid.deadBlockAt(x, y);
+  if (dead !== undefined && !grid.openDeadWalls.has(dead.index)) return true;
   const block = grid.bandBlockAt(x, y);
   return block !== undefined && block.band === band;
 }
@@ -315,14 +397,34 @@ export function isBandSolidIn(grid: LevelGrid, x: number, y: number, band: Band)
 }
 
 /**
+ * True when a shut Dead Channel Wall is in the player's way at `(x, feetRow)`.
+ *
+ * The player's feet are at `feetRow`. When the wall covers that row the
+ * player runs into it and cannot pass. When the wall's top is above the feet
+ * the player clears it and carries on; when the feet are exactly at the top
+ * the player lands on it, which the search handles as an ordinary ledge.
+ */
+export function deadWallBlocks(grid: LevelGrid, x: number, feetRow: number): boolean {
+  const wall = grid.deadBlockAt(x, feetRow);
+  if (wall === undefined) return false;
+  if (grid.openDeadWalls.has(wall.index)) return false;
+  // The player clears the wall by landing on top of it, which puts the feet
+  // one row above the wall's top. Any lower and the player runs into it.
+  return feetRow >= wall.y;
+}
+
+/**
  * True when the player can stand on the top of the tile at `(x, y)` in the
  * given band.
  *
  * A band block is ground for the player when its band is active, and a hole
- * when it is not. That is the whole mechanic, and the reason the reachability
- * check has to know which band the player is in.
+ * when it is not. A Dead Channel Wall is ground while it is closed, and a
+ * hole once it has burned open. That is the whole mechanic, and the reason
+ * the reachability check has to know which band the player is in.
  */
 export function isGroundInBand(grid: LevelGrid, x: number, y: number, band: Band): boolean {
+  const dead = grid.deadBlockAt(x, y);
+  if (dead !== undefined && !grid.openDeadWalls.has(dead.index)) return true;
   if (behaviourOf(grid.kindAt(x, y))?.stands === true) return true;
   return isBandSolidIn(grid, x, y, band);
 }

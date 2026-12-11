@@ -23,8 +23,15 @@ describe('audio map', () => {
   });
 
   it('has a file in public/audio for every key', () => {
+    // The loader tries Ogg, then MP3 for Safari, then WAV. A key needs at
+    // least one of them; the sounds synthesised in `scripts/make-sfx.ts` are
+    // WAV only.
+    const formats = ['ogg', 'mp3', 'wav'];
     const missing = ALL_AUDIO_KEYS.filter(
-      (key) => !existsSync(resolve(__dirname, '../../public/audio', `${key}.ogg`)),
+      (key) =>
+        !formats.some((format) =>
+          existsSync(resolve(__dirname, '../../public/audio', `${key}.${format}`)),
+        ),
     );
     expect(missing).toEqual([]);
   });

@@ -20,6 +20,11 @@ export const SFX_KEYS = [
   'sfx_back',
   'sfx_spring',
   'sfx_checkpoint',
+  // Green Glass: the Signal Cell, the Charger and the Dead Channel Wall.
+  'sfx_cell',
+  'sfx_charge',
+  'sfx_dash',
+  'sfx_burn',
   'jingle_clear',
   'jingle_over',
 ] as const;

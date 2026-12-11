@@ -36,9 +36,17 @@ function writeMuted(muted: boolean): void {
   }
 }
 
-/** Queue every audio file. Call from a scene's `preload()`. */
+/**
+ * Queue every audio file. Call from a scene's `preload()`.
+ *
+ * Phaser picks the first URL the device can actually play, so the list is a
+ * fallback chain: Ogg first, then MP3 for Safari, then WAV for the sounds
+ * that were synthesised locally (see `scripts/make-sfx.ts`).
+ */
 export function preloadAudio(scene: Phaser.Scene): void {
-  for (const key of ALL_AUDIO_KEYS) scene.load.audio(key, [`audio/${key}.ogg`, `audio/${key}.mp3`]);
+  for (const key of ALL_AUDIO_KEYS) {
+    scene.load.audio(key, [`audio/${key}.ogg`, `audio/${key}.mp3`, `audio/${key}.wav`]);
+  }
 }
 
 /** Play a one-shot sound effect. Safe to call at any time. */

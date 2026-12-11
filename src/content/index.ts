@@ -4,10 +4,13 @@ import { BandBlock } from '@/entities/BandBlock';
 import { Checkpoint } from '@/entities/Checkpoint';
 import { CipherGate } from '@/entities/CipherGate';
 import { Coin } from '@/entities/Coin';
+import { DeadWall } from '@/entities/DeadWall';
 import { Glyph } from '@/entities/Glyph';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
+import { SignalCell } from '@/entities/SignalCell';
+import { Charger } from '@/entities/enemies/Charger';
 import { GlitchWalker } from '@/entities/enemies/GlitchWalker';
 import { StaticJammer } from '@/entities/enemies/StaticJammer';
 import { Walker } from '@/entities/enemies/Walker';
@@ -98,6 +101,20 @@ registerEntity('block.band', (scene, spec) => {
   const band = spec.band === 'B' ? 'B' : 'A';
   // The loader passes the pixel centre of the (x, y) tile; we want its top-left.
   return new BandBlock(scene, spec.x - size / 2, spec.y - size / 2, w * size, h * size, band);
+});
+
+/* ---- Green Glass: the Signal Cell, the Charger and the Dead Channel Wall */
+
+registerEntity('item.cell', (scene, spec) => new SignalCell(scene, spec.x, spec.y));
+
+registerEntity('enemy.charger', (scene, spec) => new Charger(scene, spec.x, spec.y));
+
+registerEntity('block.dead', (scene, spec) => {
+  const size = GAME.TILE_SIZE;
+  const w = clampInt(spec.w, 1, 1, 20);
+  const h = clampInt(spec.h, 1, 1, 20);
+  // The loader passes the pixel centre of the (x, y) tile; we want its top-left.
+  return new DeadWall(scene, spec.x - size / 2, spec.y - size / 2, w * size, h * size);
 });
 
 /* ------------------------------------------------- PARTICIPANT ZONE ___ */

@@ -81,6 +81,19 @@ function mapWithLaneGap(): string[] {
 /** The row the player stands on in `mapWithLaneGap`. */
 const LANE_FLOOR = 4;
 
+/**
+ * A map with a full-height Dead Channel Wall in it.
+ *
+ * The wall sits in the gap at column `at` and runs from the floor up to the
+ * ceiling, so the only way past it is to burn it open.
+ */
+function mapWithDeadWall(width: number, at: number): string[] {
+  const map: string[] = [];
+  for (let i = 0; i < 4; i++) map.push('.'.repeat(width));
+  map.push('#'.repeat(width));
+  return map;
+}
+
 /* ------------------------------------------------------------------ model */
 
 describe('the movement model', () => {
@@ -410,6 +423,114 @@ describe('the solvability check', () => {
       level(flatMap(20), [{ type: 'goal', x: 15, y: 0 }], { playerStart: { x: 2, y: 0 } }),
     );
     expect(result.reachableTiles).toBeGreaterThan(10);
+  });
+});
+
+/* ------------------------------------------------------------ green glass */
+
+describe('the dead channel wall', () => {
+  it('is a wall while it is shut', () => {
+    const grid = buildGrid(
+      level(flatMap(20), [{ type: 'block.dead', x: 10, y: 0, w: 1, h: 1 }]),
+    );
+    expect(grid.isDeadWall(10, 0)).toBe(true);
+    expect(isWallInBand(grid, 10, 0, 'A')).toBe(true);
+    expect(isWallInBand(grid, 10, 0, 'B')).toBe(true);
+  });
+
+  it('stops being a wall once it has burned open', () => {
+    const grid = buildGrid(
+      level(flatMap(20), [{ type: 'block.dead', x: 10, y: 0, w: 1, h: 1 }]),
+    );
+    grid.openDeadWalls.add(0);
+    expect(isWallInBand(grid, 10, 0, 'A')).toBe(false);
+  });
+
+  it('is found from the grid as a rectangle in tiles', () => {
+    const grid = buildGrid(
+      level(flatMap(20), [{ type: 'block.dead', x: 10, y: 0, w: 3, h: 2 }]),
+    );
+    expect(grid.deadBlocks).toHaveLength(1);
+    expect(grid.deadBlocks[0]).toMatchObject({ x: 10, y: 0, w: 3, h: 2 });
+    expect(grid.deadBlockAt(12, 1)).toBeDefined();
+    expect(grid.deadBlockAt(13, 1)).toBeUndefined();
+  });
+
+  it('lets the player through when a cell opens it', () => {
+    // The cell is on the near side of the wall, so the player can pick it up,
+    // burn the wall open and carry on to the goal.
+    const result = checkSolvable(
+      level(
+        mapWithDeadWall(30, 12),
+        [
+          { type: 'item.cell', x: 4, y: 0 },
+          { type: 'block.dead', x: 12, y: 0, w: 1, h: 4 },
+          { type: 'goal', x: 25, y: 4 },
+        ],
+        { playerStart: { x: 2, y: 4 } },
+      ),
+    );
+    expect(result.errors).toEqual([]);
+    expect(result.solvable).toBe(true);
+  });
+
+  it('reports a level as impossible when the cell is behind the wall', () => {
+    // The only cell is on the far side of the only wall, so the wall can
+    // never be burned open.
+    const result = checkSolvable(
+      level(
+        mapWithDeadWall(30, 12),
+        [
+          { type: 'item.cell', x: 20, y: 0 },
+          { type: 'block.dead', x: 12, y: 0, w: 1, h: 4 },
+          { type: 'goal', x: 25, y: 4 },
+        ],
+        { playerStart: { x: 2, y: 4 } },
+      ),
+    );
+    expect(result.solvable).toBe(false);
+    expect(solvabilityMessages(result).errors.join(' ')).toContain('goal');
+  });
+
+  it('reports a wall that has no cell to open it', () => {
+    const result = checkSolvable(
+      level(
+        mapWithDeadWall(30, 12),
+        [
+          { type: 'block.dead', x: 12, y: 0, w: 1, h: 4 },
+          { type: 'goal', x: 25, y: 4 },
+        ],
+        { playerStart: { x: 2, y: 4 } },
+      ),
+    );
+    expect(result.solvable).toBe(false);
+    expect(solvabilityMessages(result).errors.join(' ')).toContain('dead channel wall');
+  });
+
+  it('does not complain about a cell in a level with no walls', () => {
+    // A cell on its own is a gift, not a problem.
+    const result = checkSolvable(
+      level(flatMap(30), [{ type: 'item.cell', x: 20, y: 0 }, { type: 'goal', x: 25, y: 0 }], {
+        playerStart: { x: 2, y: 0 },
+      }),
+    );
+    expect(result.errors).toEqual([]);
+  });
+
+  it('reports a cell the player cannot reach when the level has a wall', () => {
+    const result = checkSolvable(
+      level(
+        mapWithGap(30, 5, 12),
+        [
+          { type: 'item.cell', x: 20, y: 0 },
+          { type: 'block.dead', x: 10, y: 0, w: 1, h: 1 },
+          { type: 'goal', x: 25, y: 0 },
+        ],
+        { playerStart: { x: 1, y: 0 } },
+      ),
+    );
+    expect(result.solvable).toBe(false);
+    expect(solvabilityMessages(result).errors.join(' ')).toContain('signal cell');
   });
 });
 

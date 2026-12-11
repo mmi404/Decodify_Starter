@@ -322,12 +322,77 @@ registerRule({
 });
 
 /**
+ * A Signal Cell must be reachable when the level has a Dead Channel Wall.
+ *
+ * A cell on its own is optional — a level can hand out a free speed boost.
+ * But a Dead Channel Wall only burns open while the courier is overdriven,
+ * and the overdrive comes from a cell. So when a level has a wall, the cell
+ * that opens it has to be within reach: otherwise the wall is a wall for good
+ * and the level cannot be finished.
+ *
+ * The rule is deliberately narrow: a level with a cell and no wall is never
+ * reported, because the boost really is a gift.
+ */
+registerRule({
+  name: 'cell',
+  appliesTo: ['item.cell'],
+  check({ grid, reachable, air }) {
+    if (grid.deadBlocks.length === 0) return [];
+    // With no cell at all the walls can never open: that is a wall problem,
+    // not a cell problem, and the `dead` rule reports it.
+    const cells = grid.objectsOfType('item.cell');
+    if (cells.length === 0) return [];
+
+    const problems: ReachProblem[] = [];
+    for (const cell of cells) {
+      const x = Math.floor(cell.x);
+      const y = Math.floor(cell.y);
+      if (canTouch(reachable, air, x, y)) continue;
+      problems.push({
+        rule: 'cell',
+        objectIndex: cell.index,
+        message:
+          `the signal cell at ${cell.x},${cell.y} cannot be reached, ` +
+          'so the dead channel walls can never be burned open',
+      });
+    }
+    return problems;
+  },
+});
+
+/**
+ * A Dead Channel Wall must have a cell behind it that opens it.
+ *
+ * The wall itself is handled by the reachability search: the search opens
+ * the walls the player can reach and reports the things behind them as
+ * unreachable. What this rule adds is the case the search cannot see: a
+ * level that has a wall and no cell at all. There the wall can never open,
+ * so the level is impossible and the reason is worth saying out loud.
+ */
+registerRule({
+  name: 'dead',
+  appliesTo: ['block.dead'],
+  check({ grid }) {
+    if (grid.deadBlocks.length === 0) return [];
+    if (grid.cells.length > 0) return [];
+
+    return grid.deadBlocks.map((wall) => ({
+      rule: 'dead',
+      objectIndex: wall.index,
+      message:
+        `the dead channel wall at ${wall.x},${wall.y} has no signal cell to open it, ` +
+        'so it can never be burned through',
+    }));
+  },
+});
+
+/**
  * Enemies and NPCs do not block the path: the player can stomp an enemy or
  * walk past it, and an NPC is just talk.
  */
 registerRule({
   name: 'passable',
-  appliesTo: ['enemy.walker', 'enemy.glitch', 'enemy.jammer', 'npc.keeper'],
+  appliesTo: ['enemy.walker', 'enemy.glitch', 'enemy.jammer', 'enemy.charger', 'npc.keeper'],
   check() {
     return [];
   },

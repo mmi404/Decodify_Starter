@@ -1,8 +1,10 @@
 import {
   buildGrid,
   canFlipAt,
+  deadWallBlocks,
   isGroundInBand,
   isWallInBand,
+  type DeadBlock,
   type Jammer,
   type LevelGrid,
 } from './grid';
@@ -104,6 +106,12 @@ function jumpLandings(
     // The row the feet are at, at the top of the arc here.
     const apex = y - Math.floor(height);
     let row = apex;
+
+    // A shut Dead Channel Wall stops the arc: the player cannot run through
+    // it, so nothing beyond this column can be reached by this jump. The
+    // check uses the *highest* the feet can be here, so a wall the player
+    // could jump over never counts as blocking.
+    if (deadWallBlocks(grid, column, apex)) break;
 
     // The way up: the player sweeps through every tile of the rise, so a
     // floating letter on the way up is picked up.
@@ -248,6 +256,48 @@ export function computeReachability(
     const jy = Math.floor(jammer.y);
     if (jx < 0 || jy < 0 || jx >= grid.width || jy >= grid.height) return false;
     return air.has(key(jx, jy));
+  };
+
+  /**
+   * Can the player pick up a Signal Cell in the current pass?
+   *
+   * The cell floats, so the player has to be able to touch its tile: standing
+   * on it, sweeping through it with a jump, or standing right next to it.
+   */
+  const cellInReach = (): boolean =>
+    grid.cells.some((cell) => {
+      const x = Math.floor(cell.x);
+      const y = Math.floor(cell.y);
+      return (
+        tiles.has(key(x, y)) ||
+        air.has(key(x, y)) ||
+        tiles.has(key(x, y + 1)) ||
+        tiles.has(key(x - 1, y)) ||
+        tiles.has(key(x + 1, y))
+      );
+    });
+
+  /**
+   * Is the courier standing next to the wall?
+   *
+   * The wall burns open when the courier touches it, so the wall has to be
+   * within reach of a tile the player can stand on.
+   */
+  const wallInReach = (wall: DeadBlock): boolean => {
+    for (let ty = wall.y; ty < wall.y + wall.h; ty++) {
+      for (let tx = wall.x; tx < wall.x + wall.w; tx++) {
+        if (
+          tiles.has(key(tx, ty + 1)) ||
+          tiles.has(key(tx - 1, ty)) ||
+          tiles.has(key(tx + 1, ty)) ||
+          tiles.has(key(tx, ty - 1)) ||
+          air.has(key(tx, ty))
+        ) {
+          return true;
+        }
+      }
+    }
+    return false;
   };
 
   /** One full sweep of the flood fill with the current set of jammers. */
@@ -414,6 +464,31 @@ export function computeReachability(
   sweep();
   liveJammers = grid.jammers.filter((jammer) => !canStomp(jammer));
   if (liveJammers.length !== grid.jammers.length) sweep();
+
+  // The Dead Channel Walls come down in the same spirit. A wall is solid
+  // until the courier touches it while overdriven, so the search first runs
+  // with every wall shut. Then, for as long as the player can pick up a
+  // Signal Cell, every shut wall the player can reach burns open and the
+  // search runs again. The loop ends when nothing changes: either the player
+  // has run out of cells, or the walls they can reach are all open.
+  //
+  // A cell that is only reachable *through* a wall never becomes reachable,
+  // so a level whose only cell is behind its only wall is correctly reported
+  // as impossible.
+  if (grid.deadBlocks.length > 0) {
+    for (let round = 0; round <= grid.deadBlocks.length; round++) {
+      if (!cellInReach()) break;
+      let opened = false;
+      for (const wall of grid.deadBlocks) {
+        if (grid.openDeadWalls.has(wall.index)) continue;
+        if (!wallInReach(wall)) continue;
+        grid.openDeadWalls.add(wall.index);
+        opened = true;
+      }
+      if (!opened) break;
+      sweep();
+    }
+  }
 
   return { tiles, air, bandTiles };
 }
