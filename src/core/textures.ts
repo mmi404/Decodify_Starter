@@ -37,6 +37,12 @@ export const TEX = {
   charger: 'charger',
   /** The Dead Channel Wall: the Green Glass blocker, a closed panel. */
   deadWall: 'dead-wall',
+  /** The Prism Shard: the Neon Dusk pickup that flips the lane, jam-proof. */
+  prism: 'prism',
+  /** The Twin Drone: the Neon Dusk armoured drone. */
+  twin: 'twin',
+  /** The Null Wall: the Neon Dusk blocker that jams the lane flip. */
+  nullWall: 'null-wall',
 } as const;
 
 /** The advisor portrait is a strip of three moods, side by side. */
@@ -861,6 +867,152 @@ function drawDeadWall(ctx: Ctx): void {
   ctx.fill();
 }
 
+/**
+ * The Prism Shard: a cut crystal that splits the neon light.
+ *
+ * It is drawn in the Neon Dusk Strip palette — a pink half and a teal half,
+ * because the shard is the thing that swaps between the two lanes.
+ */
+function drawPrism(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+
+  // The two halves of the crystal: pink on the left, teal on the right.
+  ctx.beginPath();
+  ctx.moveTo(16, 3);
+  ctx.lineTo(29, 16);
+  ctx.lineTo(16, 29);
+  ctx.lineTo(3, 16);
+  ctx.closePath();
+  ctx.fillStyle = '#ff3d8b';
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(16, 3);
+  ctx.lineTo(29, 16);
+  ctx.lineTo(16, 29);
+  ctx.closePath();
+  ctx.fillStyle = '#19e3d0';
+  ctx.fill();
+
+  // The bright seam down the middle, where the two colours meet.
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(16, 3);
+  ctx.lineTo(16, 29);
+  ctx.stroke();
+
+  // The outline and a little sparkle.
+  ctx.strokeStyle = 'rgba(11, 7, 22, 0.55)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(16, 3);
+  ctx.lineTo(29, 16);
+  ctx.lineTo(16, 29);
+  ctx.lineTo(3, 16);
+  ctx.closePath();
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+  ctx.beginPath();
+  ctx.moveTo(12, 9);
+  ctx.lineTo(14, 12);
+  ctx.lineTo(11, 13);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/**
+ * The Twin Drone: a round drone with a split armour shell.
+ *
+ * Two frames of 32×32: the shell shut over it, and the shell open with the
+ * two halves folded back. The drone itself is drawn in both frames; the shell
+ * is what changes.
+ */
+function drawTwin(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 64, 32);
+
+  /** The drone body, drawn at `ox`. */
+  const body = (ox: number): void => {
+    // The hover fan underneath.
+    ctx.fillStyle = '#2b1b4f';
+    ctx.fillRect(ox + 9, 27, 14, 3);
+    // The hull: a round body split down the middle.
+    ctx.fillStyle = '#3b2a63';
+    rounded(ctx, ox + 5, 6, 22, 22, 10);
+    ctx.fill();
+    ctx.fillStyle = '#ff3d8b';
+    rounded(ctx, ox + 6, 7, 10, 20, 9);
+    ctx.fill();
+    ctx.fillStyle = '#19e3d0';
+    rounded(ctx, ox + 16, 7, 10, 20, 9);
+    ctx.fill();
+    // The eye.
+    ctx.fillStyle = '#ffffff';
+    circle(ctx, ox + 16, 15, 5);
+    ctx.fill();
+    ctx.fillStyle = '#241a12';
+    circle(ctx, ox + 16, 15, 2.6);
+    ctx.fill();
+  };
+
+  // Frame 0: the shell is shut.
+  body(0);
+  ctx.fillStyle = '#7a5cd6';
+  rounded(ctx, 3, 4, 26, 24, 8);
+  ctx.fill();
+  ctx.strokeStyle = '#c9b6ff';
+  ctx.lineWidth = 1.5;
+  rounded(ctx, 3, 4, 26, 24, 8);
+  ctx.stroke();
+  ctx.fillStyle = '#ff3d8b';
+  ctx.fillRect(4, 14, 24, 2);
+  ctx.fillStyle = '#19e3d0';
+  ctx.fillRect(4, 18, 24, 2);
+
+  // Frame 1: the shell is open, the two halves folded back.
+  body(32);
+  ctx.strokeStyle = '#c9b6ff';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(32 + 1, 6, 10, 22);
+  ctx.strokeRect(32 + 21, 6, 10, 22);
+  ctx.fillStyle = 'rgba(201, 182, 255, 0.35)';
+  ctx.fillRect(32 + 2, 7, 8, 20);
+  ctx.fillRect(32 + 22, 7, 8, 20);
+}
+
+/**
+ * The Null Wall: a slab of dead signal.
+ *
+ * It is a 32×32 tile that repeats: a dark violet slab with a dead scan line
+ * and a crossed-out antenna, so a column of them reads as one long wall.
+ */
+function drawNullWall(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.fillStyle = '#1a1030';
+  ctx.fillRect(0, 0, 32, 32);
+  // Dead scan lines.
+  ctx.fillStyle = '#241a45';
+  for (let y = 2; y < 32; y += 6) ctx.fillRect(0, y, 32, 2);
+  // The edge of the wall.
+  ctx.fillStyle = '#9a6cff';
+  ctx.fillRect(0, 0, 2, 32);
+  ctx.fillRect(30, 0, 2, 32);
+  // A crossed-out antenna in the middle: no signal gets through.
+  ctx.strokeStyle = '#c9b6ff';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(16, 8);
+  ctx.lineTo(16, 24);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(9, 9);
+  ctx.lineTo(23, 23);
+  ctx.moveTo(23, 9);
+  ctx.lineTo(9, 23);
+  ctx.stroke();
+}
+
 function drawHero(ctx: Ctx): void {
   const ink = '#241a12';
   const skin = '#f7a83c';
@@ -1022,6 +1174,9 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.cell, 32, 32, drawCell);
   makeCanvas(scene, TEX.charger, 128, 32, drawCharger);
   makeCanvas(scene, TEX.deadWall, 32, 32, drawDeadWall);
+  makeCanvas(scene, TEX.prism, 32, 32, drawPrism);
+  makeCanvas(scene, TEX.twin, 64, 32, drawTwin);
+  makeCanvas(scene, TEX.nullWall, 32, 32, drawNullWall);
   makeCanvas(scene, TEX.particle, 8, 8, (ctx) => {
     circle(ctx, 4, 4, 4);
     ctx.fillStyle = '#ffffff';
@@ -1039,6 +1194,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
   addStripFrames(scene, TEX.glitchWalker, 2, 32);
   addStripFrames(scene, TEX.jammer, 3, 32);
   addStripFrames(scene, TEX.charger, 4, 32);
+  addStripFrames(scene, TEX.twin, 2, 32);
 }
 
 function addStripFrames(scene: Phaser.Scene, key: string, count: number, size: number): void {

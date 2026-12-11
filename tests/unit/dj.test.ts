@@ -64,12 +64,16 @@ describe('validateDjReply', () => {
 
 describe('tape', () => {
   it('has enough lines of the right length for every kind', () => {
-    expect(KINDS).toHaveLength(18);
+    expect(KINDS).toHaveLength(21);
     expect(KINDS).toContain('level_complete_par');
     // The Green Glass mechanics each get their own intro tape.
     expect(KINDS).toContain('cell_intro');
     expect(KINDS).toContain('charger_intro');
     expect(KINDS).toContain('deadwall_intro');
+    // So do the Neon Dusk ones.
+    expect(KINDS).toContain('prism_intro');
+    expect(KINDS).toContain('twin_intro');
+    expect(KINDS).toContain('nullwall_intro');
     for (const kind of KINDS) {
       expect(TAPE[kind].length, kind).toBeGreaterThanOrEqual(10);
       for (const line of TAPE[kind]) {

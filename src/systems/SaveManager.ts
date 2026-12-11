@@ -25,6 +25,12 @@ export interface BestEntry {
   walls?: number;
   /** How many Charger drones were stomped in that run. */
   chargers?: number;
+  /** How many Prism Shards were picked up in that run. */
+  prisms?: number;
+  /** How many Twin Drones were stomped in that run. */
+  twins?: number;
+  /** How many Null Walls were passed in that run. */
+  nulls?: number;
   /** True when the run beat the par time. */
   beatPar?: boolean;
 }
@@ -237,6 +243,12 @@ export class SaveManager {
     if (walls > 0) next.walls = walls;
     const chargers = Math.max(previous?.chargers ?? 0, entry.chargers ?? 0);
     if (chargers > 0) next.chargers = chargers;
+    const prisms = Math.max(previous?.prisms ?? 0, entry.prisms ?? 0);
+    if (prisms > 0) next.prisms = prisms;
+    const twins = Math.max(previous?.twins ?? 0, entry.twins ?? 0);
+    if (twins > 0) next.twins = twins;
+    const nulls = Math.max(previous?.nulls ?? 0, entry.nulls ?? 0);
+    if (nulls > 0) next.nulls = nulls;
 
     this.data.best[levelId] = next;
     this.persist();

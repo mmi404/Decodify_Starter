@@ -27,6 +27,9 @@ const levelRun = {
   cells: 0,
   walls: 0,
   chargers: 0,
+  prisms: 0,
+  twins: 0,
+  nulls: 0,
 };
 
 /**
@@ -73,12 +76,17 @@ function onLevelStarted(): void {
   levelRun.cells = 0;
   levelRun.walls = 0;
   levelRun.chargers = 0;
+  levelRun.prisms = 0;
+  levelRun.twins = 0;
+  levelRun.nulls = 0;
 }
 
 function onStomp(payload: { kind?: string }): void {
   levelRun.stomps += 1;
   // The Charger has a milestone of its own, so it is counted apart.
   if (payload?.kind === 'charger') levelRun.chargers += 1;
+  // So does the Twin Drone.
+  if (payload?.kind === 'twin') levelRun.twins += 1;
 }
 
 function onGateOpened(): void {
@@ -92,6 +100,16 @@ function onCellCollected(): void {
 /** A Dead Channel Wall burned open. */
 function onDeadWallOpened(): void {
   levelRun.walls += 1;
+}
+
+/** A Prism Shard picked up. */
+function onPrismCollected(): void {
+  levelRun.prisms += 1;
+}
+
+/** The courier came through a Null Wall's jam radius. */
+function onNullWallNear(): void {
+  levelRun.nulls += 1;
 }
 
 /**
@@ -122,6 +140,9 @@ function onLevelComplete(payload: {
     cells: levelRun.cells,
     walls: levelRun.walls,
     chargers: levelRun.chargers,
+    prisms: levelRun.prisms,
+    twins: levelRun.twins,
+    nulls: levelRun.nulls,
     beatPar,
   });
 
@@ -138,6 +159,8 @@ export function initMilestones(): void {
   bus.on('gate:opened', () => onGateOpened());
   bus.on('cell:collected', () => onCellCollected());
   bus.on('deadwall:opened', () => onDeadWallOpened());
+  bus.on('prism:collected', () => onPrismCollected());
+  bus.on('nullwall:near', () => onNullWallNear());
   bus.on('level:complete', (payload) => {
     try {
       onLevelComplete(payload);
@@ -155,4 +178,7 @@ export function resetMilestoneTracker(): void {
   started = false;
   levelRun.stomps = 0;
   levelRun.gates = 0;
+  levelRun.prisms = 0;
+  levelRun.twins = 0;
+  levelRun.nulls = 0;
 }

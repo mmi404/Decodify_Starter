@@ -30,7 +30,13 @@ export type TapeKind =
   /** The Charger: the dash-drone that telegraphs before it rushes. */
   | 'charger_intro'
   /** The Dead Channel Wall: the wall the overdrive burns open. */
-  | 'deadwall_intro';
+  | 'deadwall_intro'
+  /** The Prism Shard: the pickup that flips the lane, jam-proof. */
+  | 'prism_intro'
+  /** The Twin Drone: the armoured drone the flip opens. */
+  | 'twin_intro'
+  /** The Null Wall: the wall that jams the lane flip. */
+  | 'nullwall_intro';
 
 /** Placeholder replaced by the decoded word in `gate_word` lines. */
 export const WORD_TOKEN = '{WORD}';
@@ -301,5 +307,47 @@ export const TAPE: Record<TapeKind, string[]> = {
     'The dead wall only opens while you are overdriven.',
     'A dead wall is just a wall until the cell says otherwise.',
     'Burn the dead wall open. You will need the overdrive.',
+  ],
+  prism_intro: [
+    'That crystal is a prism shard. Grab it to flip!',
+    'Prism shard! Touch it and the lane swaps, courier.',
+    'A shard swaps your lane for you. Even when C is jammed.',
+    'Grab the prism shard. It flips the lane on its own.',
+    'That pink and teal crystal is a prism shard. Take it.',
+    'Prism shard. It flips the lanes even in the static.',
+    'One shard, one free flip. Do not walk past it.',
+    'The shard splits the light. Pick it up and swap!',
+    'That shard flips the lane. No key needed, courier.',
+    'Prism shard on the board. It is a jam-proof swap.',
+    'Hold the shard and your lane flips the moment you touch it.',
+    'Grab that shard. It is the only flip that always works.',
+  ],
+  twin_intro: [
+    'That twin drone is armoured. Flip the lane to open it!',
+    'Twin drone! Its shell is shut in this colour. Swap it.',
+    'That drone has a shell. Change lanes and it pops open.',
+    'The twin drone is solid in this lane. Flip past it.',
+    'Twin drone ahead. You cannot stomp it yet. Swap lanes!',
+    'The shell is shut. The other colour opens it, courier.',
+    'A twin drone. Armoured in one colour only. Flip!',
+    'Do not push the twin drone. Change the lane first.',
+    'That drone is a wall right now. The other lane is not.',
+    'Twin drone. Flip and the shell opens. Then stomp it.',
+    'The shell only opens in the other colour, courier.',
+    'Twin drone on the screen. Swap, wait, then stomp.',
+  ],
+  nullwall_intro: [
+    'That null wall jams the flip. Set your lane before it!',
+    'Null wall ahead. Inside it, C does nothing at all.',
+    'The null wall eats your lane flips. Change lane first.',
+    'A null wall. Do not stand near it when you want to flip.',
+    'That wall is dead signal. The flip is dead inside it too.',
+    'Null wall. Pick your lane before you get close to it.',
+    'Near the null wall your flip is jammed. Move first.',
+    'The null wall blocks the flip. A shard still works.',
+    'You cannot flip at the null wall. Plan ahead, courier.',
+    'That violet wall is null. The lane flip goes dead inside it.',
+    'Null wall: the flip is jammed. Set the lane early.',
+    'A prism shard still flips inside the null wall. Nice.',
   ],
 };

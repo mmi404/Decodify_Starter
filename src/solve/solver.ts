@@ -60,9 +60,15 @@ export function checkSolvable(level: LevelDef): SolvabilityResult {
   for (const rule of allRules()) {
     const problems = rule.check(context);
     for (const problem of problems) {
-      // The checkpoint rule only produces warnings.
-      if (problem.rule === 'checkpoint') warnings.push(problem);
-      else errors.push(problem);
+      // A rule can say how bad a problem is. The checkpoint rule only ever
+      // produces warnings, and a rule that does not say is treated as an
+      // error, because the whole point of the check is to catch levels that
+      // cannot be finished.
+      if (problem.severity === 'warning' || problem.rule === 'checkpoint') {
+        warnings.push(problem);
+      } else {
+        errors.push(problem);
+      }
     }
   }
 

@@ -148,6 +148,52 @@ export interface SignalCellSpot {
   y: number;
 }
 
+/**
+ * A Prism Shard: the pickup that swaps the lane on its own.
+ *
+ * The shard is the only flip that works inside a jammer's or a Null Wall's
+ * radius, so the reachability search treats it as a second way to change band.
+ */
+export interface PrismShardSpot {
+  index: number;
+  /** The tile the shard is in. */
+  x: number;
+  y: number;
+}
+
+/**
+ * A Twin Drone: an armoured drone that is a wall in one band.
+ *
+ * The shell is shut in its armour band, so the courier cannot walk through it
+ * and cannot stomp it. In the other band the shell is open and the drone is
+ * just a target.
+ */
+export interface TwinDroneSpot {
+  index: number;
+  /** The band the shell is shut in. */
+  band: Band;
+  /** The tile the drone is in. */
+  x: number;
+  y: number;
+}
+
+/**
+ * A Null Wall: a slab of dead signal that jams the lane flip around it.
+ *
+ * The wall itself is solid. Around it is a jam radius in which the `C` key
+ * does nothing, so the courier has to pick their lane before they get close.
+ */
+export interface NullWallSpot {
+  index: number;
+  /** The top-left corner, in tiles. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** The radius of the jam, in tiles. */
+  radius: number;
+}
+
 /** The grid plus the objects, ready to reason about. */
 export interface LevelGrid {
   def: LevelDef;
@@ -186,6 +232,16 @@ export interface LevelGrid {
   cells: SignalCellSpot[];
   /** The static jammers of the level. */
   jammers: Jammer[];
+  /** The Prism Shards of the level. */
+  prisms: PrismShardSpot[];
+  /** The Twin Drones of the level. */
+  twins: TwinDroneSpot[];
+  /** The Null Wall covering `(x, y)`, if any. */
+  nullWallAt(x: number, y: number): NullWallSpot | undefined;
+  /** The Twin Drone at `(x, y)`, if any. */
+  twinAt(x: number, y: number): TwinDroneSpot | undefined;
+  /** The Null Walls of the level. */
+  nullWalls: NullWallSpot[];
   /** The objects of the level. */
   objects: LevelObject[];
   /** The objects of one type. */
@@ -211,6 +267,15 @@ export const JAMMER_DRIFT_Y = 12;
  * the unit test checks the two agree.
  */
 export const JAM_RADIUS_PX = 160;
+
+/**
+ * The radius of a Null Wall's jam, in pixels.
+ *
+ * This is the number the game uses (`NULL_JAM_RADIUS_PX` in
+ * `src/systems/nullwall.ts`): four tiles. It is repeated here so the solver
+ * stays free of Phaser imports, and the unit test checks the two agree.
+ */
+export const NULL_JAM_RADIUS_PX = 128;
 
 /** Build the grid for a level definition. */
 export function buildGrid(def: LevelDef): LevelGrid {
@@ -301,6 +366,51 @@ export function buildGrid(def: LevelDef): LevelGrid {
       radius: JAM_RADIUS_PX / tileSize,
     }));
 
+  // The Prism Shards, in tiles.
+  const prisms: PrismShardSpot[] = objects
+    .filter((object) => object.type === 'item.prism')
+    .map((object) => ({
+      index: object.index,
+      x: object.x,
+      y: object.y,
+    }));
+
+  // The Twin Drones, in tiles. The shell is shut in the drone's armour band.
+  const twins: TwinDroneSpot[] = objects
+    .filter((object) => object.type === 'enemy.twin')
+    .map((object) => ({
+      index: object.index,
+      band: object.spec.band === 'B' ? 'B' : 'A',
+      x: object.x,
+      y: object.y,
+    }));
+
+  // The Null Walls, in tiles.
+  const nullWalls: NullWallSpot[] = objects
+    .filter((object) => object.type === 'block.null')
+    .map((object) => {
+      const raw = object.spec;
+      const w = typeof raw.w === 'number' ? raw.w : 1;
+      const h = typeof raw.h === 'number' ? raw.h : 1;
+      return {
+        index: object.index,
+        x: object.x,
+        y: object.y,
+        w,
+        h,
+        radius: NULL_JAM_RADIUS_PX / tileSize,
+      };
+    });
+
+  const nullWallAt = (x: number, y: number): NullWallSpot | undefined =>
+    nullWalls.find(
+      (wall) =>
+        x >= wall.x && x < wall.x + wall.w && y >= wall.y && y < wall.y + wall.h,
+    );
+
+  const twinAt = (x: number, y: number): TwinDroneSpot | undefined =>
+    twins.find((drone) => drone.x === x && drone.y === y);
+
   const grid: LevelGrid = {
     def,
     width,
@@ -318,6 +428,11 @@ export function buildGrid(def: LevelDef): LevelGrid {
     openDeadWalls: new Set<number>(),
     cells,
     jammers,
+    prisms,
+    twins,
+    nullWallAt,
+    twinAt,
+    nullWalls,
     objects,
     objectsOfType: (type) => objects.filter((object) => object.type === type),
     tileSize,
@@ -378,12 +493,17 @@ export function canStand(grid: LevelGrid, x: number, y: number): boolean {
  *
  * A plain solid tile is a wall in every band. A band block is a wall only in
  * its own band: in the other band it is a ghost the player passes through. A
- * Dead Channel Wall is a wall until it has burned open.
+ * Dead Channel Wall is a wall until it has burned open. A Null Wall is a wall
+ * in every band. A Twin Drone is a wall in its armour band: the shell is shut
+ * there, and in the other band the shell is open and the drone is a target.
  */
 export function isWallInBand(grid: LevelGrid, x: number, y: number, band: Band): boolean {
   if (grid.isSolid(x, y)) return true;
   const dead = grid.deadBlockAt(x, y);
   if (dead !== undefined && !grid.openDeadWalls.has(dead.index)) return true;
+  if (grid.nullWallAt(x, y)) return true;
+  const twin = grid.twinAt(x, y);
+  if (twin !== undefined && twin.band === band) return true;
   const block = grid.bandBlockAt(x, y);
   return block !== undefined && block.band === band;
 }
@@ -425,17 +545,22 @@ export function deadWallBlocks(grid: LevelGrid, x: number, feetRow: number): boo
 export function isGroundInBand(grid: LevelGrid, x: number, y: number, band: Band): boolean {
   const dead = grid.deadBlockAt(x, y);
   if (dead !== undefined && !grid.openDeadWalls.has(dead.index)) return true;
+  // A Null Wall is a solid slab in every band: it is ground and a wall.
+  if (grid.nullWallAt(x, y)) return true;
   if (behaviourOf(grid.kindAt(x, y))?.stands === true) return true;
+  // A Twin Drone is never ground: its shell is armour, not a ledge, and the
+  // player has to flip past it rather than stand on it.
   return isBandSolidIn(grid, x, y, band);
 }
 
 /**
  * True when the player can flip the channel while standing at `(x, y)`.
  *
- * A flip is refused while a static jammer jams the channel, and refused when
- * a block of the *other* band would appear inside the player. The second case
- * is handled by the reachability search itself: the player simply has to
- * stand somewhere else before they flip.
+ * A flip is refused while a static jammer jams the channel, refused while a
+ * Null Wall jams the channel around it, and refused when a block of the
+ * *other* band would appear inside the player. The third case is handled by
+ * the reachability search itself: the player simply has to stand somewhere
+ * else before they flip.
  *
  * The jammer drifts, so the checker uses the worst case: the jammer as close
  * to the player as it ever gets.
@@ -453,7 +578,24 @@ export function canFlipAt(
     const nearest = Math.hypot(dx, dy);
     if (nearest < jammer.radius) return false;
   }
+  // A Null Wall jams the flip in the same way a jammer does.
+  for (const wall of grid.nullWalls) {
+    const nearest = distanceToNullWall(wall, x, y);
+    if (nearest < wall.radius) return false;
+  }
   return true;
+}
+
+/**
+ * The distance from a tile to the nearest edge of a Null Wall, in tiles.
+ *
+ * The jam radius reaches out from the wall's edges, so the distance to the
+ * closest point on the wall's outline is what matters.
+ */
+export function distanceToNullWall(wall: NullWallSpot, x: number, y: number): number {
+  const nearestX = Math.max(wall.x, Math.min(x, wall.x + wall.w));
+  const nearestY = Math.max(wall.y, Math.min(y, wall.y + wall.h));
+  return Math.hypot(x - nearestX, y - nearestY);
 }
 
 /**

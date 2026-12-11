@@ -15,17 +15,22 @@ import type { Enemy } from '@/entities/Enemy';
 import type { Glyph } from '@/entities/Glyph';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
+import type { NullWall } from '@/entities/NullWall';
 import type { Player } from '@/entities/Player';
+import type { PrismShard } from '@/entities/PrismShard';
 import type { SignalCell } from '@/entities/SignalCell';
 import type { Spring } from '@/entities/Spring';
 import type { DeadWall } from '@/entities/DeadWall';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { StaticJammer, JAM_RADIUS } from '@/entities/enemies/StaticJammer';
+import { TwinDrone } from '@/entities/enemies/TwinDrone';
 import { channel, jamStrength } from '@/systems/channel';
+import { nullJamStrength } from '@/systems/nullwall';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
 import { overdrive } from '@/systems/overdrive';
+import { prismFlip } from '@/systems/prism';
 import { save } from '@/systems/SaveManager';
 import { session } from '@/systems/session';
 import { TuningPanel } from '@/ui/TuningPanel';
@@ -46,6 +51,10 @@ export interface WorldGroups {
   cells: Phaser.Physics.Arcade.Group;
   /** The Dead Channel Walls: blockers that the overdrive burns through. */
   deadWalls: Phaser.Physics.Arcade.StaticGroup;
+  /** The Prism Shards: pickups that flip the lane, jam-proof. */
+  prisms: Phaser.Physics.Arcade.Group;
+  /** The Null Walls: blockers that jam the lane flip around them. */
+  nullWalls: Phaser.Physics.Arcade.StaticGroup;
 }
 
 interface GameSceneData {
@@ -69,6 +78,8 @@ export class GameScene extends Phaser.Scene {
   private dying = false;
   private lastTileReport = 0;
   private lastJamReported = 0;
+  /** True once the player has been warned about a Null Wall's jam. */
+  private nullWarned = false;
   private tuning?: TuningPanel;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
@@ -93,6 +104,7 @@ export class GameScene extends Phaser.Scene {
     this.dying = false;
     this.hitStopping = false;
     this.lastJamReported = 0;
+    this.nullWarned = false;
     this.platformPrev.clear();
     channel.reset();
     // A new attempt starts without an overdrive.
@@ -130,6 +142,8 @@ export class GameScene extends Phaser.Scene {
       checkpoints: this.physics.add.staticGroup(),
       cells: this.physics.add.group({ allowGravity: false }),
       deadWalls: this.physics.add.staticGroup(),
+      prisms: this.physics.add.group({ allowGravity: false }),
+      nullWalls: this.physics.add.staticGroup(),
     };
 
     this.level = new LevelManager(this, def);
@@ -227,6 +241,13 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.player, this.groups.bands, undefined, bandIsSolid);
     this.physics.add.collider(this.groups.enemies, this.groups.bands, undefined, bandIsSolid);
 
+    // The Twin Drone's shell is a wall while it is shut. The drone turns its
+    // own collision off when the shell pops open, so this collider only bites
+    // while the drone is armoured. Every other enemy is only ever an overlap.
+    this.physics.add.collider(this.player, this.groups.enemies, undefined, (_mover, enemy) =>
+      enemy instanceof TwinDrone && enemy.isSolid,
+    );
+
     this.physics.add.overlap(this.player, this.groups.coins, (_p, object) => {
       this.handleCoin(object as Coin);
     });
@@ -264,6 +285,18 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.overlap(this.player, this.groups.deadWalls, (_p, object) => {
       const wall = (object as Phaser.GameObjects.Rectangle).getData('owner') as DeadWall | undefined;
       if (wall) this.handleDeadWall(wall);
+    });
+
+    // The Prism Shard: picking it up swaps the lane, and it works even where
+    // the flip is jammed.
+    this.physics.add.overlap(this.player, this.groups.prisms, (_p, object) => {
+      this.handlePrism(object as PrismShard);
+    });
+
+    // The Null Wall: solid in every band, and it jams the flip around it.
+    this.physics.add.overlap(this.player, this.groups.nullWalls, (_p, object) => {
+      const wall = (object as Phaser.GameObjects.Rectangle).getData('owner') as NullWall | undefined;
+      if (wall) this.handleNullWall(wall);
     });
 
     if (this.level.goal) {
@@ -327,6 +360,13 @@ export class GameScene extends Phaser.Scene {
 
     const player = this.player;
     const stomping = player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
+
+    // A Twin Drone with its shell shut cannot be stomped and does no damage:
+    // it is a wall. The way past it is to flip the lane.
+    if (enemy instanceof TwinDrone && enemy.isSolid) {
+      bus.emit('twin:near', { x: enemy.x, y: enemy.y });
+      return;
+    }
 
     if (stomping) {
       enemy.kill();
@@ -400,6 +440,67 @@ export class GameScene extends Phaser.Scene {
     this.burst(wall.rect.x + wall.rect.w / 2, wall.rect.y + wall.rect.h / 2, 0xff8ba5, 16);
     this.floatText(wall.rect.x + wall.rect.w / 2, wall.rect.y - 6, 'CHANNEL OPEN', '#ff8ba5');
     this.cameras.main.shake(90, 0.004);
+  }
+
+  /* ------------------------------------------------------- Neon Dusk */
+
+  /**
+   * The Prism Shard was picked up: swap the lane.
+   *
+   * The swap is jam-proof, so it works even inside a Null Wall's jam radius.
+   * It still refuses to crush the courier: if a block of the other band would
+   * appear inside them, the shard is not spent and the player can step clear
+   * and try again.
+   */
+  private handlePrism(shard: PrismShard): void {
+    if (!shard.canCollect()) return;
+    const body = this.player.body;
+    const playerRect = {
+      x: body.left + 1,
+      y: body.top + 1,
+      w: Math.max(0, body.width - 2),
+      h: Math.max(0, body.height - 2),
+    };
+    const blocks = this.groups.bands
+      .getChildren()
+      .map((child) => child as BandBlock)
+      .map((block) => ({ band: block.band, rect: block.rect }));
+
+    const result = prismFlip(channel.band, playerRect, blocks);
+    if (!result.ok) {
+      // The swap is refused, so the shard is not spent: the courier steps
+      // clear and can take it again.
+      this.floatText(this.player.x, this.player.y - 36, 'BLOCKED', '#ff6b6b');
+      bus.emit('channel:denied', { reason: 'blocked' });
+      return;
+    }
+
+    shard.collect();
+    channel.band = result.band;
+    this.applyBand(false);
+    bus.emit('channel:changed', { band: channel.band, jammed: channel.jammed });
+    const color = BAND_COLOR[result.band];
+    this.cameras.main.flash(90, (color >> 16) & 0xff, (color >> 8) & 0xff, color & 0xff, false);
+    this.burst(shard.x, shard.y, color, 10);
+    this.floatText(shard.x, shard.y - 18, 'LANE SWAP', '#ffffff');
+    playSfx('sfx_prism', 0.55);
+    bus.emit('prism:collected', { x: shard.x, y: shard.y });
+  }
+
+  /**
+   * The courier came within a Null Wall's jam radius.
+   *
+   * Inside that radius the `C` key does nothing, so the game says so and
+   * Puku gets to explain the wall.
+   */
+  private handleNullWall(wall: NullWall): void {
+    const center = wall.center;
+    bus.emit('nullwall:near', { x: center.x, y: center.y });
+    if (!this.nullWarned) {
+      this.nullWarned = true;
+      playSfx('sfx_null', 0.45);
+      this.floatText(center.x, center.y - wall.rect.h / 2 - 8, 'FLIP JAMMED', '#9a6cff');
+    }
   }
 
   /** Count the overdrive down and let the walls finish burning open. */
@@ -518,13 +619,27 @@ export class GameScene extends Phaser.Scene {
 
   /* ---------------------------------------------------------- channel flip */
 
-  /** Strongest jam from any living Static Jammer decides whether C is jammed. */
+  /**
+   * Strongest jam from any living Static Jammer or Null Wall decides whether
+   * the `C` flip is jammed.
+   */
   private updateJamming(): void {
     let strongest = 0;
     for (const child of this.groups.enemies.getChildren()) {
       if (!(child instanceof StaticJammer) || !child.alive) continue;
       const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, child.x, child.y);
       strongest = Math.max(strongest, jamStrength(dist, JAM_RADIUS));
+    }
+    // A Null Wall jams the flip around it, too. It is not a drone, so it is
+    // not in the enemies group: the walls live in their own static group.
+    for (const child of this.groups.nullWalls.getChildren()) {
+      const wall = (child as Phaser.GameObjects.Rectangle).getData('owner') as NullWall | undefined;
+      if (!wall) continue;
+      if (!wall.jamsAt(this.player.x, this.player.y)) continue;
+      const nearestX = Math.max(wall.rect.x, Math.min(this.player.x, wall.rect.x + wall.rect.w));
+      const nearestY = Math.max(wall.rect.y, Math.min(this.player.y, wall.rect.y + wall.rect.h));
+      const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, nearestX, nearestY);
+      strongest = Math.max(strongest, nullJamStrength(dist, wall.jamRadius));
     }
 
     const jammed = strongest > 0;

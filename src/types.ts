@@ -158,6 +158,16 @@ export interface GameEvents {
   'deadwall:near': { x: number; y: number };
   /** A Dead Channel Wall finished burning open. */
   'deadwall:opened': { x: number; y: number };
+
+  /* ---- Neon Dusk additions (the three new mechanics) ---- */
+  /** The courier picked up a Prism Shard and the lane swapped. */
+  'prism:collected': { x: number; y: number };
+  /** A Twin Drone's shell popped open, so the drone can be stomped. */
+  'twin:opened': { x: number; y: number };
+  /** The courier ran into a Twin Drone whose shell was still shut. */
+  'twin:near': { x: number; y: number };
+  /** The courier came within a Null Wall's jam radius. */
+  'nullwall:near': { x: number; y: number };
 }
 
 /** Result handed to the ResultScene. */

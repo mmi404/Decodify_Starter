@@ -25,6 +25,10 @@ export const SFX_KEYS = [
   'sfx_charge',
   'sfx_dash',
   'sfx_burn',
+  // Neon Dusk: the Prism Shard, the Twin Drone and the Null Wall.
+  'sfx_prism',
+  'sfx_twin',
+  'sfx_null',
   'jingle_clear',
   'jingle_over',
 ] as const;
@@ -47,8 +51,8 @@ export const ALL_AUDIO_KEYS: readonly string[] = [...SFX_KEYS, ...MUSIC_KEYS];
 /**
  * The keys that only have a WAV file.
  *
- * The Green Glass sounds are plain WAV because a WAV is trivial to write by
- * hand. There is no Ogg or MP3 copy of them.
+ * The Green Glass and Neon Dusk sounds are plain WAV because a WAV is trivial
+ * to write by hand. There is no Ogg or MP3 copy of them.
  *
  * This matters because a dev server answers a request for a missing file with
  * its HTML fallback page and a `200` status. The browser then tries to decode
@@ -57,7 +61,15 @@ export const ALL_AUDIO_KEYS: readonly string[] = [...SFX_KEYS, ...MUSIC_KEYS];
  *
  * So the loader asks for exactly the format a key has. See `audioSources`.
  */
-export const WAV_ONLY_KEYS: readonly string[] = ['sfx_cell', 'sfx_charge', 'sfx_dash', 'sfx_burn'];
+export const WAV_ONLY_KEYS: readonly string[] = [
+  'sfx_cell',
+  'sfx_charge',
+  'sfx_dash',
+  'sfx_burn',
+  'sfx_prism',
+  'sfx_twin',
+  'sfx_null',
+];
 
 /**
  * The file formats a key is loaded from, most preferred first.

@@ -416,6 +416,18 @@ function onDeadWallNear(): void {
   introduceMechanic('dead wall', 'deadwall_intro', 'mechanic_dead_wall');
 }
 
+function onPrismCollected(): void {
+  introduceMechanic('prism shard', 'prism_intro', 'mechanic_prism_shard');
+}
+
+function onTwinSeen(): void {
+  introduceMechanic('twin drone', 'twin_intro', 'mechanic_twin_drone');
+}
+
+function onNullWallNear(): void {
+  introduceMechanic('null wall', 'nullwall_intro', 'mechanic_null_wall');
+}
+
 function onLevelComplete(p: { levelId: string; coins: number; score: number; lives: number }): void {
   // Sign-off: no spare-line cache and no delay. If the limiter refuses, `fire` plays tape.
   // Same time the result screen shows (GameScene emits this before the result scene reads it).
@@ -465,6 +477,10 @@ export function initSignalFm(): void {
   bus.on('cell:collected', () => guarded(() => onCellCollected()));
   bus.on('charger:near', () => guarded(() => onChargerNear()));
   bus.on('deadwall:near', () => guarded(() => onDeadWallNear()));
+  bus.on('prism:collected', () => guarded(() => onPrismCollected()));
+  bus.on('twin:near', () => guarded(() => onTwinSeen()));
+  bus.on('twin:opened', () => guarded(() => onTwinSeen()));
+  bus.on('nullwall:near', () => guarded(() => onNullWallNear()));
 }
 
 function guarded(fn: () => void): void {

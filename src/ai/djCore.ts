@@ -127,6 +127,9 @@ export function priorityForKind(kind: TapeKind): LinePriority {
     case 'cell_intro':
     case 'charger_intro':
     case 'deadwall_intro':
+    case 'prism_intro':
+    case 'twin_intro':
+    case 'nullwall_intro':
       // A new mechanic has to be explained before it can hurt the courier.
       return LinePriority.Important;
     case 'intro_lcd':
@@ -150,6 +153,9 @@ export function moodForKind(kind: TapeKind): AdvisorMood {
     case 'cell_intro':
     case 'charger_intro':
     case 'deadwall_intro':
+    case 'prism_intro':
+    case 'twin_intro':
+    case 'nullwall_intro':
     case 'gate':
     case 'gate_word':
     case 'level_complete':

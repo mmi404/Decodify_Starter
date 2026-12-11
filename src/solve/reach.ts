@@ -472,6 +472,33 @@ export function computeReachability(
         }
       }
     }
+
+    /* ---- prism shards -------------------------------------------------- */
+    // A Prism Shard swaps the lane the moment the courier touches it, and it
+    // works even where the channel is jammed. So a shard the courier can
+    // touch puts them in the *other* band on that very tile.
+    //
+    // The shard is consumed by the swap, but the search only ever needs one
+    // swap per shard: the plain `C` flip is free everywhere else, and a
+    // shard is the way past a jam. So adding the flipped tile for each
+    // reachable shard never claims more than the player really has.
+    //
+    // This runs after the walk, because the shard usually floats in the air
+    // and the courier sweeps through it mid-jump.
+    for (const shard of grid.prisms) {
+      const shx = Math.floor(shard.x);
+      const shy = Math.floor(shard.y);
+      if (!air.has(key(shx, shy)) && !tiles.has(key(shx, shy))) continue;
+      // The shard flips the band the courier is in. Both bands are possible
+      // depending on where the courier came from, so both are worth having.
+      for (const band of ['A', 'B'] as const) {
+        if (!free(shx, shy, band)) continue;
+        const flipped: Band = band === 'A' ? 'B' : 'A';
+        if (!free(shx, shy, flipped)) continue;
+        if (!addTile(shx, shy, flipped)) continue;
+        queue.push({ x: shx, y: shy, band: flipped, from: 'flip' });
+      }
+    }
   };
 
   // The first sweep runs with every jammer in place, so it shows what the

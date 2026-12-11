@@ -38,6 +38,12 @@ export interface RunHistory {
       walls?: number;
       /** How many Charger drones were stomped in that run. */
       chargers?: number;
+      /** How many Prism Shards were picked up in that run. */
+      prisms?: number;
+      /** How many Twin Drones were stomped in that run. */
+      twins?: number;
+      /** How many Null Walls were passed in that run. */
+      nulls?: number;
       /** True when the run beat the par time. */
       beatPar?: boolean;
     }
@@ -69,6 +75,9 @@ export function statsFor(history: RunHistory): MilestoneStats {
     stats.cellsCollected += entry.cells ?? 0;
     stats.wallsBurned += entry.walls ?? 0;
     stats.chargersStomped += entry.chargers ?? 0;
+    stats.prismsCollected += entry.prisms ?? 0;
+    stats.twinsStomped += entry.twins ?? 0;
+    stats.nullsPassed += entry.nulls ?? 0;
     if (entry.noDeath) stats.noDeathClears += 1;
     if (entry.beatPar) stats.parClears += 1;
   }

@@ -33,7 +33,13 @@ export type Mechanic =
   /** The Green Glass dash-drone. */
   | 'charger'
   /** The Green Glass wall that only the overdrive opens. */
-  | 'dead wall';
+  | 'dead wall'
+  /** The Neon Dusk pickup that flips the lane, jam-proof. */
+  | 'prism shard'
+  /** The Neon Dusk armoured drone. */
+  | 'twin drone'
+  /** The Neon Dusk wall that jams the lane flip. */
+  | 'null wall';
 
 export interface LevelFacts {
   /** The level id, e.g. `1-1`. */
@@ -95,6 +101,25 @@ const MECHANIC_PATTERNS: Array<{ mechanic: Mechanic; pattern: RegExp }> = [
     mechanic: 'dead wall',
     pattern: /\bdead\s+(?:channel\s+)?walls?\b|\bdead\s+pixels?\b|\bburn(?:s|ed|ing)?\s+(?:the\s+)?wall\b/i,
   },
+  {
+    mechanic: 'prism shard',
+    // "shard" and "prism" are the shard's names. "crystal" is close enough to
+    // be worth catching, but only next to a lane or flip word so a line about
+    // a crystal in the scenery does not trip it.
+    pattern:
+      /\bprism\s+shards?\b|\bshards?\b|\bprisms?\b|\bcrystal(?:s)?\s+(?:shard|pickup)?\b(?=.*\b(?:lane|flip|swap|band)\b)|\bprism\s+pickup\b/i,
+  },
+  {
+    mechanic: 'twin drone',
+    // The drone is armoured in one colour, so the flip opens it. "twin" alone
+    // is too generic (a twin tower, a twin road), so it wants "drone" nearby.
+    pattern:
+      /\btwin\s+drones?\b|\btwin\s+shell\b|\barmou?red\s+(?:drone|shell|drones?)\b|\bshell(?:ed)?\s+drone\b/i,
+  },
+  {
+    mechanic: 'null wall',
+    pattern: /\bnull\s+walls?\b|\bnull\s+slabs?\b|\bjam(?:s|med|ming)?\s+(?:the\s+)?wall\b|\bflipped?\s+jammed\b/i,
+  },
 ];
 
 /** Tile kinds that put a mechanic in the level. */
@@ -139,6 +164,9 @@ export function levelFacts(level: LevelDef | undefined): LevelFacts {
     if (object.type === 'item.cell') mechanics.add('signal cell');
     if (object.type === 'enemy.charger') mechanics.add('charger');
     if (object.type === 'block.dead') mechanics.add('dead wall');
+    if (object.type === 'item.prism') mechanics.add('prism shard');
+    if (object.type === 'enemy.twin') mechanics.add('twin drone');
+    if (object.type === 'block.null') mechanics.add('null wall');
     if (object.type.startsWith('enemy.')) mechanics.add('enemies');
     if (object.type.startsWith('npc.')) mechanics.add('npcs');
   }

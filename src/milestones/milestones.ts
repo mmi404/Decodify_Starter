@@ -39,7 +39,13 @@ export type MilestoneMetric =
   /** Dead Channel Walls burned open. */
   | 'wallsBurned'
   /** Charger drones stomped. */
-  | 'chargersStomped';
+  | 'chargersStomped'
+  /** Prism Shards picked up. */
+  | 'prismsCollected'
+  /** Twin Drones stomped after their shell was opened. */
+  | 'twinsStomped'
+  /** Null Walls passed (the courier got through their jam radius). */
+  | 'nullsPassed';
 
 /** One tier of a milestone. */
 export interface MilestoneTier {
@@ -281,6 +287,42 @@ export const MILESTONES: Milestone[] = [
       { at: 15, name: 'Untouchable', blurb: 'Fifteen. The dash is always too slow for you.' },
     ],
   },
+  {
+    id: 'refraction',
+    name: 'Refraction',
+    description: 'Pick up Prism Shards.',
+    metric: 'prismsCollected',
+    icon: '💎',
+    tiers: [
+      { at: 1, name: 'First Refraction', blurb: 'One shard. The lane bends for you now.' },
+      { at: 5, name: 'Refraction', blurb: 'Five shards. You flip where nothing else can.' },
+      { at: 12, name: 'Full Spectrum', blurb: 'Twelve shards. The strip is made of glass.' },
+    ],
+  },
+  {
+    id: 'shell-game',
+    name: 'Shell Game',
+    description: 'Stomp Twin Drones with their shell open.',
+    metric: 'twinsStomped',
+    icon: '🪐',
+    tiers: [
+      { at: 1, name: 'Shell Cracked', blurb: 'One twin down. You opened it first.' },
+      { at: 5, name: 'Shell Game', blurb: 'Five twins. The armour never fooled you twice.' },
+      { at: 15, name: 'Unarmoured', blurb: 'Fifteen. You read every shell before it closed.' },
+    ],
+  },
+  {
+    id: 'dead-zone',
+    name: 'Dead Zone',
+    description: 'Get through Null Walls.',
+    metric: 'nullsPassed',
+    icon: '🕳️',
+    tiers: [
+      { at: 1, name: 'Into the Null', blurb: 'One null wall behind you. You kept the lane.' },
+      { at: 4, name: 'Dead Zone', blurb: 'Four null walls. The flip was never lost.' },
+      { at: 10, name: 'Null Runner', blurb: 'Ten. The jam never got the better of you.' },
+    ],
+  },
 ];
 
 /** The stats a milestone is measured against. */
@@ -309,6 +351,12 @@ export interface MilestoneStats {
   wallsBurned: number;
   /** Charger drones stomped across all clears. */
   chargersStomped: number;
+  /** Prism Shards picked up across all clears. */
+  prismsCollected: number;
+  /** Twin Drones stomped after their shell was opened. */
+  twinsStomped: number;
+  /** Null Walls the courier got through. */
+  nullsPassed: number;
 }
 
 /** An empty stats object: nothing earned yet. */
@@ -326,6 +374,9 @@ export function emptyStats(): MilestoneStats {
     cellsCollected: 0,
     wallsBurned: 0,
     chargersStomped: 0,
+    prismsCollected: 0,
+    twinsStomped: 0,
+    nullsPassed: 0,
   };
 }
 

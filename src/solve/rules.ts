@@ -30,6 +30,14 @@ export interface ReachProblem {
   objectIndex?: number;
   /** A sentence saying what is wrong. */
   message: string;
+  /**
+   * How bad it is.
+   *
+   * An `error` makes the level impossible and fails the check. A `warning`
+   * is probably an authoring mistake, but the level can still be finished, so
+   * it does not fail the check.
+   */
+  severity?: 'error' | 'warning';
 }
 
 /** The context a rule gets. */
@@ -395,6 +403,100 @@ registerRule({
   appliesTo: ['enemy.walker', 'enemy.glitch', 'enemy.jammer', 'enemy.charger', 'npc.keeper'],
   check() {
     return [];
+  },
+});
+
+/**
+ * A Prism Shard must be reachable.
+ *
+ * The shard is the only flip that works inside a jam, so a level with a Null
+ * Wall depends on it: a shard the courier can never touch cannot open the
+ * way. There the unreachable shard is an error.
+ *
+ * A level with shards but no Null Wall may simply be handing out a treat,
+ * so there an unreachable shard is only a warning: the level is still
+ * finishable without it.
+ */
+registerRule({
+  name: 'prism',
+  appliesTo: ['item.prism'],
+  check({ grid, reachable, air }) {
+    const loadBearing = grid.nullWalls.length > 0;
+    const problems: ReachProblem[] = [];
+    for (const shard of grid.prisms) {
+      const x = Math.floor(shard.x);
+      const y = Math.floor(shard.y);
+      if (canTouch(reachable, air, x, y)) continue;
+      problems.push({
+        rule: 'prism',
+        objectIndex: shard.index,
+        severity: loadBearing ? 'error' : 'warning',
+        message:
+          `the prism shard at ${shard.x},${shard.y} cannot be reached` +
+          (loadBearing
+            ? ', and it is the only flip that works inside a null wall'
+            : ''),
+      });
+    }
+    return problems;
+  },
+});
+
+/**
+ * A Twin Drone must be reachable.
+ *
+ * The drone is armour in one band and a target in the other. The courier has
+ * to be able to get to it to fight it, so a drone nobody can reach is a
+ * mistake in the level: it is either dead weight or an accidental wall.
+ *
+ * The reachability search already knows how to walk past a drone in the open
+ * band, so this rule only complains when the drone itself is walled off.
+ */
+registerRule({
+  name: 'twin',
+  appliesTo: ['enemy.twin'],
+  check({ grid, reachable, air }) {
+    const problems: ReachProblem[] = [];
+    for (const drone of grid.twins) {
+      const x = Math.floor(drone.x);
+      const y = Math.floor(drone.y);
+      if (canTouch(reachable, air, x, y)) continue;
+      problems.push({
+        rule: 'twin',
+        objectIndex: drone.index,
+        message: `the twin drone at ${drone.x},${drone.y} cannot be reached`,
+      });
+    }
+    return problems;
+  },
+});
+
+/**
+ * A Null Wall must be passable.
+ *
+ * The wall is a solid slab of dead signal in every band, so the only way
+ * past it is over the top. When neither the tile on top of the wall nor the
+ * floor beside it is reachable, the wall seals the level off and nothing
+ * behind it can be reached.
+ */
+registerRule({
+  name: 'null',
+  appliesTo: ['block.null'],
+  check({ grid, reachable, air }) {
+    const problems: ReachProblem[] = [];
+    for (const wall of grid.nullWalls) {
+      const overTop = canTouch(reachable, air, wall.x, wall.y - 1);
+      const alongSide = canTouch(reachable, air, wall.x + wall.w, wall.y + wall.h);
+      if (overTop || alongSide) continue;
+      problems.push({
+        rule: 'null',
+        objectIndex: wall.index,
+        message:
+          `the null wall at ${wall.x},${wall.y} cannot be climbed or passed, ` +
+          'so it seals the level off',
+      });
+    }
+    return problems;
   },
 });
 

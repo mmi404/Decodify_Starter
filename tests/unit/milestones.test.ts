@@ -151,6 +151,9 @@ describe('milestone progress', () => {
       cellsCollected: 12,
       wallsBurned: 10,
       chargersStomped: 15,
+      prismsCollected: 12,
+      twinsStomped: 15,
+      nullsPassed: 10,
     };
     expect(completedMilestoneCount(stats)).toBe(MILESTONE_COUNT);
   });

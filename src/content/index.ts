@@ -9,10 +9,13 @@ import { Glyph } from '@/entities/Glyph';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
+import { NullWall } from '@/entities/NullWall';
+import { PrismShard } from '@/entities/PrismShard';
 import { SignalCell } from '@/entities/SignalCell';
 import { Charger } from '@/entities/enemies/Charger';
 import { GlitchWalker } from '@/entities/enemies/GlitchWalker';
 import { StaticJammer } from '@/entities/enemies/StaticJammer';
+import { TwinDrone } from '@/entities/enemies/TwinDrone';
 import { Walker } from '@/entities/enemies/Walker';
 import { normalizeLetter, normalizeWord } from '@/systems/cipher';
 import { session } from '@/systems/session';
@@ -115,6 +118,22 @@ registerEntity('block.dead', (scene, spec) => {
   const h = clampInt(spec.h, 1, 1, 20);
   // The loader passes the pixel centre of the (x, y) tile; we want its top-left.
   return new DeadWall(scene, spec.x - size / 2, spec.y - size / 2, w * size, h * size);
+});
+
+/* ---- Neon Dusk: the Prism Shard, the Twin Drone and the Null Wall */
+
+registerEntity('item.prism', (scene, spec) => new PrismShard(scene, spec.x, spec.y));
+
+registerEntity('enemy.twin', (scene, spec) => {
+  return new TwinDrone(scene, spec.x, spec.y, spec.band === 'B' ? 'B' : 'A');
+});
+
+registerEntity('block.null', (scene, spec) => {
+  const size = GAME.TILE_SIZE;
+  const w = clampInt(spec.w, 1, 1, 20);
+  const h = clampInt(spec.h, 1, 1, 20);
+  // The loader passes the pixel centre of the (x, y) tile; we want its top-left.
+  return new NullWall(scene, spec.x - size / 2, spec.y - size / 2, w * size, h * size);
 });
 
 /* ------------------------------------------------- PARTICIPANT ZONE ___ */
