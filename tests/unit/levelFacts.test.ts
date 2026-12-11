@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import level11 from '../../src/levels/world1/1-1.json';
-import level12 from '../../src/levels/world1/1-2.json';
-import level21 from '../../src/levels/world2/2-1.json';
-import level22 from '../../src/levels/world2/2-2.json';
-import level23 from '../../src/levels/world2/2-3.json';
-import level24 from '../../src/levels/world2/2-4.json';
+import level11 from '../../src/levels/channel1/1-1.json';
+import level12 from '../../src/levels/channel1/1-2.json';
+import level13 from '../../src/levels/channel1/1-3.json';
+import level21 from '../../src/levels/channel2/2-1.json';
+import level31 from '../../src/levels/channel3/3-1.json';
+import level41 from '../../src/levels/channel4/4-1.json';
 import {
   factsForPrompt,
   hasMechanic,
@@ -30,8 +30,8 @@ describe('levelFacts', () => {
     expect(hasMechanic(facts, 'enemies')).toBe(true);
   });
 
-  it('describes 2-1: letters and a gate, but no lanes', () => {
-    const facts = levelFacts(asLevel(level21));
+  it('describes 1-3: letters and a gate, but no lanes', () => {
+    const facts = levelFacts(asLevel(level13));
     expect(facts.channel).toBe('GREEN GLASS');
     expect(hasMechanic(facts, 'cipher letters')).toBe(true);
     expect(hasMechanic(facts, 'cipher gates')).toBe(true);
@@ -39,8 +39,8 @@ describe('levelFacts', () => {
     expect(hasMechanic(facts, 'static jammer')).toBe(false);
   });
 
-  it('describes 2-2: lanes, letters, a gate and a jammer', () => {
-    const facts = levelFacts(asLevel(level22));
+  it('describes 2-1: lanes, letters, a gate and a jammer', () => {
+    const facts = levelFacts(asLevel(level21));
     expect(facts.channel).toBe('NEON DUSK STRIP');
     expect(hasMechanic(facts, 'lane switching')).toBe(true);
     expect(hasMechanic(facts, 'cipher letters')).toBe(true);
@@ -74,7 +74,7 @@ describe('levelFacts', () => {
 
 describe('matchesFacts', () => {
   const facts11 = levelFacts(asLevel(level11));
-  const facts22 = levelFacts(asLevel(level22));
+  const facts21 = levelFacts(asLevel(level21));
 
   it('rejects a line about lanes on a level without lanes', () => {
     expect(matchesFacts('Get a feel for the lanes, courier.', facts11)).toBe(false);
@@ -98,13 +98,13 @@ describe('matchesFacts', () => {
   });
 
   it('accepts a line about lanes on a level that has lanes', () => {
-    expect(matchesFacts('Get a feel for the lanes, courier.', facts22)).toBe(true);
-    expect(matchesFacts('Flip with C when the pink lane is blocked.', facts22)).toBe(true);
+    expect(matchesFacts('Get a feel for the lanes, courier.', facts21)).toBe(true);
+    expect(matchesFacts('Flip with C when the pink lane is blocked.', facts21)).toBe(true);
   });
 
   it('accepts a line about letters and gates where they exist', () => {
-    expect(matchesFacts('Collect the floating letters.', facts22)).toBe(true);
-    expect(matchesFacts('Spell the gate word to get through.', facts22)).toBe(true);
+    expect(matchesFacts('Collect the floating letters.', facts21)).toBe(true);
+    expect(matchesFacts('Spell the gate word to get through.', facts21)).toBe(true);
   });
 
   it('accepts a line that mentions nothing in particular', () => {

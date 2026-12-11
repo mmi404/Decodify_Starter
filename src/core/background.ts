@@ -23,6 +23,9 @@ export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: num
     case 'vhs':
       createVhsBackdrop(scene, theme, widthPx);
       return;
+    case 'blackout':
+      createBlackoutBackdrop(scene, theme, widthPx);
+      return;
     default:
       break;
   }
@@ -399,4 +402,96 @@ function createVhsBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: number): 
     .setScrollFactor(0)
     .setDepth(DEPTH.clouds)
     .setAlpha(0.8);
+}
+
+/** CH 05: the dead tower. Emergency amber beacons in the dark, no signal. */
+function createBlackoutBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: number): void {
+  const rand = seededRandom(71);
+  const AMBER = theme.accent;
+  const EMBER = theme.cloud;
+
+  // A cold, almost-black sky with a faint amber glow at the horizon.
+  const sky = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH.background);
+  const bands = 10;
+  const bandH = Math.ceil(GAME.HEIGHT / bands);
+  for (let i = 0; i < bands; i++) {
+    const t = i / (bands - 1);
+    sky.fillStyle(mix(theme.sky, 0x241608, t * 0.9), 1);
+    sky.fillRect(0, i * bandH, GAME.WIDTH, bandH + 1);
+  }
+
+  // The tower silhouette, far away and barely lit.
+  const farWidth = widthPx * 0.25 + GAME.WIDTH;
+  const far = scene.add.graphics().setScrollFactor(0.25).setDepth(DEPTH.hills);
+  let x = -40;
+  while (x < farWidth + 40) {
+    const w = 40 + Math.floor(rand() * 4) * 26;
+    const h = 90 + Math.floor(rand() * 8) * 26;
+    far.fillStyle(theme.hillFar, 1);
+    far.fillRect(x, GAME.HEIGHT - h, w, h);
+    // A few lit windows.
+    for (let wy = GAME.HEIGHT - h + 12; wy < GAME.HEIGHT - 12; wy += 18) {
+      for (let wx = x + 8; wx < x + w - 8; wx += 14) {
+        if (rand() < 0.08) {
+          far.fillStyle(rand() < 0.7 ? AMBER : EMBER, 0.5);
+          far.fillRect(wx, wy, 4, 5);
+        }
+      }
+    }
+    x += w + 8 + Math.floor(rand() * 3) * 10;
+  }
+
+  // Emergency beacons: slow amber pulses on tall masts.
+  const nearWidth = widthPx * 0.45 + GAME.WIDTH;
+  const near = scene.add.graphics().setScrollFactor(0.45).setDepth(DEPTH.hills + 1);
+  const beacons: { x: number; y: number }[] = [];
+  for (let bx = 60; bx < nearWidth + 200; bx += 260) {
+    const height = 170 + Math.floor(rand() * 4) * 30;
+    const baseY = GAME.HEIGHT + 4;
+    near.fillStyle(theme.hillNear, 1);
+    near.fillRect(bx - 3, baseY - height, 6, height);
+    beacons.push({ x: bx, y: baseY - height });
+  }
+  for (const beacon of beacons) {
+    const glow = scene.add
+      .circle(beacon.x, beacon.y, 7, AMBER, 0.85)
+      .setScrollFactor(0.45)
+      .setDepth(DEPTH.hills + 2);
+    scene.tweens.add({
+      targets: glow,
+      alpha: 0.15,
+      duration: 900 + Math.floor(rand() * 500),
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+  }
+
+  // Ash drifting across the screen, screen-fixed.
+  const ash = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH.clouds);
+  ash.fillStyle(EMBER, 0.16);
+  for (let i = 0; i < 90; i++) {
+    ash.fillRect(Math.floor(rand() * GAME.WIDTH), Math.floor(rand() * GAME.HEIGHT), 2, 2);
+  }
+  scene.tweens.add({
+    targets: ash,
+    y: { from: -20, to: 20 },
+    duration: 4200,
+    yoyo: true,
+    repeat: -1,
+    ease: 'Sine.easeInOut',
+  });
+
+  // "NO SIGNAL" OSD, the counterpart to the VHS PLAY badge.
+  scene.add
+    .text(GAME.WIDTH - 24, 104, 'NO SIGNAL', {
+      fontFamily: GAME.PIXEL,
+      fontSize: '14px',
+      fontStyle: 'bold',
+      color: '#ffb347',
+    })
+    .setOrigin(1, 0)
+    .setScrollFactor(0)
+    .setDepth(DEPTH.clouds)
+    .setAlpha(0.7);
 }

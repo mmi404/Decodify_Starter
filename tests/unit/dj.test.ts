@@ -20,8 +20,8 @@ import {
 } from '../../src/ai/djCore';
 import { levelFacts, matchesFacts } from '../../src/ai/levelFacts';
 import { LinePriority } from '../../src/ai/advisorQueue';
-import level11 from '../../src/levels/world1/1-1.json';
-import level22 from '../../src/levels/world2/2-2.json';
+import level11 from '../../src/levels/channel1/1-1.json';
+import level21 from '../../src/levels/channel2/2-1.json';
 import type { LevelDef } from '../../src/types';
 
 const asLevel = (raw: unknown) => raw as unknown as LevelDef;
@@ -98,7 +98,7 @@ describe('tape', () => {
 
 describe('tape lines only mention mechanics the level has', () => {
   const facts11 = levelFacts(asLevel(level11));
-  const facts22 = levelFacts(asLevel(level22));
+  const facts22 = levelFacts(asLevel(level21));
 
   it('never tapes a lane line on 1-1, which has no lanes', () => {
     for (let seed = 0; seed < 40; seed++) {
@@ -141,7 +141,7 @@ describe('tape lines only mention mechanics the level has', () => {
   });
 
   it('keeps the taped intros of every shipped level honest', () => {
-    const levels = [level11, level22];
+    const levels = [level11, level21];
     for (const raw of levels) {
       const facts = levelFacts(asLevel(raw));
       const kind = introKind(facts.id === '1-1' ? 'meadow' : 'neon');

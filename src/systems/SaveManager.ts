@@ -1,4 +1,5 @@
 import { SAVE_KEY } from '@/config/game';
+import { LEGACY_LEVEL_IDS } from '@/data/parTimes';
 
 /** Minimal storage interface so the save system is testable in Node. */
 export interface StorageLike {
@@ -12,20 +13,41 @@ export interface BestEntry {
   score: number;
   /** Best (lowest) clear time in ms, when recorded. */
   timeMs?: number;
+  /** True when the run that set this best had no deaths. */
+  noDeath?: boolean;
+  /** How many enemies were stomped in that run. */
+  stomps?: number;
+  /** How many cipher gates were opened in that run. */
+  gates?: number;
+  /** True when the run beat the par time. */
+  beatPar?: boolean;
 }
 
 export interface SaveData {
-  version: 1;
+  version: 2;
   /** Level ids the player may enter. */
   unlocked: string[];
   /** Personal bests per level id. */
   best: Record<string, BestEntry>;
+  /** Level ids cleared, in the order the player cleared them. */
+  cleared: string[];
+  /** Milestone state: milestone id -> highest tier index reached. */
+  milestones: Record<string, number>;
 }
+
+/** The save format version this build writes. */
+export const SAVE_VERSION = 2;
 
 const DEFAULT_UNLOCKED = ['1-1'];
 
 function defaultSave(): SaveData {
-  return { version: 1, unlocked: [...DEFAULT_UNLOCKED], best: {} };
+  return {
+    version: SAVE_VERSION,
+    unlocked: [...DEFAULT_UNLOCKED],
+    best: {},
+    cleared: [],
+    milestones: {},
+  };
 }
 
 function detectStorage(): StorageLike | null {
@@ -36,6 +58,18 @@ function detectStorage(): StorageLike | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * The current id of a level that may have been renamed.
+ *
+ * When the channel guide was introduced the levels moved channel, and their
+ * ids changed with them (`2-1` became `1-3`, and so on). This maps an old id
+ * onto its new one so a save from before the move keeps every unlock, best
+ * time and star the player earned.
+ */
+export function migrateLevelId(levelId: string): string {
+  return LEGACY_LEVEL_IDS[levelId] ?? levelId;
 }
 
 /**
@@ -63,14 +97,48 @@ export class SaveManager {
   }
 
   private migrate(raw: Partial<SaveData>): SaveData {
-    if (raw.version !== 1) return defaultSave();
+    const version: number = typeof raw.version === 'number' ? raw.version : 0;
+
+    // A save from a version we do not know is discarded rather than guessed at.
+    if (version > SAVE_VERSION || version < 1) return defaultSave();
+
+    const unlocked = Array.isArray(raw.unlocked) ? raw.unlocked : [];
+    const best = raw.best && typeof raw.best === 'object' ? raw.best : {};
+    const cleared = Array.isArray(raw.cleared) ? raw.cleared : [];
+    const milestones = raw.milestones && typeof raw.milestones === 'object' ? raw.milestones : {};
+
+    // A v1 save has no `cleared` list and no milestone state. Its best entries
+    // still say which levels were cleared, so the cleared list is rebuilt from
+    // them: a level with a recorded best was cleared.
+    const clearedList = version < 2 ? Object.keys(best) : cleared;
+
+    const migratedUnlocked = new Set<string>(DEFAULT_UNLOCKED);
+    for (const id of unlocked) migratedUnlocked.add(migrateLevelId(id));
+
+    const migratedBest: Record<string, BestEntry> = {};
+    for (const [id, entry] of Object.entries(best)) {
+      if (!entry || typeof entry !== 'object') continue;
+      migratedBest[migrateLevelId(id)] = entry as BestEntry;
+    }
+
+    const migratedCleared: string[] = [];
+    for (const id of clearedList) {
+      if (typeof id !== 'string') continue;
+      const next = migrateLevelId(id);
+      if (!migratedCleared.includes(next)) migratedCleared.push(next);
+    }
+
+    const migratedMilestones: Record<string, number> = {};
+    for (const [id, tier] of Object.entries(milestones)) {
+      if (typeof tier === 'number' && Number.isFinite(tier)) migratedMilestones[id] = tier;
+    }
+
     return {
-      version: 1,
-      unlocked:
-        Array.isArray(raw.unlocked) && raw.unlocked.length > 0
-          ? [...new Set([...DEFAULT_UNLOCKED, ...raw.unlocked])]
-          : [...DEFAULT_UNLOCKED],
-      best: raw.best && typeof raw.best === 'object' ? raw.best : {},
+      version: SAVE_VERSION,
+      unlocked: [...migratedUnlocked],
+      best: migratedBest,
+      cleared: migratedCleared,
+      milestones: migratedMilestones,
     };
   }
 
@@ -88,6 +156,8 @@ export class SaveManager {
       version: this.data.version,
       unlocked: [...this.data.unlocked],
       best: { ...this.data.best },
+      cleared: [...this.data.cleared],
+      milestones: { ...this.data.milestones },
     };
   }
 
@@ -127,8 +197,56 @@ export class SaveManager {
       (value): value is number => typeof value === 'number' && Number.isFinite(value),
     );
     if (times.length > 0) next.timeMs = Math.min(...times);
+
+    // The run flags are kept when the *new* run says so, and never lost when
+    // it does not: an old flawless run still counts.
+    if (entry.noDeath ?? previous?.noDeath) next.noDeath = true;
+    if (entry.beatPar ?? previous?.beatPar) next.beatPar = true;
+    // Counters are only stored when they have something to report, so an
+    // entry never grows empty fields the player did not earn.
+    const stomps = Math.max(previous?.stomps ?? 0, entry.stomps ?? 0);
+    if (stomps > 0) next.stomps = stomps;
+    const gates = Math.max(previous?.gates ?? 0, entry.gates ?? 0);
+    if (gates > 0) next.gates = gates;
+
     this.data.best[levelId] = next;
     this.persist();
+  }
+
+  /** Mark a level as cleared. The first clear is the one that counts. */
+  markCleared(levelId: string): boolean {
+    if (this.data.cleared.includes(levelId)) return false;
+    this.data.cleared.push(levelId);
+    this.persist();
+    return true;
+  }
+
+  /** True when the level has been cleared. */
+  isCleared(levelId: string): boolean {
+    return this.data.cleared.includes(levelId);
+  }
+
+  /** The level ids cleared, in the order they were cleared. */
+  get clearedLevels(): string[] {
+    return [...this.data.cleared];
+  }
+
+  /** The milestone state: milestone id -> highest tier index reached. */
+  get milestoneState(): Record<string, number> {
+    return { ...this.data.milestones };
+  }
+
+  /** Record milestone progress. Only ever moves a tier forward. */
+  setMilestoneTiers(state: Record<string, number>): void {
+    let changed = false;
+    for (const [id, tier] of Object.entries(state)) {
+      if (!Number.isFinite(tier)) continue;
+      const current = this.data.milestones[id];
+      if (typeof current === 'number' && current >= tier) continue;
+      this.data.milestones[id] = tier;
+      changed = true;
+    }
+    if (changed) this.persist();
   }
 
   reset(): void {

@@ -38,7 +38,7 @@ const TIPS: Record<string, GuideTip> = {
       'Still a tutorial — breathe, then tune deeper.',
     ],
   },
-  '2-1': {
+  '1-3': {
     headline: 'Green Glass',
     lines: [
       'Collect floating letters to spell PING.',
@@ -46,7 +46,7 @@ const TIPS: Record<string, GuideTip> = {
       'Watch for Glitch Walkers — they blink after a pink flash.',
     ],
   },
-  '2-2': {
+  '2-1': {
     headline: 'Neon Dusk Strip',
     lines: [
       'Press C to flip pink and teal lanes.',
@@ -54,7 +54,7 @@ const TIPS: Record<string, GuideTip> = {
       'Touch a relay antenna to save your letters and time.',
     ],
   },
-  '2-3': {
+  '3-1': {
     headline: 'Chromatic Lag',
     lines: [
       'Spell CODE, then DECODE — letters are shared.',
@@ -62,7 +62,7 @@ const TIPS: Record<string, GuideTip> = {
       'Two antennas. Rage lane is optional coins only.',
     ],
   },
-  '2-4': {
+  '4-1': {
     headline: 'VHS Rewind',
     lines: [
       'Finale: spell TAPE, then REWIND.',

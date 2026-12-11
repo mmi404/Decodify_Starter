@@ -1,0 +1,147 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CHANNEL_LIST,
+  SLOTS_PER_CHANNEL,
+  channelByKey,
+  channelByNumber,
+  channelLabel,
+  channelOfLevelId,
+  channelSlotId,
+  slotOfLevelId,
+} from '@/channels/channels';
+import {
+  allLevels,
+  channelGuide,
+  channelGuideEntry,
+  finalLevelId,
+  getLevel,
+  levelAt,
+  levelCount,
+  levelNumber,
+  nextLevel,
+  previousLevel,
+} from '@/levels/worlds';
+
+describe('the channel guide', () => {
+  it('has five channels of eight slots', () => {
+    expect(CHANNEL_LIST).toHaveLength(5);
+    expect(SLOTS_PER_CHANNEL).toBe(8);
+    for (const channel of CHANNEL_LIST) {
+      expect(channel.number).toBeGreaterThanOrEqual(1);
+      expect(channel.number).toBeLessThanOrEqual(5);
+      expect(channel.name.length).toBeGreaterThan(0);
+      expect(channel.blurb.length).toBeGreaterThan(0);
+      expect(channel.accentCss).toMatch(/^#[0-9a-f]{6}$/i);
+    }
+  });
+
+  it('numbers the channels 1 to 5 with no gaps', () => {
+    expect(CHANNEL_LIST.map((channel) => channel.number)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('gives every channel its own key and theme', () => {
+    const keys = CHANNEL_LIST.map((channel) => channel.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    const themes = CHANNEL_LIST.map((channel) => channel.theme);
+    expect(new Set(themes).size).toBe(themes.length);
+  });
+
+  it('names the fifth channel Signal Blackout', () => {
+    expect(CHANNEL_LIST[4]?.name).toBe('Signal Blackout');
+    expect(channelByNumber(5)?.key).toBe('blackout');
+  });
+
+  it('looks a channel up by number and by key', () => {
+    expect(channelByNumber(2)?.name).toBe('Neon Dusk Strip');
+    expect(channelByKey('vhs')?.number).toBe(4);
+    expect(channelByNumber(9)).toBeUndefined();
+    expect(channelByKey('nope')).toBeUndefined();
+  });
+
+  it('labels channels as CH 01', () => {
+    expect(channelLabel(CHANNEL_LIST[0]!)).toBe('CH 01');
+    expect(channelLabel(CHANNEL_LIST[4]!)).toBe('CH 05');
+  });
+});
+
+describe('level ids', () => {
+  it('reads the channel and the slot out of an id', () => {
+    expect(channelOfLevelId('3-4')?.number).toBe(3);
+    expect(slotOfLevelId('3-4')).toBe(4);
+    expect(channelOfLevelId('1-1')?.number).toBe(1);
+    expect(slotOfLevelId('1-1')).toBe(1);
+  });
+
+  it('returns nothing for ids that are not channel slots', () => {
+    expect(channelOfLevelId('runtime-level')).toBeUndefined();
+    expect(slotOfLevelId('runtime-level')).toBeUndefined();
+    expect(channelOfLevelId('9-1')).toBeUndefined();
+  });
+
+  it('builds ids from a channel and a slot', () => {
+    expect(channelSlotId(3, 4)).toBe('3-4');
+    expect(channelSlotId(1, 1)).toBe('1-1');
+    expect(channelSlotId(1, 9)).toBeUndefined();
+    expect(channelSlotId(0, 1)).toBeUndefined();
+    expect(channelSlotId(1, 0)).toBeUndefined();
+  });
+});
+
+describe('the level registry', () => {
+  it('lists every channel with eight slots', () => {
+    const guide = channelGuide();
+    expect(guide).toHaveLength(5);
+    for (const entry of guide) {
+      expect(entry.slots).toHaveLength(SLOTS_PER_CHANNEL);
+      entry.slots.forEach((slot, index) => {
+        expect(slot.slot).toBe(index + 1);
+      });
+    }
+  });
+
+  it('puts the six existing levels in the right channels', () => {
+    expect(channelGuideEntry(1)?.slots.filter((slot) => slot.level).length).toBe(3);
+    expect(channelGuideEntry(2)?.slots.filter((slot) => slot.level).length).toBe(1);
+    expect(channelGuideEntry(3)?.slots.filter((slot) => slot.level).length).toBe(1);
+    expect(channelGuideEntry(4)?.slots.filter((slot) => slot.level).length).toBe(1);
+    expect(channelGuideEntry(5)?.slots.filter((slot) => slot.level).length).toBe(0);
+  });
+
+  it('keeps empty slots after the authored ones', () => {
+    const slots = channelGuideEntry(2)?.slots ?? [];
+    expect(slots[0]?.level?.id).toBe('2-1');
+    for (let i = 1; i < slots.length; i++) {
+      expect(slots[i]?.level).toBeUndefined();
+    }
+  });
+
+  it('lists levels in guide order', () => {
+    expect(allLevels().map((level) => level.id)).toEqual(['1-1', '1-2', '1-3', '2-1', '3-1', '4-1']);
+    expect(levelCount()).toBe(6);
+  });
+
+  it('finds a level by id and by channel slot', () => {
+    expect(getLevel('1-3')?.id).toBe('1-3');
+    expect(levelAt(2, 1)?.id).toBe('2-1');
+    expect(levelAt(2, 2)).toBeUndefined();
+    expect(getLevel('nope')).toBeUndefined();
+  });
+
+  it('walks forwards and backwards, skipping empty slots', () => {
+    expect(nextLevel('1-1')?.id).toBe('1-2');
+    expect(nextLevel('1-2')?.id).toBe('1-3');
+    expect(nextLevel('1-3')?.id).toBe('2-1');
+    expect(nextLevel('2-1')?.id).toBe('3-1');
+    expect(nextLevel('3-1')?.id).toBe('4-1');
+    expect(nextLevel('4-1')).toBeUndefined();
+    expect(previousLevel('1-1')).toBeUndefined();
+    expect(previousLevel('4-1')?.id).toBe('3-1');
+  });
+
+  it('ends on the last authored level, not a hard-coded id', () => {
+    expect(finalLevelId()).toBe('4-1');
+    expect(levelNumber('1-1')).toBe(1);
+    expect(levelNumber('4-1')).toBe(6);
+    expect(levelNumber('nope')).toBe(0);
+  });
+});

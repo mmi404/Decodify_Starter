@@ -49,10 +49,18 @@ export interface LevelDef {
   hint?: string;
 }
 
-export type ThemeName = 'meadow' | 'cave' | 'dusk' | 'lcd' | 'neon' | 'glitch' | 'vhs';
+export type ThemeName =
+  | 'meadow'
+  | 'cave'
+  | 'dusk'
+  | 'lcd'
+  | 'neon'
+  | 'glitch'
+  | 'vhs'
+  | 'blackout';
 
 /** How the parallax backdrop is drawn. `hills` is the starter look. */
-export type BackdropStyle = 'hills' | 'lcd' | 'neon' | 'glitch' | 'vhs';
+export type BackdropStyle = 'hills' | 'lcd' | 'neon' | 'glitch' | 'vhs' | 'blackout';
 
 /** Colours for generated solid tiles in themed channels. */
 export interface TilePalette {
@@ -96,7 +104,14 @@ export interface GameEvents {
     coins: number;
     score: number;
   };
-  'level:complete': { levelId: string; coins: number; score: number; lives: number };
+  'level:complete': {
+    levelId: string;
+    coins: number;
+    score: number;
+    lives: number;
+    /** The clear time in ms, so listeners can record the best run. */
+    timeMs?: number;
+  };
   'game:over': { levelId: string; coins: number; score: number };
   toast: { text: string };
   'tuning:changed': { key: string; value: number };

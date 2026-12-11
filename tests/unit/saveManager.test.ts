@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SaveManager, type StorageLike } from '@/systems/SaveManager';
+import { SaveManager, migrateLevelId, type StorageLike } from '@/systems/SaveManager';
 
 function memoryStorage(): StorageLike & { dump: () => Map<string, string> } {
   const data = new Map<string, string>();
@@ -108,5 +108,130 @@ describe('SaveManager', () => {
     save.recordBest('1-1', { coins: 5, score: 80 });
 
     expect(save.bestFor('1-1')).toEqual({ coins: 5, score: 80, timeMs: 5500 });
+  });
+});
+
+describe('migrating an old save to the channel layout', () => {
+  /** The ids the levels had before the channel move. */
+  const LEGACY_IDS = ['2-1', '2-2', '2-3', '2-4'];
+  /** The ids they have now. */
+  const NEW_IDS = ['1-3', '2-1', '3-1', '4-1'];
+
+  it('maps every old level id onto its new one', () => {
+    expect(migrateLevelId('2-1')).toBe('1-3');
+    expect(migrateLevelId('2-2')).toBe('2-1');
+    expect(migrateLevelId('2-3')).toBe('3-1');
+    expect(migrateLevelId('2-4')).toBe('4-1');
+  });
+
+  it('leaves an id that is already current alone', () => {
+    expect(migrateLevelId('1-1')).toBe('1-1');
+    expect(migrateLevelId('1-2')).toBe('1-2');
+    expect(migrateLevelId('1-3')).toBe('1-3');
+    expect(migrateLevelId('2-1')).not.toBe('2-1');
+  });
+
+  it('moves the unlocks, the bests and the cleared list', () => {
+    const storage = memoryStorage();
+    storage.setItem(
+      'decodify.save.v1',
+      JSON.stringify({
+        version: 1,
+        unlocked: ['1-1', '2-1', '2-2', '2-3', '2-4'],
+        best: {
+          '2-1': { coins: 7, score: 300, timeMs: 9000 },
+          '2-2': { coins: 3, score: 200 },
+        },
+      }),
+    );
+
+    const save = new SaveManager(storage);
+    expect(save.isUnlocked('1-3')).toBe(true);
+    expect(save.isUnlocked('2-1')).toBe(true);
+    expect(save.isUnlocked('3-1')).toBe(true);
+    expect(save.isUnlocked('4-1')).toBe(true);
+    expect(save.bestFor('1-3')?.coins).toBe(7);
+    expect(save.bestFor('1-3')?.timeMs).toBe(9000);
+    expect(save.bestFor('2-1')?.coins).toBe(3);
+    expect(save.bestFor('2-2')).toBeUndefined();
+  });
+
+  it('rebuilds the cleared list of a v1 save from its best entries', () => {
+    const storage = memoryStorage();
+    storage.setItem(
+      'decodify.save.v1',
+      JSON.stringify({
+        version: 1,
+        unlocked: ['1-1'],
+        best: { '2-1': { coins: 1, score: 10 }, '2-2': { coins: 1, score: 10 } },
+      }),
+    );
+
+    const save = new SaveManager(storage);
+    expect(save.isCleared('1-3')).toBe(true);
+    expect(save.isCleared('2-1')).toBe(true);
+    expect(save.clearedLevels).toEqual(['1-3', '2-1']);
+  });
+
+  it('keeps a v2 save as it is', () => {
+    const storage = memoryStorage();
+    storage.setItem(
+      'decodify.save.v1',
+      JSON.stringify({
+        version: 2,
+        unlocked: ['1-1', '1-2'],
+        best: { '1-2': { coins: 2, score: 20 } },
+        cleared: ['1-1', '1-2'],
+        milestones: { 'first-signal': 0 },
+      }),
+    );
+
+    const save = new SaveManager(storage);
+    expect(save.isCleared('1-2')).toBe(true);
+    expect(save.bestFor('1-2')?.coins).toBe(2);
+    expect(save.milestoneState['first-signal']).toBe(0);
+  });
+});
+
+describe('milestone state', () => {
+  it('starts empty', () => {
+    const save = new SaveManager(memoryStorage());
+    expect(save.milestoneState).toEqual({});
+  });
+
+  it('only ever moves a tier forward', () => {
+    const save = new SaveManager(memoryStorage());
+    save.setMilestoneTiers({ 'first-signal': 0 });
+    save.setMilestoneTiers({ 'first-signal': 2 });
+    expect(save.milestoneState['first-signal']).toBe(2);
+    save.setMilestoneTiers({ 'first-signal': 1 });
+    expect(save.milestoneState['first-signal']).toBe(2);
+  });
+
+  it('ignores rubbish tier values', () => {
+    const save = new SaveManager(memoryStorage());
+    save.setMilestoneTiers({ 'first-signal': Number.NaN, other: 1 });
+    expect(save.milestoneState['first-signal']).toBeUndefined();
+    expect(save.milestoneState['other']).toBe(1);
+  });
+
+  it('persists the milestone state across instances', () => {
+    const storage = memoryStorage();
+    const first = new SaveManager(storage);
+    first.setMilestoneTiers({ 'first-signal': 0, courier: 1 });
+
+    const second = new SaveManager(storage);
+    expect(second.milestoneState['first-signal']).toBe(0);
+    expect(second.milestoneState['courier']).toBe(1);
+  });
+});
+
+describe('the cleared list', () => {
+  it('remembers the order the levels were cleared in', () => {
+    const save = new SaveManager(memoryStorage());
+    expect(save.markCleared('1-2')).toBe(true);
+    expect(save.markCleared('1-3')).toBe(true);
+    expect(save.markCleared('1-2')).toBe(false);
+    expect(save.clearedLevels).toEqual(['1-2', '1-3']);
   });
 });

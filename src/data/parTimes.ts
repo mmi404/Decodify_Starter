@@ -6,21 +6,38 @@
  *   - 1.6x   = allowance for jumps, enemies and detours over a straight run
  *   - ceil5  = round up to a whole 5 seconds
  *
+ * The key is the level id, which reads `<channel>-<slot>`:
+ *
  * Level          tiles  gates  run(s)  par
  *   1-1            64     0      7.7    15 s
  *   1-2            72     0      8.7    15 s
- *   2-1            88     1     10.6    25 s
- *   2-2           108     1     13.0    25 s
- *   2-3           132     2     15.9    35 s
- *   2-4           100     2     12.1    30 s
+ *   1-3            88     1     10.6    25 s
+ *   2-1           108     1     13.0    25 s
+ *   3-1           132     2     15.9    35 s
+ *   4-1           100     2     12.1    30 s
  */
 export const PAR_MS: Record<string, number> = {
   '1-1': 15_000,
   '1-2': 15_000,
+  '1-3': 25_000,
   '2-1': 25_000,
-  '2-2': 25_000,
-  '2-3': 35_000,
-  '2-4': 30_000,
+  '3-1': 35_000,
+  '4-1': 30_000,
+};
+
+/**
+ * Old level ids and the ids they became when the channels were introduced.
+ *
+ * A save from before the channel guide still holds `best` entries and
+ * `unlocked` ids under the old names. This table is what keeps a player's
+ * earned progress: see `migrateLevelId` in src/systems/SaveManager.ts.
+ */
+export const LEGACY_LEVEL_IDS: Record<string, string> = {
+  // The test-pattern levels kept their ids when they moved to channel 1.
+  '2-1': '1-3',
+  '2-2': '2-1',
+  '2-3': '3-1',
+  '2-4': '4-1',
 };
 
 /** The par time in ms for a level, or undefined if it has none. */

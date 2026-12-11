@@ -72,6 +72,16 @@ export const THEMES: Record<ThemeName, Theme> = {
     style: 'vhs',
     tile: { top: 0xff4fd8, fill: 0x0f2a34, edge: 0x2ee6d6 },
   },
+  /** CH 05 Signal Blackout: the tower in the dark, lit only by emergency amber. */
+  blackout: {
+    sky: 0x0a0a12,
+    hillFar: 0x1a1526,
+    hillNear: 0x0d0b16,
+    cloud: 0xffb347,
+    accent: 0xffb347,
+    style: 'blackout',
+    tile: { top: 0xffb347, fill: 0x16121f, edge: 0xff7043 },
+  },
 };
 
 export function resolveTheme(name?: string): Theme {
@@ -79,16 +89,25 @@ export function resolveTheme(name?: string): Theme {
   return THEMES.meadow;
 }
 
-/** Channel-guide metadata: the TV-channel framing used by Level Select. */
+/**
+ * Channel-guide metadata: the TV-channel framing used by Level Select.
+ *
+ * The real source of truth is `src/channels/channels.ts`; this map only
+ * exists so a theme can be looked up by name. The three starter themes are
+ * not channels of the guide: they are the "test pattern" look.
+ */
+const TEST_PATTERN = { number: 'CH 00', name: 'TEST PATTERN', accent: 0xffd166, accentCss: '#ffd166' };
+
 export const CHANNELS: Record<
   ThemeName,
   { number: string; name: string; accent: number; accentCss: string }
 > = {
-  meadow: { number: 'CH 00', name: 'TEST PATTERN', accent: 0xffd166, accentCss: '#ffd166' },
-  cave: { number: 'CH 00', name: 'TEST PATTERN', accent: 0xffd166, accentCss: '#ffd166' },
-  dusk: { number: 'CH 00', name: 'TEST PATTERN', accent: 0xffd166, accentCss: '#ffd166' },
+  meadow: TEST_PATTERN,
+  cave: TEST_PATTERN,
+  dusk: TEST_PATTERN,
   lcd: { number: 'CH 01', name: 'GREEN GLASS', accent: 0x9bbc0f, accentCss: '#9bbc0f' },
   neon: { number: 'CH 02', name: 'NEON DUSK STRIP', accent: 0xff3d8b, accentCss: '#ff3d8b' },
   glitch: { number: 'CH 03', name: 'CHROMATIC LAG', accent: 0x00f0ff, accentCss: '#00f0ff' },
   vhs: { number: 'CH 04', name: 'VHS REWIND', accent: 0xff4fd8, accentCss: '#ff4fd8' },
+  blackout: { number: 'CH 05', name: 'SIGNAL BLACKOUT', accent: 0xffb347, accentCss: '#ffb347' },
 };

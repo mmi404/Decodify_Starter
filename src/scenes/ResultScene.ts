@@ -3,7 +3,7 @@ import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
 import { playMusic } from '@/core/sfx';
 import { beatsPar, parFor } from '@/data/parTimes';
-import { allLevels, getLevel, nextLevel } from '@/levels/worlds';
+import { allLevels, finalLevelId, getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { save } from '@/systems/SaveManager';
 import { session } from '@/systems/session';
@@ -66,7 +66,9 @@ export class ResultScene extends Phaser.Scene {
     nextName: string | undefined,
     best: ReturnType<typeof save.bestFor>,
   ): void {
-    const isFinale = !nextId;
+    // The ending belongs to the true last level of the guide, whatever it
+    // happens to be called. No hard-coded id.
+    const isFinale = data.levelId === finalLevelId() && !nextId;
     const headline = this.add
       .text(GAME.WIDTH / 2, 98, isFinale ? 'ALL CHANNELS RESTORED' : 'LEVEL COMPLETE', {
         fontFamily: GAME.PIXEL,

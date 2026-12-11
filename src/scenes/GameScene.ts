@@ -379,6 +379,7 @@ export class GameScene extends Phaser.Scene {
       coins: gameState.levelCoins,
       score: gameState.score,
       lives: gameState.lives,
+      timeMs: gameState.levelTimeMs,
     });
 
     this.burst(this.player.x, this.player.y - 24, 0x7ef2d0, 18);

@@ -1,9 +1,9 @@
 {
-  "_readme": "Copy this file to make a new level. Give it a unique id, then add it to src/levels/worlds.ts.",
-  "id": "1-3",
-  "world": 1,
+  "_readme": "Copy this file into your channel's folder. The id must be <channel>-<slot>, e.g. 2-2 for slot 2 of channel 2. Then import it in src/levels/worlds.ts and add it to that channel's level list.",
+  "id": "2-2",
+  "world": 2,
   "name": "Untitled Level",
-  "theme": "meadow",
+  "theme": "neon",
   "playerStart": {
     "x": 2,
     "y": 10
