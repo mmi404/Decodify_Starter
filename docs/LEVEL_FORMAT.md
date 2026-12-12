@@ -30,7 +30,7 @@ one channel, and its id says which:
 | 2      | `neon`    | Neon Dusk Strip  | `neon`     | 2-1 … 2-8 (all eight) |
 | 3      | `glitch`  | Chromatic Lag    | `glitch`   | 3-1 … 3-8 (all eight) |
 | 4      | `vhs`     | VHS Rewind       | `vhs`      | 4-1 … 4-8 (all eight) |
-| 5      | `blackout`| Signal Blackout  | `blackout` | *(not authored yet)* |
+| 5      | `blackout`| Signal Blackout  | `blackout` | 5-1 … 5-8 (all eight) |
 
 The channel list lives in `src/channels/channels.ts` and is the single source
 of truth for the channel numbers, names, themes and accent colours.
@@ -169,6 +169,7 @@ passed through untouched — that is how each type gets its own options.
 | `enemy.twin`      | `band`              | A Twin Drone: a hovering armoured shell. Solid wall in its armour band, stompable once the lane is flipped. |
 | `enemy.lag`       | —                   | A Lag Drone: flies to where you were a moment ago, not where you are. Stomp to defeat. |
 | `enemy.tracker`   | —                   | A Tracker: dives at a running courier, crawls low at one who stops. Only a crawling Tracker can be stomped. |
+| `enemy.umbra`     | —                   | An Umbra: invisible and harmless in the dark. Light it and it shows itself, crawls towards you, and can be stomped. |
 | `npc.keeper`      | `name`, `lines[]`   | Friendly NPC. Bumps into them to read dialogue.      |
 | `platform.moving` | `dx`, `dy`, `speed` | Glides back and forth. `dx`/`dy` are in tiles.       |
 | `glyph`           | `letter`            | A floating cipher letter.                            |
@@ -178,10 +179,12 @@ passed through untouched — that is how each type gets its own options.
 | `block.null`      | `w`, `h`            | A Null Wall: solid in both lanes, and it jams the lane flip within four tiles. |
 | `block.flicker`   | `w`, `h`            | A Data Block: solid, then flickering, then open on a shared beat. Never closes on you. |
 | `block.bridge`    | `band`, `w`, `h`    | A Signal Bridge: solid in one colour only. Retunes to your lane the moment you stand on it. |
+| `block.sequence`  | `sequence`, `w`, `h`| A Sequence Gate: shows a row of arrows. Press the same arrows in the same order and the door opens. |
 | `item.cell`       | —                   | A Signal Cell. Picking it up starts the overdrive.   |
 | `item.prism`      | —                   | A Prism Shard. Picking it up swaps the lane, and the swap is jam-proof. |
 | `item.echo`       | —                   | An Echo Cache. Picking it up drops a decoy of you that a Lag Drone will chase. |
 | `item.spool`      | —                   | A Rewind Spool. Picking it up banks one rewind: press `X` to snap back to the last relay antenna. |
+| `item.flare`      | —                   | A Flare. Picking it up burns for six seconds and lights the world out to six tiles. |
 | `checkpoint`      | —                   | A relay antenna that saves your run.                 |
 
 Example with options:
@@ -224,6 +227,9 @@ Most objects are centred on their tile. Two useful exceptions:
   tiles 34…39 on row 15. Put the bridge on the **row the courier walks on**
   — the empty tile above the floor — so it reads as floor rather than as a
   wall.
+- `block.sequence` is anchored at its **top-left** tile as well, and covers
+  `w` × `h` tiles. A gate at `x: 32, y: 11, w: 1, h: 3` is the tall panel
+  standing on the floor in front of the door.
 
 ### The walk row
 
@@ -613,6 +619,121 @@ that is out of reach with no spool to spend is not a puzzle, it is a wall.
 
 ---
 
+## The Signal Blackout mechanics (CH 05)
+
+CH 05 is the tower itself, and the tower has **no light of its own**. It has
+three mechanics of its own, and all three read as one sentence: *the dark is
+only dangerous where you cannot see, so the job is to carry your own light and
+read what it shows you.*
+
+The channel never hides the courier. The courier always carries a readable
+glow of three tiles, so a level is never unreadable: you always know where you
+are, and you always see an umbra before it is close enough to hurt you.
+
+### Flare — `item.flare`
+
+A cartridge of emergency light. Picking one up **burns for six seconds** and
+lights the world around you out to six tiles — a far wider circle than the
+courier's own three-tile glow.
+
+```json
+{ "type": "item.flare", "x": 19, "y": 11 }
+```
+
+While it burns, the umbras inside that circle come out and can be seen; when
+it dies they go back in. So a flare is two things at once: the answer to a
+dark stretch, and the bait that makes a hidden enemy show itself.
+
+Put the flare **where the courier passes on the way**, not somewhere they have
+to go back for. A flare on a one-way ledge two tiles above the walk row is the
+usual shape: the courier grabs it on the way past and carries the light with
+them for the rest of the stretch.
+
+### Umbra — `enemy.umbra`
+
+The thing that is in the dark. It is **invisible and harmless while it is
+unlit** — it cannot touch you, and you cannot stomp it. **Light it and it
+shows itself**: it becomes visible, it starts crawling towards you at 26 px/s,
+and now it can hurt you.
+
+```json
+{ "type": "enemy.umbra", "x": 24, "y": 13 }
+```
+
+One rule, and it is enforced in `src/systems/umbra.ts`: **the light decides**.
+A lit umbra can be seen and can hurt the courier; an unlit one can be neither.
+
+Because the courier's own glow reaches three tiles, an umbra right beside them
+is always visible — so it can never be an unfair hit, because it was on screen
+when it hit them.
+
+An umbra needs **open floor**. It does not patrol, but a lit one crawls, and a
+crawler that has nowhere to go is a wall the courier has to jump. Keep it off
+the walk row next to a Sequence Gate: the courier has to stand still to answer
+the door, and a lit umbra next to a door kills them while they read it. Put it
+on the **runway** instead, where the courier meets it at a run and can jump it.
+
+### Sequence Gate — `block.sequence`
+
+A dead broadcast door. It shows a short row of arrows, and the courier has to
+**press the same arrows in the same order**.
+
+```json
+{ "type": "block.sequence", "x": 32, "y": 11, "w": 1, "h": 3, "sequence": "up,right,down" }
+```
+
+`sequence` is a comma-separated list of `up`, `down`, `left` and `right`. The
+arrows are the same keys the courier moves with — `1` is up, `2` is down, `3`
+is left, `4` is right — so nothing new has to be learned: the courier only has
+to look at the door.
+
+Two rules keep it fair, and both are enforced in
+`src/systems/sequenceGate.ts`:
+
+- a **wrong arrow resets the sequence**, so the door is never a trap. Read it
+  again and try again;
+- only the gate the courier is **standing at** takes the answer, so a door
+  further down the level can never be half-open before they arrive.
+
+`w` and `h` are **tile counts**. A gate is anchored at its **top-left** tile
+and stands on the floor, so a gate at `x: 32, y: 11, w: 1, h: 3` fills the
+tiles (32, 11), (32, 12) and (32, 13) — the tall panel in front of the door.
+
+### The eight new levels
+
+| Level | Name | What it adds |
+| :--- | :--- | :--- |
+| `5-1` | Dark | The Flare and the dark. Flares on ledges, the word LIGHT to spell. |
+| `5-2` | Something In It | The Umbra. The courier's own glow makes it show itself, and the word SHADE to spell. |
+| `5-3` | The Door | The Sequence Gate. Four doors, each with a longer code, and the word CODE to spell. |
+| `5-4` | Low Signal | The wall and the door together, and the Signal Cell and the Dead Channel Wall come back. Four doors, four walls, four cells. |
+| `5-5` | Both Ways | The doors want arrows and the walls want the overdrive. Five doors, five walls, five cells. |
+| `5-6` | Dropout | Every kind of wall on one floor. Five doors, five walls, five cells, the word RELAY to spell. |
+| `5-7` | Long Blackout | The harder mix: six doors, six walls, six cells, six antennas, and the word SIGNAL to spell. |
+| `5-8` | Last Light | The finale: seven doors, seven walls, seven cells, seven antennas, the word ONAIR to spell, and the ending that puts the tower back on air. |
+
+Each of them also needs three things outside the JSON, exactly as CH 01's to
+CH 04's do:
+
+- a **coaching tip** on its level card, in `src/data/guideTips.ts` — and the
+  tip may only mention mechanics the level really has;
+- a **par time** in `src/data/parTimes.ts`;
+- the level has to be registered in `src/levels/worlds.ts`.
+
+### Designing around the darkness
+
+Two rules come out of the channel and they are worth writing down:
+
+- **A wall that burns open needs a cell in front of it and runway after it.**
+  The cell has to be picked up *before* the wall, or the courier arrives with a
+  cold meter. And the wall needs three or more tiles of floor before the next
+  pit, because the courier is still accelerating when they leave it.
+- **A door needs a clear floor in front of it.** The courier stands still to
+  answer, so nothing that can kill them may be inside their own glow while
+  they do.
+
+---
+
 ## Validator
 
 ```bash
@@ -712,6 +833,24 @@ The VHS Rewind mechanics are part of the same search. The checker knows that
 - a **Signal Bridge** must be **passable**: the courier has to be able to stand
   on its top edge or walk past its side. A bridge that seals the level off is
   an **error**.
+
+Each of those is a rule in `src/solve/rules.ts` and each has a unit test.
+
+The Signal Blackout mechanics are part of the same search. The checker knows
+that
+
+- a **Flare** must be reachable. A Flare nobody can touch is the courier's
+  light and it is not there, so an unreachable flare is an **error**;
+- an **Umbra** must be reachable. It is stompable like any other enemy, so it
+  never blocks the path, but an Umbra nobody can reach is dead weight — and
+  in a level built around "light it up and it comes out" it means the puzzle
+  has no answer, so an unreachable Umbra is an **error**;
+- a **Sequence Gate** must be reachable. The gate is a wall until the courier
+  repeats its arrows, and they can always do that standing next to it, so a
+  gate never makes a level impossible by itself. But a gate nobody can reach
+  seals the level off and its arrows would never be pressed, so the courier
+  has to be able to stand beside it or land on top of it. An unreachable gate
+  is an **error**.
 
 Each of those is a rule in `src/solve/rules.ts` and each has a unit test.
 

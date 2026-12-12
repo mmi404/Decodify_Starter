@@ -24,9 +24,8 @@ Open the printed URL, press Enter twice, and play. On Windows PowerShell, use `n
 ### The channel guide: 5 channels of 8 slots
 
 The game is built around a **channel guide**: five channels, eight level slots
-each, forty slots in total. Thirty-two levels are authored so far; the rest are empty
-slots that show as **"coming soon"** and are skipped by "next level", so an
-empty slot never breaks progression.
+each, forty slots in total. **All forty levels are authored** and playable, from
+the first step on Green Glass to the last broadcast on Signal Blackout.
 
 | Channel | Key | Theme | Levels | Word | What it teaches |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -34,7 +33,7 @@ empty slot never breaks progression.
 | **CH 02 Neon Dusk Strip** | `neon` | 80s synthwave dusk: striped sun, skyline, palms | 2-1 Night Drive, 2-2 Refraction, 2-3 Shell Game, 2-4 Dead Signal, 2-5 Crossfade, 2-6 Static Split, 2-7 Hard Mix, 2-8 The Strip | TUNE, then STRIP | Lane flip (`C`), mid-air flips, the Static Jammer; the Prism Shard, the Twin Drone and the Null Wall |
 | **CH 03 Chromatic Lag** | `glitch` | Glitchcore: RGB-split mountains, data blocks, jittering scanlines | 3-1 Lag Spike, 3-2 Echo Cache, 3-3 Delayed Reaction, 3-4 Broken Frame, 3-5 Bait, 3-6 Stuttered Door, 3-7 Worse Mix, 3-8 The Long Lag | CODE, then DECODE | Everything together, two gates, three lane bridges; then the Echo Cache, the Lag Drone and the Data Block |
 | **CH 04 VHS Rewind** | `vhs` | Vaporwave VHS: teal and magenta grid floor, tracking-noise bands, a PLAY OSD | 4-1 Rewind, 4-2 Take Two, 4-3 Tracking Noise, 4-4 One Colour, 4-5 Second Run, 4-6 Dropout, 4-7 Head Switch, 4-8 Take It Back | TAPE, TRACK, SOLO, SPOOL, SWITCH, REWIND | Lane flips over spikes, then the Rewind Spool, the Tracker and the Signal Bridge |
-| **CH 05 Signal Blackout** | `blackout` | The tower itself: no signal, no light, only what you remember | *(not authored yet)* | | |
+| **CH 05 Signal Blackout** | `blackout` | The tower itself: no signal, no light, only what you remember | 5-1 Dark, 5-2 Something In It, 5-3 The Door, 5-4 Low Signal, 5-5 Both Ways, 5-6 Dropout, 5-7 Long Blackout, 5-8 Last Light | LIGHT, SHADE, CODE, LIGHTER, DARK, RELAY, SIGNAL, ONAIR | The Flare, the Umbra and the Sequence Gate; then every kind of wall on one floor |
 
 Each channel has its own backdrop, tiles, HUD accent colour and music. Level
 JSON lives in `src/levels/channel<N>/`, and every level id says its channel
@@ -63,9 +62,9 @@ and the unit tests prove that every card sits inside the 960×540 canvas, that
 no card overlaps another, and that no card runs under the Puku booth or the
 pager dots.
 
-### Milestones: 30 data-driven goals
+### Milestones: 32 data-driven goals
 
-Thirty achievements in the spirit of Clash of Clans — first signal, channel
+Thirty-two achievements in the spirit of Clash of Clans — first signal, channel
 completed, star totals, coins, stomps, deathless clears and more — each with
 tiers and a progress bar. Three of them are about the Green Glass mechanics:
 **Overdrive** (Signal Cells picked up), **Dodger** (Charger drones stomped) and
@@ -74,10 +73,14 @@ Neon Dusk mechanics: **Refraction** (Prism Shards picked up), **Shell Game**
 (Twin Drones stomped after their shell opened) and **Dead Zone** (Null Walls
 got through). And three are about the Chromatic Lag mechanics: **Echo Chamber**
 (Echo Caches picked up), **Delayed Reaction** (Lag Drones stomped) and
-**Broken Frame** (Data Blocks got through while they were open). Six more are
+**Broken Frame** (Data Blocks got through while they were open). Four more are
 about the VHS Rewind mechanics: **Spool Tower** (Rewind Spools picked up),
-**Rewind Runner** (rewinds spent), **Tracking Lost** (Trackers stomped),
-**Retuned** (Signal Bridges crossed), plus the per-channel totals. They are
+**Rewind Runner** (rewinds spent), **Tracking Lost** (Trackers stomped) and
+**Retuned** (Signal Bridges crossed). Three are about the Signal Blackout
+mechanics: **Lightkeeper** (Flares picked up), **Into the Dark** (Umbras
+stomped while they were lit) and **Sequence Breaker** (Sequence Gates opened).
+The last one is **Perfectionist** — clear all forty levels of the game without
+dying on a single one. They are
 defined in one data file
 (`src/milestones/milestones.ts`), the logic is Phaser-free and unit tested, and
 the state lives in the save file. When you earn one, **Puku announces it**
@@ -250,6 +253,53 @@ Puku introduces each of the three the first time the player meets it, in a
 line of its own — *"That tracker dives while you run. Stop and it crawls."* —
 and a line is never played on a level that does not have the mechanic.
 
+### The Signal Blackout mechanics (CH 05, levels 5-1 to 5-8)
+
+CH 05 is the tower itself, and the tower has **no light of its own**. It gets
+three mechanics of its own, and all three are built around the same one idea:
+*the dark is only dangerous where you cannot see, so the job is to carry your
+own light and read what it shows you.*
+
+The channel never hides the courier's own glow: the courier always carries a
+readable light radius of three tiles, so a level is never unreadable — you
+always know where you are, and you always know what is about to reach you.
+
+- **Flare** (`item.flare`): a cartridge of emergency light. Picking one up
+  **burns for six seconds** and lights the world around you out to six tiles —
+  a far wider circle than the courier's own glow. While it burns, the umbras
+  in that circle come out and can be seen; when it dies, they go back in. It is
+  the answer to a dark stretch and the bait for a hidden enemy. Code:
+  `src/entities/Flare.ts`, `src/systems/flare.ts`.
+- **Umbra** (`enemy.umbra`): the thing that is in the dark. It is **invisible
+  and harmless while it is unlit** — it cannot touch you, and you cannot stomp
+  it. **Light it and it shows itself**: it becomes visible, it starts crawling
+  towards you, and now it can hurt you. So the umbra is only a problem where
+  your light reaches it, and the courier's own three-tile glow is enough to
+  make it visible before it is close enough to be dangerous. Code:
+  `src/entities/enemies/Umbra.ts`, `src/systems/umbra.ts`.
+- **Sequence Gate** (`block.sequence`): a dead broadcast door. It shows a short
+  row of arrows, and the courier has to **press the same arrows in the same
+  order**. The arrows are the same keys the courier moves with, so nothing new
+  has to be learned — the courier only has to look at the door. A wrong arrow
+  resets the sequence, so the door is never a trap: read it again and try
+  again. Only the door the courier is standing at takes the answer, so a door
+  further down the level can never be half-open before they arrive. Code:
+  `src/entities/SequenceGate.ts`, `src/systems/sequenceGate.ts`.
+
+The eight new levels build on each other: **5-1 Dark** teaches the flare and
+the dark, **5-2 Something In It** teaches the umbra, **5-3 The Door** teaches
+the gate, **5-4 Low Signal** puts the wall and the door together and brings
+back the Signal Cell and the Dead Channel Wall, **5-5 Both Ways** adds the
+overdrive walls, **5-6 Dropout** puts every kind of wall on one floor, **5-7
+Long Blackout** is the harder mix, and **5-8 Last Light** is the finale — the
+longest run in the game, seven doors, and the ending that puts the tower back
+on air. Every one of them has a coaching tip on its level card, a par time and
+a milestone.
+
+Puku introduces each of the three the first time the player meets it, in a
+line of its own — *"Something moved out there. Light it and you will see."* —
+and a line is never played on a level that does not have the mechanic.
+
 ### New enemies
 
 - **Glitch Walker** (`enemy.glitch`): flickers cyan and pink as a warning, then blinks two tiles forward, but only onto solid floor. Code: `src/entities/enemies/GlitchWalker.ts`, `src/systems/blink.ts`.
@@ -258,6 +308,7 @@ and a line is never played on a level that does not have the mechanic.
 - **Twin Drone** (`enemy.twin`): the armoured drone of the Neon Dusk channel. Solid in its armour band, stompable in the other. Code: `src/entities/enemies/TwinDrone.ts`.
 - **Lag Drone** (`enemy.lag`): the drone of the Chromatic Lag channel. Flies to where you were a moment ago, not where you are. Code: `src/entities/enemies/LagDrone.ts`.
 - **Tracker** (`enemy.tracker`): the tracking noise of the VHS Rewind channel. Dives at a running courier, crawls low at a courier who stops. Code: `src/entities/enemies/Tracker.ts`.
+- **Umbra** (`enemy.umbra`): the thing that is in the dark of Signal Blackout. Invisible and harmless while unlit; visible, crawling and dangerous once your light reaches it. Code: `src/entities/enemies/Umbra.ts`, `src/systems/umbra.ts`.
 
 ### Arcade shell and polish
 
