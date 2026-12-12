@@ -12,6 +12,12 @@ import { MAX_STARS, starsForLevel } from '@/milestones/progress';
 import { formatTime } from '@/utils/time';
 import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
+import {
+  rememberGuidePosition,
+  rememberedGuidePosition,
+  resolveGuidePosition,
+  type GuideEntry,
+} from '@/systems/guideMemory';
 import { session } from '@/systems/session';
 import { addCrtOverlay } from '@/ui/crt';
 import {
@@ -91,15 +97,19 @@ export class LevelSelectScene extends Phaser.Scene {
     super(SCENES.LEVEL_SELECT);
   }
 
-  create(): void {
+  create(data?: GuideEntry): void {
     this.cards = [];
     this.selected = 0;
     this.starting = false;
     playMusic('music_menu');
 
-    const guide = channelGuide();
-    // Start on the channel that holds the furthest level the player reached.
-    this.channelIndex = this.initialChannelIndex(guide);
+    // Where to open is the caller's business, not the save's: a migrated
+    // save can unlock a level on any channel, and the guide would then open
+    // somewhere the player never asked for.
+    const position = resolveGuidePosition(data, rememberedGuidePosition());
+    rememberGuidePosition(position);
+    this.channelIndex = position.channelIndex;
+    this.selected = position.slotIndex;
 
     this.buildBackdrop();
     addCrtOverlay(this);
@@ -125,7 +135,9 @@ export class LevelSelectScene extends Phaser.Scene {
     this.buildDjBooth();
     this.buildFooter();
 
-    this.select(0);
+    // The slot is clamped: `select` wraps around, and an empty channel has
+    // no card to select at all.
+    this.select(Math.max(0, Math.min(this.selected, this.cards.length - 1)));
 
     onKeys(this, LEFT_KEY_EVENTS, () => this.move(-1));
     onKeys(this, RIGHT_KEY_EVENTS, () => this.move(1));
@@ -139,7 +151,8 @@ export class LevelSelectScene extends Phaser.Scene {
         entry.slots.flatMap((slot) => (slot.level ? [slot.level.id] : [])),
       );
       save.unlockAll(ids);
-      this.scene.restart();
+      // Restart where the player is: the guide is still on the same channel.
+      this.scene.restart({ restore: true });
     });
     this.input.keyboard?.on('keydown-ESC', () => {
       if (this.starting) return;
@@ -157,17 +170,6 @@ export class LevelSelectScene extends Phaser.Scene {
       }
     });
     this.cameras.main.fadeIn(220, 0, 0, 0);
-  }
-
-  /** The channel that holds the furthest level the player has unlocked. */
-  private initialChannelIndex(guide: ReturnType<typeof channelGuide>): number {
-    const unlocked = save.snapshot.unlocked;
-    let best = 0;
-    guide.forEach((entry, index) => {
-      const anyUnlocked = entry.slots.some((slot) => slot.level && unlocked.includes(slot.level.id));
-      if (anyUnlocked) best = index;
-    });
-    return best;
   }
 
   /**
@@ -543,6 +545,9 @@ export class LevelSelectScene extends Phaser.Scene {
   private select(index: number): void {
     if (this.cards.length === 0 || this.starting) return;
     this.selected = (index + this.cards.length) % this.cards.length;
+    // Browsing the guide is being somewhere: remember it, so coming back
+    // from the milestones page lands on the same channel.
+    rememberGuidePosition({ channelIndex: this.channelIndex, slotIndex: this.selected });
     this.cards.forEach((card, i) => {
       const active = i === this.selected;
       card.frame.setStrokeStyle(active ? 3 : 2, active ? card.accent : 0xffffff, active ? 1 : 0.16);
@@ -646,6 +651,9 @@ export class LevelSelectScene extends Phaser.Scene {
     playSfx('sfx_static', 0.35);
 
     const channel = channelGuide()[this.channelIndex]!.channel;
+    // The player is going into this level: this is the channel the guide
+    // should reopen on when they come back.
+    rememberGuidePosition({ channelIndex: this.channelIndex, slotIndex: this.selected });
     const overlay = this.add
       .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x05020e, 1)
       .setOrigin(0)

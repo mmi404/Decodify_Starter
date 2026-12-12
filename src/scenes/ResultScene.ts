@@ -404,6 +404,8 @@ export class ResultScene extends Phaser.Scene {
     this.clearTimers();
     bus.emit('toast', { text: '' });
     gameState.reset();
-    this.scene.start(SCENES.LEVEL_SELECT);
+    // The guide reopens on the level that was just played. The id comes from
+    // the result, not from `gameState`: the reset above wiped that one.
+    this.scene.start(SCENES.LEVEL_SELECT, { levelId: this.result.levelId });
   }
 }

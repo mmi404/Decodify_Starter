@@ -217,7 +217,9 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private play(): void {
-    this.scene.start(SCENES.LEVEL_SELECT);
+    // From the title the guide always opens on CH 01, whatever the save
+    // holds: an old save can have a level unlocked on any channel.
+    this.scene.start(SCENES.LEVEL_SELECT, { restore: false });
   }
 
   private resetProgress(): void {

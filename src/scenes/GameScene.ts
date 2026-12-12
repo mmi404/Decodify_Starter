@@ -157,7 +157,9 @@ export class GameScene extends Phaser.Scene {
     const levelId = data.levelId ?? gameState.currentLevelId;
     const def = getLevel(levelId);
     if (!def) {
-      this.scene.start(SCENES.LEVEL_SELECT);
+      // The level is missing, so there is no channel to come back to: the
+      // guide opens on CH 01.
+      this.scene.start(SCENES.LEVEL_SELECT, { restore: false });
       return;
     }
 

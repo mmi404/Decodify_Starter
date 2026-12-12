@@ -95,6 +95,7 @@ export class PauseScene extends Phaser.Scene {
     manager.stop(SCENES.PAUSE);
     manager.stop(SCENES.HUD);
     manager.stop(SCENES.GAME);
-    manager.start(SCENES.LEVEL_SELECT);
+    // The guide reopens on the level that was being played.
+    manager.start(SCENES.LEVEL_SELECT, { levelId: this.levelId });
   }
 }

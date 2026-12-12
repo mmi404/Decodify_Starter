@@ -104,13 +104,15 @@ export class MilestonesScene extends Phaser.Scene {
 
     onKeys(this, UP_KEY_EVENTS, () => this.scrollBy(-1));
     onKeys(this, DOWN_KEY_EVENTS, () => this.scrollBy(1));
+    // The milestones page is only reachable from the guide, so going back
+    // returns to the channel the player was looking at.
     this.input.keyboard?.on('keydown-ESC', () => {
       playSfx('sfx_back', 0.4);
-      this.scene.start(SCENES.LEVEL_SELECT);
+      this.scene.start(SCENES.LEVEL_SELECT, { restore: true });
     });
     onKeys(this, CONFIRM_KEY_EVENTS, () => {
       playSfx('sfx_back', 0.4);
-      this.scene.start(SCENES.LEVEL_SELECT);
+      this.scene.start(SCENES.LEVEL_SELECT, { restore: true });
     });
 
     this.cameras.main.fadeIn(200, 0, 0, 0);
