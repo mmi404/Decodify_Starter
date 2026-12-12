@@ -32,8 +32,8 @@ empty slot never breaks progression.
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **CH 01 Green Glass** | `lcd` | Monochrome green handset screen: stepped pixel hills, dot-matrix glass | 1-1 Warm Up, 1-2 Color Bars, 1-3 Ping, 1-4 Charge, 1-5 Charger, 1-6 Dead Wall, 1-7 Relay, 1-8 Blackout | PING | Basic movement, then letters and cipher gates; the Signal Cell, the Charger and the Dead Channel Wall |
 | **CH 02 Neon Dusk Strip** | `neon` | 80s synthwave dusk: striped sun, skyline, palms | 2-1 Night Drive, 2-2 Refraction, 2-3 Shell Game, 2-4 Dead Signal, 2-5 Crossfade, 2-6 Static Split, 2-7 Hard Mix, 2-8 The Strip | TUNE, then STRIP | Lane flip (`C`), mid-air flips, the Static Jammer; the Prism Shard, the Twin Drone and the Null Wall |
-| **CH 03 Chromatic Lag** | `glitch` | Glitchcore: RGB-split mountains, data blocks, jittering scanlines | 3-1 Lag Spike, 3-2 Echo Cache, 3-3 Delayed Reaction, 3-4 Broken Frame, 3-5 Bait, 3-6 Stuttered Door, 3-7 Hard Mix, 3-8 The Long Lag | CODE, then DECODE | Everything together, two gates, three lane bridges; then the Echo Cache, the Lag Drone and the Data Block |
-| **CH 04 VHS Rewind** | `vhs` | Vaporwave VHS: teal and magenta grid floor, tracking-noise bands, a PLAY OSD | 4-1 Rewind, 4-2 Take Two, 4-3 Tracking Noise, 4-4 One Colour, 4-5 Second Run, 4-6 Dropout, 4-7 Head Switch, 4-8 Rewind | TAPE, TRACK, SOLO, SPOOL, SWITCH, REWIND | Lane flips over spikes, then the Rewind Spool, the Tracker and the Signal Bridge |
+| **CH 03 Chromatic Lag** | `glitch` | Glitchcore: RGB-split mountains, data blocks, jittering scanlines | 3-1 Lag Spike, 3-2 Echo Cache, 3-3 Delayed Reaction, 3-4 Broken Frame, 3-5 Bait, 3-6 Stuttered Door, 3-7 Worse Mix, 3-8 The Long Lag | CODE, then DECODE | Everything together, two gates, three lane bridges; then the Echo Cache, the Lag Drone and the Data Block |
+| **CH 04 VHS Rewind** | `vhs` | Vaporwave VHS: teal and magenta grid floor, tracking-noise bands, a PLAY OSD | 4-1 Rewind, 4-2 Take Two, 4-3 Tracking Noise, 4-4 One Colour, 4-5 Second Run, 4-6 Dropout, 4-7 Head Switch, 4-8 Take It Back | TAPE, TRACK, SOLO, SPOOL, SWITCH, REWIND | Lane flips over spikes, then the Rewind Spool, the Tracker and the Signal Bridge |
 | **CH 05 Signal Blackout** | `blackout` | The tower itself: no signal, no light, only what you remember | *(not authored yet)* | | |
 
 Each channel has its own backdrop, tiles, HUD accent colour and music. Level
@@ -196,7 +196,7 @@ The seven new levels build on each other: **3-2 Echo Cache** teaches the
 cache, **3-3 Delayed Reaction** teaches the drone, **3-4 Broken Frame** teaches
 the block, **3-5 Bait** puts the cache and the drone together (the decoy pulls
 the drone off you), **3-6 Stuttered Door** puts the drone at the doorway,
-**3-7 Hard Mix** is the harder mix of all three, and **3-8 The Long Lag** is
+**3-7 Worse Mix** is the harder mix of all three, and **3-8 The Long Lag** is
 the finale — the longest run on the channel, three caches, three drones, four
 data blocks and five relay antennas. Every one of them has a coaching tip on
 its level card, a par time and a milestone.
@@ -241,7 +241,7 @@ bridge, **4-5 Second Run** puts the spool and the Tracker together (bank a
 rewind, stop for the tracker, then snap back), **4-6 Dropout** puts all three
 in with lane puzzles, **4-7 Head Switch** is the harder mix — four bridges on
 four lanes and a last letter that is behind you, so the rewind is the answer —
-and **4-8 Rewind** is the finale, the longest run on the channel: five bridges,
+and **4-8 Take It Back** is the finale, the longest run on the channel: five bridges,
 five lanes, three spools, three trackers, five relay antennas and the word
 REWIND to spell. Every one of them has a coaching tip on its level card, a par
 time and a milestone.
@@ -439,11 +439,11 @@ to the last relay antenna with every letter you collected. **4-3 Tracking
 Noise** introduces the Tracker — it dives while you run, so stop and let it
 crawl, then jump on it. **4-4 One Colour** puts a Signal Bridge over a pit: it
 is solid in one lane only, and it retunes to your lane the moment you stand
-on it. **4-5** to **4-8** put all three together, ending with **4-8 Rewind**:
-five bridges on five lanes, three spools, three trackers and the word REWIND
-to spell.
+on it. **4-5** to **4-8** put all three together, ending with **4-8 Take It
+Back**: five bridges on five lanes, three spools, three trackers and the word
+REWIND to spell.
 
-Try the finale, **CH 04 · 4-8 Rewind**: spell REWIND, cross all five bridges in
+Try the finale, **CH 04 · 4-8 Take It Back**: spell REWIND, cross all five bridges in
 the right colour, and press **`X`** when you have to go back for a letter. Beat
 the par time for a gold ★, press **`V`** to hear Puku, and clear it for the
 "All channels restored" ending.

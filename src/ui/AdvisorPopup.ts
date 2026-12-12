@@ -2,7 +2,17 @@ import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
 import { AdvisorQueue, type AdvisorLine, type AdvisorMood } from '@/ai/advisorQueue';
 import { PUKU_MOODS, PUKU_PORTRAIT_SIZE, TEX } from '@/core/textures';
-import { BOTTOM, BUBBLE_GAP, BUBBLE_H, BUBBLE_W, LEFT, PORTRAIT_PX, hitArea } from '@/ui/advisorLayout';
+import {
+  BOTTOM,
+  BUBBLE_GAP,
+  BUBBLE_H,
+  BUBBLE_W,
+  LEFT,
+  PORTRAIT_PX,
+  type PopupSide,
+  hitArea,
+  popupRect,
+} from '@/ui/advisorLayout';
 
 /**
  * Puku's advisor popup: a big mascot portrait that bounces in from the
@@ -14,7 +24,9 @@ import { BOTTOM, BUBBLE_GAP, BUBBLE_H, BUBBLE_W, LEFT, PORTRAIT_PX, hitArea } fr
  *  - the bubble leaves by itself once the line had its read time, or when
  *    the player clicks it;
  *  - it stays clear of the touch buttons, the HUD counters, the par timer
- *    and the level hint toast.
+ *    and the level hint toast;
+ *  - it hops to the other side of the screen when an NPC caption would
+ *    otherwise be hidden behind it.
  *
  * The queue, priority and timing maths live in `src/ai/advisorQueue.ts`
  * (Phaser-free, unit tested). This class only draws what it is told.
@@ -58,6 +70,10 @@ export class AdvisorPopup {
   private animating = false;
   /** Optional hook the scene uses to play a sound when a line goes up. */
   private onShow?: (line: AdvisorLine) => void;
+  /** Which side of the screen the popup is on right now. */
+  private side: PopupSide = 'left';
+  /** The screen area an NPC caption is using, if one is showing. */
+  private avoid: { x: number; y: number; w: number; h: number } | null = null;
 
   constructor(scene: Phaser.Scene, options: AdvisorPopupOptions = {}) {
     this.scene = scene;
@@ -110,13 +126,7 @@ export class AdvisorPopup {
 
     // Clicking or tapping the popup sends Puku on his way. The hit area is
     // the popup's own box, so a click anywhere else on screen is ignored.
-    const area = hitArea();
-    this.root.setSize(area.w, area.h);
-    this.root.setInteractive(
-      new Phaser.Geom.Rectangle(area.x, area.y, area.w, area.h),
-      Phaser.Geom.Rectangle.Contains,
-    );
-    this.root.on('pointerdown', () => this.dismiss());
+    this.applyHitArea();
 
     this.onShow = options.onShow;
   }
@@ -124,24 +134,101 @@ export class AdvisorPopup {
   /* ------------------------------------------------------------- layout */
 
   private layout(): void {
-    const bubbleX = LEFT + PORTRAIT_PX + BUBBLE_GAP;
+    const side = this.side;
+    const bubbleX = side === 'left' ? LEFT + PORTRAIT_PX + BUBBLE_GAP : undefined;
     const bubbleY = BOTTOM - BUBBLE_H;
+    const bubbleW = BUBBLE_W;
+
+    // The bubble sits next to the portrait: to its right on the left side of
+    // the screen, to its left on the right side.
+    const x =
+      bubbleX !== undefined
+        ? bubbleX
+        : GAME.WIDTH - LEFT - PORTRAIT_PX - BUBBLE_GAP - bubbleW;
 
     this.bubble.clear();
     // Bubble body.
     this.bubble.fillStyle(0x0b0716, 0.9);
-    this.bubble.fillRoundedRect(bubbleX, bubbleY, BUBBLE_W, BUBBLE_H, 16);
+    this.bubble.fillRoundedRect(x, bubbleY, bubbleW, BUBBLE_H, 16);
     this.bubble.lineStyle(2, 0xffc857, 0.85);
-    this.bubble.strokeRoundedRect(bubbleX, bubbleY, BUBBLE_W, BUBBLE_H, 16);
-    // Tail pointing at Puku.
-    this.bubble.fillStyle(0x0b0716, 0.9);
-    this.bubble.fillTriangle(bubbleX + 2, bubbleY + 18, bubbleX + 2, bubbleY + 52, bubbleX - 14, bubbleY + 40);
-    this.bubble.lineStyle(2, 0xffc857, 0.85);
-    this.bubble.strokeTriangle(bubbleX + 2, bubbleY + 18, bubbleX + 2, bubbleY + 52, bubbleX - 14, bubbleY + 40);
+    this.bubble.strokeRoundedRect(x, bubbleY, bubbleW, BUBBLE_H, 16);
+    // Tail pointing at Puku: on the near edge of the bubble, next to him.
+    if (side === 'left') {
+      this.bubble.fillStyle(0x0b0716, 0.9);
+      this.bubble.fillTriangle(x + 2, bubbleY + 18, x + 2, bubbleY + 52, x - 14, bubbleY + 40);
+      this.bubble.lineStyle(2, 0xffc857, 0.85);
+      this.bubble.strokeTriangle(x + 2, bubbleY + 18, x + 2, bubbleY + 52, x - 14, bubbleY + 40);
+    } else {
+      const right = x + bubbleW;
+      this.bubble.fillStyle(0x0b0716, 0.9);
+      this.bubble.fillTriangle(right - 2, bubbleY + 18, right - 2, bubbleY + 52, right + 14, bubbleY + 40);
+      this.bubble.lineStyle(2, 0xffc857, 0.85);
+      this.bubble.strokeTriangle(right - 2, bubbleY + 18, right - 2, bubbleY + 52, right + 14, bubbleY + 40);
+    }
 
-    this.nameTag.setPosition(bubbleX + 14, bubbleY + 2);
-    this.badge.setPosition(bubbleX + BUBBLE_W - 12, bubbleY + 2);
-    this.body.setPosition(bubbleX + 17, bubbleY + 16);
+    this.portrait.setPosition(side === 'left' ? LEFT : GAME.WIDTH - LEFT, BOTTOM);
+    this.portrait.setOrigin(side === 'left' ? 0 : 1, 1);
+
+    this.nameTag.setPosition(x + 14, bubbleY + 2);
+    this.badge.setPosition(x + bubbleW - 12, bubbleY + 2);
+    this.body.setPosition(x + 17, bubbleY + 16);
+
+    this.applyHitArea();
+  }
+
+  /** Rebuilds the click area so it always matches the drawn popup. */
+  private applyHitArea(): void {
+    const area = hitArea(this.side);
+    this.root.setSize(area.w, area.h);
+    this.root.setInteractive(
+      new Phaser.Geom.Rectangle(area.x, area.y, area.w, area.h),
+      Phaser.Geom.Rectangle.Contains,
+    );
+  }
+
+  /**
+   * Remembers the screen area an NPC caption is using.
+   *
+   * The popup reads this when a line goes up: if the caption sits where the
+   * popup wants to be, Puku takes the other side. He keeps that side for the
+   * whole line, so he never hops about while he is speaking.
+   */
+  setAvoid(rect: { x: number; y: number; w: number; h: number } | null): void {
+    this.avoid = rect;
+  }
+
+  /** The side of the screen the popup is on right now. */
+  getSide(): PopupSide {
+    return this.side;
+  }
+
+  /** Moves the popup to a side and redraws it there. */
+  private setSide(side: PopupSide): void {
+    if (this.side === side) return;
+    this.side = side;
+    this.layout();
+  }
+
+  /**
+   * Picks the side for the line that is going up.
+   *
+   * The popup keeps its Clash of Clans look either way: Puku's portrait in
+   * the corner with the speech bubble next to him. He only swaps sides, and
+   * only while an NPC caption would be hidden behind him.
+   */
+  private chooseSide(): void {
+    const rect = this.avoid;
+    if (!rect) {
+      this.setSide('left');
+      return;
+    }
+    const left = popupRect('left');
+    const covers =
+      rect.x < left.x + left.w &&
+      left.x < rect.x + rect.w &&
+      rect.y < left.y + left.h &&
+      left.y < rect.y + rect.h;
+    this.setSide(covers ? 'right' : 'left');
   }
 
   /* -------------------------------------------------------------- show */
@@ -159,6 +246,10 @@ export class AdvisorPopup {
     this.typedChars = 0;
     this.typeAcc = 0;
     this.typed = false;
+
+    // Pick a side before the popup comes up, so Puku never hops about while
+    // he is speaking.
+    this.chooseSide();
 
     this.portrait.setFrame(PUKU_MOODS.indexOf(line.mood as AdvisorMood));
     this.body.setText('');

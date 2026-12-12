@@ -14,6 +14,9 @@ import { GAME } from '@/config/game';
  * to cover into the rectangle Phaser actually tests.
  */
 
+/** Which corner of the screen the popup sits in. */
+export type PopupSide = 'left' | 'right';
+
 /** Portrait size on screen, in pixels. */
 export const PORTRAIT_PX = 128;
 /** Bubble width, in pixels. */
@@ -24,6 +27,8 @@ export const BUBBLE_H = 92;
 export const BUBBLE_GAP = 10;
 /** Left margin of the whole popup. */
 export const LEFT = 22;
+/** Right margin of the whole popup, when it sits on the right. */
+export const RIGHT = 22;
 /** Bottom of the popup, above the on-screen touch buttons. */
 export const BOTTOM = GAME.HEIGHT - 132;
 
@@ -35,19 +40,18 @@ export interface Rect {
   h: number;
 }
 
-/** The portrait: Puku's head, anchored at the bottom-left of the popup. */
-export function portraitRect(): Rect {
-  return { x: LEFT, y: BOTTOM - PORTRAIT_PX, w: PORTRAIT_PX, h: PORTRAIT_PX };
+/** The portrait: Puku's head, anchored at the bottom of the popup. */
+export function portraitRect(side: PopupSide = 'left'): Rect {
+  const x = side === 'left' ? LEFT : GAME.WIDTH - RIGHT - PORTRAIT_PX;
+  return { x, y: BOTTOM - PORTRAIT_PX, w: PORTRAIT_PX, h: PORTRAIT_PX };
 }
 
-/** The speech bubble, to the right of the portrait. */
-export function bubbleRect(): Rect {
-  return {
-    x: LEFT + PORTRAIT_PX + BUBBLE_GAP,
-    y: BOTTOM - BUBBLE_H,
-    w: BUBBLE_W,
-    h: BUBBLE_H,
-  };
+/** The speech bubble, next to the portrait. */
+export function bubbleRect(side: PopupSide = 'left'): Rect {
+  const portrait = portraitRect(side);
+  const x =
+    side === 'left' ? portrait.x + PORTRAIT_PX + BUBBLE_GAP : portrait.x - BUBBLE_GAP - BUBBLE_W;
+  return { x, y: BOTTOM - BUBBLE_H, w: BUBBLE_W, h: BUBBLE_H };
 }
 
 /**
@@ -55,9 +59,9 @@ export function bubbleRect(): Rect {
  *
  * This is the box the player can click to send Puku away.
  */
-export function popupRect(): Rect {
-  const portrait = portraitRect();
-  const bubble = bubbleRect();
+export function popupRect(side: PopupSide = 'left'): Rect {
+  const portrait = portraitRect(side);
+  const bubble = bubbleRect(side);
   const x = Math.min(portrait.x, bubble.x);
   const y = Math.min(portrait.y, bubble.y);
   return {
@@ -75,8 +79,8 @@ export function popupRect(): Rect {
  * py - y + height / 2)`, so the rectangle has to be shifted by half the
  * container size to cover the pixels we actually want.
  */
-export function hitArea(): Rect {
-  const box = popupRect();
+export function hitArea(side: PopupSide = 'left'): Rect {
+  const box = popupRect(side);
   return {
     x: box.x + box.w / 2,
     y: box.y + box.h / 2,
@@ -86,7 +90,7 @@ export function hitArea(): Rect {
 }
 
 /** True when a screen point lands on the popup. */
-export function hitsPopup(px: number, py: number): boolean {
-  const box = popupRect();
+export function hitsPopup(px: number, py: number, side: PopupSide = 'left'): boolean {
+  const box = popupRect(side);
   return px >= box.x && px <= box.x + box.w && py >= box.y && py <= box.y + box.h;
 }

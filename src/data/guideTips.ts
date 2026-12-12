@@ -199,7 +199,7 @@ const TIPS: Record<string, GuideTip> = {
     ],
   },
   '3-7': {
-    headline: 'Hard Mix',
+    headline: 'Worse Mix',
     lines: [
       'Echo, lag drone and data block, all at once.',
       'Set the order: copy, then door, then run.',
@@ -271,7 +271,7 @@ const TIPS: Record<string, GuideTip> = {
     ],
   },
   '4-8': {
-    headline: 'Rewind',
+    headline: 'Take It Back',
     lines: [
       'The finale: five bridges, five lanes.',
       'REWIND is the word. Take it back to the start.',

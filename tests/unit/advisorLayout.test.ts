@@ -106,3 +106,50 @@ describe('advisor popup layout', () => {
     expect(area.y).toBe(box.y + box.h / 2);
   });
 });
+
+describe('the advisor popup on the right', () => {
+  it('keeps the bubble next to the portrait, not on top of it', () => {
+    const portrait = portraitRect('right');
+    const bubble = bubbleRect('right');
+    // The bubble ends where the portrait starts, with a gap between them.
+    expect(bubble.x + bubble.w).toBeLessThan(portrait.x);
+    expect(bubble.x + bubble.w).toBeGreaterThanOrEqual(portrait.x - 20);
+    expect(bubble.y + bubble.h).toBe(BOTTOM);
+  });
+
+  it('keeps the whole popup inside the canvas', () => {
+    const box = popupRect('right');
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.w).toBeLessThanOrEqual(GAME.WIDTH);
+  });
+
+  it('is the mirror image of the left-hand popup', () => {
+    const left = popupRect('left');
+    const right = popupRect('right');
+    expect(right.w).toBe(left.w);
+    expect(right.h).toBe(left.h);
+    // Mirrored about the centre of the screen.
+    expect(left.x).toBe(GAME.WIDTH - (right.x + right.w));
+  });
+
+  it('catches a click in the middle of the bubble', () => {
+    const bubble = bubbleRect('right');
+    const middle = { x: bubble.x + bubble.w / 2, y: bubble.y + bubble.h / 2 };
+    expect(hitsPopup(middle.x, middle.y, 'right')).toBe(true);
+    expect(phaserHitTest(hitArea('right'), middle.x, middle.y)).toBe(true);
+  });
+
+  it('does not catch a click on the left-hand popup', () => {
+    const left = popupRect('left');
+    const middle = { x: left.x + left.w / 2, y: left.y + left.h / 2 };
+    expect(hitsPopup(middle.x, middle.y, 'right')).toBe(false);
+    expect(phaserHitTest(hitArea('right'), middle.x, middle.y)).toBe(false);
+  });
+
+  it('leaves the right-hand popup clear of the NPC on the left of the level', () => {
+    // The NPC in 3-5 stands at screen x = 160 and its caption runs up to
+    // about x = 275, so the right-hand popup must start past that.
+    const right = popupRect('right');
+    expect(right.x).toBeGreaterThan(275);
+  });
+});

@@ -148,6 +148,13 @@ export interface GameEvents {
   'audio:muted': { muted: boolean };
   /** Touch button asked for a channel flip (same as pressing C). */
   'input:flip': Record<string, never>;
+  /**
+   * An NPC caption appeared and wants the screen to itself.
+   *
+   * The rect is in screen pixels. The advisor popup moves to the other side
+   * of the screen while it is set, so the caption stays readable.
+   */
+  'advisor:avoid': { rect: { x: number; y: number; w: number; h: number } | null };
 
   /* ---- Green Glass additions (the three new mechanics) ---- */
   /** The courier picked up a Signal Cell and the overdrive started. */

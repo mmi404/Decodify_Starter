@@ -13,6 +13,26 @@ import { session } from '@/systems/session';
 import { AdvisorPopup } from '@/ui/AdvisorPopup';
 import type { AdvisorMood } from '@/ai/advisorQueue';
 import { TouchControls } from '@/ui/TouchControls';
+import {
+  BAND_RIGHT,
+  COIN_ICON_X,
+  COINS_X,
+  DECODE_LABEL_X,
+  LIVES_RIGHT,
+  MUTE_RIGHT,
+  OVERDRIVE_BAR_H,
+  OVERDRIVE_BAR_W,
+  OVERDRIVE_BAR_X,
+  OVERDRIVE_BAR_Y,
+  OVERDRIVE_LABEL_X,
+  PAUSE_X,
+  REWIND_RIGHT,
+  ROW2_MID,
+  SCORE_X,
+  TIMER_X,
+  TOP_BAR_MID,
+  slotX,
+} from '@/ui/hudLayout';
 import { parFor } from '@/data/parTimes';
 import { formatTime } from '@/utils/time';
 import type { Band, ThemeName } from '@/types';
@@ -98,19 +118,19 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0)
       .setDepth(DEPTH.hud - 1);
 
-    this.add.image(30, 27, TEX.coin).setDepth(DEPTH.hud);
+    this.add.image(COIN_ICON_X, 27, TEX.coin).setDepth(DEPTH.hud);
     this.coinsText = this.add
-      .text(48, 28, '', { fontFamily: GAME.PIXEL, fontSize: '14px', color: '#ffe9a8' })
+      .text(COINS_X, TOP_BAR_MID, '', { fontFamily: GAME.PIXEL, fontSize: '14px', color: '#ffe9a8' })
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
     this.scoreText = this.add
-      .text(112, 28, '', { fontFamily: GAME.TERM, fontSize: '22px', color: '#dbe7ff' })
+      .text(SCORE_X, TOP_BAR_MID, '', { fontFamily: GAME.TERM, fontSize: '22px', color: '#dbe7ff' })
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
     this.parMs = parFor(this.levelId);
     this.parLabel = this.parMs === undefined ? '' : formatTime(this.parMs).replace(/\.\d$/, '');
     this.timeText = this.add
-      .text(250, 28, '', {
+      .text(TIMER_X, TOP_BAR_MID, '', {
         fontFamily: GAME.TERM,
         fontSize: this.parMs === undefined ? '22px' : '20px',
         color: '#9fe8ff',
@@ -121,16 +141,18 @@ export class HudScene extends Phaser.Scene {
     this.lastOverPar = undefined;
 
     // The rewind counter. It only appears once the courier has banked a
-    // rewind, so the HUD stays clean on the levels without a spool.
+    // rewind, so the HUD stays clean on the levels without a spool. It sits
+    // on the second row, with the other channel readouts, so a long time in
+    // the top bar never runs into it.
     this.rewindText = this.add
-      .text(340, 28, '', {
+      .text(REWIND_RIGHT, ROW2_MID, '', {
         fontFamily: GAME.PIXEL,
         fontSize: '10px',
         color: '#e8e2d0',
         backgroundColor: '#0b0716cc',
         padding: { x: 8, y: 5 },
       })
-      .setOrigin(0, 0.5)
+      .setOrigin(1, 0.5)
       .setDepth(DEPTH.hud)
       .setVisible(false);
 
@@ -153,15 +175,15 @@ export class HudScene extends Phaser.Scene {
       .setShadow(0, 2, '#00000088', 3);
 
     this.muteText = this.add
-      .text(GAME.WIDTH - 150, 28, '', { fontFamily: GAME.TERM, fontSize: '18px', color: '#9a8fb8' })
+      .text(MUTE_RIGHT, TOP_BAR_MID, '', { fontFamily: GAME.TERM, fontSize: '18px', color: '#9a8fb8' })
       .setOrigin(1, 0.5)
       .setDepth(DEPTH.hud);
     this.livesText = this.add
-      .text(GAME.WIDTH - 62, 27, '', { fontFamily: GAME.FONT, fontSize: '20px', color: '#ff8ba5' })
+      .text(LIVES_RIGHT, 27, '', { fontFamily: GAME.FONT, fontSize: '20px', color: '#ff8ba5' })
       .setOrigin(1, 0.5)
       .setDepth(DEPTH.hud);
     this.add
-      .text(GAME.WIDTH - 24, 27, '❚❚', { fontFamily: GAME.MONO, fontSize: '16px', color: '#ffffff' })
+      .text(PAUSE_X, 27, '❚❚', { fontFamily: GAME.MONO, fontSize: '16px', color: '#ffffff' })
       .setOrigin(0.5)
       .setDepth(DEPTH.hud)
       .setInteractive({ useHandCursor: true })
@@ -169,10 +191,10 @@ export class HudScene extends Phaser.Scene {
 
     // The overdrive meter. It only appears while the Signal Cell's charge is
     // running, so the player can see the power draining and plan the run.
-    // It sits in row 2, between the cipher slots and the band readout.
+    // It sits in row 2, to the right of the cipher slots and its own label.
     this.chargeBar = this.add.graphics().setDepth(DEPTH.hud);
     this.chargeLabel = this.add
-      .text(300, 74, 'OVERDRIVE', {
+      .text(OVERDRIVE_LABEL_X, ROW2_MID, 'OVERDRIVE', {
         fontFamily: GAME.PIXEL,
         fontSize: '10px',
         color: '#9dff5c',
@@ -184,14 +206,14 @@ export class HudScene extends Phaser.Scene {
     /* ------------------------------------------------------------ row 2 */
     if (this.words.length > 0) {
       this.wordLabel = this.add
-        .text(16, 74, 'DECODE', { fontFamily: GAME.TERM, fontSize: '18px', color: '#9a8fb8' })
+        .text(DECODE_LABEL_X, ROW2_MID, 'DECODE', { fontFamily: GAME.TERM, fontSize: '18px', color: '#9a8fb8' })
         .setOrigin(0, 0.5)
         .setDepth(DEPTH.hud);
       this.buildWordSlots();
     }
     if (usesBands) {
       this.bandText = this.add
-        .text(GAME.WIDTH - 16, 74, '', {
+        .text(BAND_RIGHT, ROW2_MID, '', {
           fontFamily: GAME.PIXEL,
           fontSize: '10px',
           color: '#ffffff',
@@ -241,6 +263,9 @@ export class HudScene extends Phaser.Scene {
       bus.on('channel:changed', ({ band, jammed }) => this.refreshBand(band, jammed)),
       bus.on('rewinds:changed', ({ count }) => this.refreshRewinds(count)),
       bus.on('radio:line', (line) => this.showAdvisor(line)),
+      // An NPC caption wants the screen to itself: Puku hops to the other
+      // side so the caption is never hidden behind his speech bubble.
+      bus.on('advisor:avoid', ({ rect }) => this.avoidRect(rect)),
       // M stops the speech and sends Puku on his way.
       bus.on('audio:muted', ({ muted }) => {
         if (muted) this.advisor?.dismiss();
@@ -314,10 +339,10 @@ export class HudScene extends Phaser.Scene {
     }
     this.chargeLabel?.setVisible(true);
 
-    const x = 374;
-    const y = 69;
-    const w = 110;
-    const h = 10;
+    const x = OVERDRIVE_BAR_X;
+    const y = OVERDRIVE_BAR_Y;
+    const w = OVERDRIVE_BAR_W;
+    const h = OVERDRIVE_BAR_H;
     bar.fillStyle(0x0b0716, 0.72);
     bar.fillRect(x - 2, y - 2, w + 4, h + 4);
     bar.fillStyle(0x2a2038, 1);
@@ -359,7 +384,7 @@ export class HudScene extends Phaser.Scene {
     this.wordLabel?.setText('DECODE').setColor('#9a8fb8');
     [...word].forEach((letter, i) => {
       const slot = this.add
-        .text(86 + i * 26, 74, letter, {
+        .text(slotX(i), ROW2_MID, letter, {
           fontFamily: GAME.PIXEL,
           fontSize: '14px',
           color: '#4a3a6a',
@@ -435,6 +460,17 @@ export class HudScene extends Phaser.Scene {
       priority: line.priority,
       mood: line.mood as AdvisorMood,
     });
+  }
+
+  /**
+   * Keeps the advisor popup off the screen area an NPC caption is using.
+   *
+   * The popup keeps its Clash of Clans look either way: Puku's portrait in
+   * the corner with the speech bubble next to him. He only swaps sides, and
+   * only while a caption would otherwise be hidden behind him.
+   */
+  private avoidRect(rect: { x: number; y: number; w: number; h: number } | null): void {
+    this.advisor?.setAvoid(rect);
   }
 
   /* ------------------------------------------------------------- toast */

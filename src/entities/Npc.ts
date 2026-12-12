@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import type { GameScene } from '@/scenes/GameScene';
 
@@ -102,6 +103,11 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
       ease: 'Back.easeOut',
     });
 
+    // Ask the advisor popup to keep clear of this caption. The popup sits on
+    // top of the game, so without this a caption near the left edge of the
+    // screen would be hidden behind Puku's speech bubble.
+    this.publishAvoid(bubble);
+
     this.scene.time.delayedCall(3600, () => {
       if (this.bubble !== bubble) return;
       this.scene.tweens.add({
@@ -111,8 +117,33 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
         onComplete: () => {
           if (this.bubble === bubble) this.bubble = undefined;
           bubble.destroy();
+          this.publishAvoid(null);
         },
       });
+    });
+  }
+
+  /**
+   * Tells the advisor popup which part of the screen the caption is on.
+   *
+   * The rect is in screen pixels, so the world position has to be run
+   * through the camera first.
+   */
+  private publishAvoid(bubble: Phaser.GameObjects.Text | null): void {
+    if (!bubble) {
+      bus.emit('advisor:avoid', { rect: null });
+      return;
+    }
+    const cam = this.scene.cameras.main;
+    const bounds = bubble.getBounds();
+    const worldView = cam.worldView;
+    bus.emit('advisor:avoid', {
+      rect: {
+        x: bounds.x - worldView.x,
+        y: bounds.y - worldView.y,
+        w: bounds.width,
+        h: bounds.height,
+      },
     });
   }
 }

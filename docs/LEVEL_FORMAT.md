@@ -470,7 +470,7 @@ jumped over, so the only way past is to time the beat.
 | `3-4` | Broken Frame | The Data Block. Four pillars, three antennas. |
 | `3-5` | Bait | Cache and drone together: the decoy pulls the drone off you. Two caches, two drones, four antennas. |
 | `3-6` | Stuttered Door | Drone and block together: the door opens on the beat, the drone does not wait. Four blocks, four drones, four antennas. |
-| `3-7` | Hard Mix | A longer mix: two caches, three drones, three blocks, four antennas. |
+| `3-7` | Worse Mix | A longer mix: two caches, three drones, three blocks, four antennas. |
 | `3-8` | The Long Lag | The finale: three caches, three drones, four blocks, five antennas. |
 
 Each of them also needs three things outside the JSON, exactly as CH 01's and
@@ -596,7 +596,7 @@ floor and it reads as a floor patch instead of a bridge.
 | `4-5` | Second Run | Spool and Tracker together: bank a spool, stop for the tracker, then snap back. |
 | `4-6` | Dropout | All three: three bridges on three lanes, two trackers, one spool. |
 | `4-7` | Head Switch | The harder mix: four bridges on four lanes, two trackers, and a last letter *behind* you — the rewind is the answer. |
-| `4-8` | Rewind | The finale: five bridges on five lanes, three spools, three trackers, five antennas, and the word REWIND to spell. |
+| `4-8` | Take It Back | The finale: five bridges on five lanes, three spools, three trackers, five antennas, and the word REWIND to spell. |
 
 Each of them also needs three things outside the JSON, exactly as CH 01's,
 CH 02's and CH 03's do:
