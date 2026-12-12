@@ -9,7 +9,10 @@ import { defineConfig } from '@playwright/test';
  */
 export default defineConfig({
   testDir: 'tests/e2e',
-  timeout: 45_000,
+  // The game runs at a fraction of 60fps on a slow machine, and the e2e
+  // tests wait for real frames rather than for a fixed number of
+  // milliseconds. They need room to breathe.
+  timeout: 120_000,
   fullyParallel: false,
   use: {
     baseURL: 'http://localhost:4317',

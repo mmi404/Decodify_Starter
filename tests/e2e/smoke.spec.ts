@@ -10,11 +10,24 @@ import { expect, test, type Page } from '@playwright/test';
  *   npm run test:e2e
  */
 
+/**
+ * The optional AI track asks a local gateway for radio lines. When no
+ * gateway is running the request fails, the browser logs the failed resource
+ * load, and the game falls back to its authored tape lines — which is the
+ * shipped, supported behaviour. That one failure is not a game error, so it
+ * is not counted here; every other console error still fails the test.
+ */
+function isOptionalAiFailure(message: { text(): string; location(): { url: string } }): boolean {
+  return message.location().url.includes('/llm/');
+}
+
 function collectErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
   page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(`console: ${message.text()}`);
+    if (message.type() !== 'error') return;
+    if (isOptionalAiFailure(message)) return;
+    errors.push(`console: ${message.text()}`);
   });
   return errors;
 }
@@ -32,23 +45,18 @@ async function bootToTitle(page: Page): Promise<void> {
     const game = (window as { __DECODIFY__?: { isBooted?: boolean } }).__DECODIFY__;
     return Boolean(game?.isBooted);
   });
-  await page.waitForTimeout(700);
-  await expect.poll(() => activeScenes(page)).toContain('Title');
+  await expect.poll(() => activeScenes(page), { timeout: 30_000 }).toContain('Title');
 }
 
 async function bootToLevel(page: Page): Promise<void> {
   await bootToTitle(page);
 
   await page.keyboard.press('Enter');
-  await page.waitForTimeout(400);
-  expect(await activeScenes(page)).toContain('LevelSelect');
+  await expect.poll(() => activeScenes(page), { timeout: 30_000 }).toContain('LevelSelect');
 
   await page.keyboard.press('Enter');
-  await page.waitForTimeout(700);
-
-  const scenes = await activeScenes(page);
-  expect(scenes).toContain('Game');
-  expect(scenes).toContain('Hud');
+  await expect.poll(() => activeScenes(page), { timeout: 30_000 }).toContain('Game');
+  expect(await activeScenes(page)).toContain('Hud');
 }
 
 test('boots, starts 1-1, and survives movement input', async ({ page }) => {
