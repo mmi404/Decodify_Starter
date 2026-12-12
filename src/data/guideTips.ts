@@ -158,6 +158,62 @@ const TIPS: Record<string, GuideTip> = {
       'Two antennas. Rage lane is optional coins only.',
     ],
   },
+  '3-2': {
+    headline: 'Echo Cache',
+    lines: [
+      'The echo cache drops a copy of you.',
+      'It stands where you stood, then fades away.',
+      'Nothing hunts you yet. Just watch the copy.',
+    ],
+  },
+  '3-3': {
+    headline: 'Delayed Reaction',
+    lines: [
+      'The lag drone goes where you were a moment ago.',
+      'Keep moving and it never catches up.',
+      'Three of them. Do not stand still.',
+    ],
+  },
+  '3-4': {
+    headline: 'Broken Frame',
+    lines: [
+      'The data block opens on the beat.',
+      'Watch the glow, then walk through it.',
+      'It never closes while you are standing on it.',
+    ],
+  },
+  '3-5': {
+    headline: 'Bait',
+    lines: [
+      'Drop an echo and the lag drone chases the copy.',
+      'The decoy pulls it away from you.',
+      'Two caches, two lag drones.',
+    ],
+  },
+  '3-6': {
+    headline: 'Stuttered Door',
+    lines: [
+      'The data block opens on the beat.',
+      'The lag drone does not wait for the beat.',
+      'Three relays. Pick your moment.',
+    ],
+  },
+  '3-7': {
+    headline: 'Hard Mix',
+    lines: [
+      'Echo, lag drone and data block, all at once.',
+      'Set the order: copy, then door, then run.',
+      'The beat does not wait for you.',
+    ],
+  },
+  '3-8': {
+    headline: 'The Long Lag',
+    lines: [
+      'The finale: the longest run on the channel.',
+      'Echo, lag drone and data block, all together.',
+      'Five relays. Take your time.',
+    ],
+  },
   '4-1': {
     headline: 'VHS Rewind',
     lines: [

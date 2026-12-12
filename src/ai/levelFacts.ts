@@ -105,9 +105,10 @@ const MECHANIC_PATTERNS: Array<{ mechanic: Mechanic; pattern: RegExp }> = [
     // only counts when the words right next to it say nothing about shells,
     // armour or twins: those words mark a line as being about the Twin
     // Drone. "twin drones" is rejected by the lookbehind, and "drones are
-    // armoured" by the lookahead.
+    // armoured" by the lookahead. "lag drone" is the Chromatic Lag enemy,
+    // so it is rejected too.
     pattern:
-      /\bchargers?\b|\bcharge[-\s]drones?\b|\bdash[-\s]drones?\b|\bdash(?:es|ing)?\s+at\s+you\b|\b(?<!twin )(?<!armoured )(?<!armored )\bdrones?\b(?!\s+(?:is|are|was|were)\s+(?:armou?red|shelled))/i,
+      /\bchargers?\b|\bcharge[-\s]drones?\b|\bdash[-\s]drones?\b|\bdash(?:es|ing)?\s+at\s+you\b|\b(?<!twin )(?<!lag )(?<!armoured )(?<!armored )\bdrones?\b(?!\s+(?:is|are|was|were)\s+(?:armou?red|shelled))/i,
   },
   {
     mechanic: 'dead wall',

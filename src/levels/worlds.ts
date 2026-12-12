@@ -15,6 +15,13 @@ import level26 from './channel2/2-6.json';
 import level27 from './channel2/2-7.json';
 import level28 from './channel2/2-8.json';
 import level31 from './channel3/3-1.json';
+import level32 from './channel3/3-2.json';
+import level33 from './channel3/3-3.json';
+import level34 from './channel3/3-4.json';
+import level35 from './channel3/3-5.json';
+import level36 from './channel3/3-6.json';
+import level37 from './channel3/3-7.json';
+import level38 from './channel3/3-8.json';
 import level41 from './channel4/4-1.json';
 import { CHANNEL_LIST, SLOTS_PER_CHANNEL, type Channel } from '@/channels/channels';
 import type { LevelDef } from '@/types';
@@ -77,8 +84,18 @@ const CHANNEL_LEVELS: Record<number, LevelDef[]> = {
     level27 as unknown as LevelDef,
     level28 as unknown as LevelDef,
   ],
-  // CH 03 Chromatic Lag.
-  3: [level31 as unknown as LevelDef],
+  // CH 03 Chromatic Lag: the lag tutorial, then the levels that introduce the
+  // Echo Cache, the Lag Drone and the Data Block.
+  3: [
+    level31 as unknown as LevelDef,
+    level32 as unknown as LevelDef,
+    level33 as unknown as LevelDef,
+    level34 as unknown as LevelDef,
+    level35 as unknown as LevelDef,
+    level36 as unknown as LevelDef,
+    level37 as unknown as LevelDef,
+    level38 as unknown as LevelDef,
+  ],
   // CH 04 VHS Rewind.
   4: [level41 as unknown as LevelDef],
   // CH 05 Signal Blackout: not authored yet. Its slots are all empty.
