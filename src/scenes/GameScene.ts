@@ -949,6 +949,11 @@ export class GameScene extends Phaser.Scene {
    * and the courier has to press the same arrows in the same order. The
    * arrows are the same keys the courier moves with, so nothing new has to
    * be learned — the courier just has to look at the gate.
+   *
+   * Only the gate the courier is standing at takes the press. Every gate
+   * listening at once would let one answer scribble on the doors further
+   * down the level, and a door that is already half open when the courier
+   * arrives cannot be read.
    */
   private pressSequenceGates(input: GateInput): void {
     let any = false;
@@ -957,6 +962,7 @@ export class GameScene extends Phaser.Scene {
         | SequenceGate
         | undefined;
       if (!gate || gate.isOpen) continue;
+      if (!this.touchingSequenceGate(gate)) continue;
       const result = gate.press(input);
       any = true;
       if (result === 'open') {
@@ -969,6 +975,20 @@ export class GameScene extends Phaser.Scene {
       }
     }
     if (any) playSfx('sfx_sequence', 0.25);
+  }
+
+  /**
+   * Is the courier at this gate?
+   *
+   * The courier has to be close enough to read the arrows, so the answer is
+   * theirs to give. The check is a plain distance so it does not depend on
+   * the physics body being exactly flush with the door.
+   */
+  private touchingSequenceGate(gate: SequenceGate): boolean {
+    const reach = GAME.TILE_SIZE * 2.5;
+    const dx = Math.abs(this.player.x - gate.center.x);
+    const dy = Math.abs(this.player.y - gate.center.y);
+    return dx <= reach && dy <= GAME.TILE_SIZE * 3;
   }
 
   /** Let the lit arrow on each Sequence Gate fade out. */
