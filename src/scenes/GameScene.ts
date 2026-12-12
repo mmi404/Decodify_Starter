@@ -847,7 +847,9 @@ export class GameScene extends Phaser.Scene {
     const result: RunResult = {
       outcome,
       levelId: this.levelDef.id,
-      coins: gameState.coins,
+      // The coins of *this* level, not the run total: the result screen puts
+      // them next to "best on this level", which is also a per-level count.
+      coins: gameState.levelCoins,
       score: gameState.score,
       lives: outcome === 'gameover' ? 0 : gameState.lives,
     };

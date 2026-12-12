@@ -31,3 +31,31 @@ describe('GameState credits', () => {
     expect(gameState.credits).toBe(3);
   });
 });
+
+describe('GameState coin counters', () => {
+  it('counts coins in the level and in the run', () => {
+    gameState.reset();
+    gameState.startRun('1-1');
+
+    gameState.addCoin();
+    gameState.addCoin();
+
+    expect(gameState.levelCoins).toBe(2);
+    expect(gameState.coins).toBe(2);
+  });
+
+  it('startLevel resets the level count but keeps the run count', () => {
+    gameState.reset();
+    gameState.startRun('1-1');
+    gameState.addCoin();
+    gameState.addCoin();
+    gameState.addCoin();
+
+    gameState.startLevel('1-2');
+
+    // The result screen shows the level's coins, next to a per-level best.
+    expect(gameState.levelCoins).toBe(0);
+    // The run count is what the HUD shows, and it carries across levels.
+    expect(gameState.coins).toBe(3);
+  });
+});
