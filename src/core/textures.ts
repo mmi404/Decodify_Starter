@@ -43,6 +43,12 @@ export const TEX = {
   twin: 'twin',
   /** The Null Wall: the Neon Dusk blocker that jams the lane flip. */
   nullWall: 'null-wall',
+  /** The Echo Cache: the Chromatic Lag pickup that leaves a decoy behind. */
+  echo: 'echo',
+  /** The Lag Drone: the Chromatic Lag drone that chases where you were. */
+  lagDrone: 'lag-drone',
+  /** The Data Block: the Chromatic Lag blocker that flickers on a beat. */
+  dataBlock: 'data-block',
 } as const;
 
 /** The advisor portrait is a strip of three moods, side by side. */
@@ -1013,8 +1019,127 @@ function drawNullWall(ctx: Ctx): void {
   ctx.stroke();
 }
 
-function drawHero(ctx: Ctx): void {
-  const ink = '#241a12';
+/**
+ * The Echo Cache: the Chromatic Lag pickup.
+ *
+ * It is a small mirrored pair of frames — like a face that has been split
+ * into red and blue halves by the lag. Two frames of 32×32: the closed cache,
+ * and the open one with the echo spilling out of it.
+ */
+function drawEcho(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 64, 32);
+
+  /** The cache body, drawn at `ox`, split into two lagging halves. */
+  const body = (ox: number, open: boolean): void => {
+    // The red half lags behind the blue one.
+    ctx.fillStyle = 'rgba(255, 61, 139, 0.85)';
+    rounded(ctx, ox + 6, 9, 20, 18, 5);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(25, 227, 208, 0.85)';
+    rounded(ctx, ox + 8, 8, 18, 19, 5);
+    ctx.fill();
+    // The bright seam where the two halves meet.
+    ctx.fillStyle = 'rgba(11, 7, 22, 0.55)';
+    ctx.fillRect(ox + 15, 9, 2, 18);
+    // The lid.
+    ctx.fillStyle = '#f4f1ff';
+    rounded(ctx, ox + 10, open ? 4 : 7, 12, 5, 2);
+    ctx.fill();
+    // The echo marks inside: little "copy" bars.
+    ctx.fillStyle = 'rgba(11, 7, 22, 0.65)';
+    ctx.fillRect(ox + 11, 18, 10, 2);
+    ctx.fillRect(ox + 11, 22, 6, 2);
+  };
+
+  // Frame 0: the cache is closed.
+  body(0, false);
+  // Frame 1: the cache is open and the echo is spilling out.
+  body(32, true);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+  ctx.fillRect(32 + 12, 0, 8, 5);
+  ctx.fillRect(32 + 14, 28, 4, 4);
+}
+
+/**
+ * The Lag Drone: the Chromatic Lag enemy.
+ *
+ * Two frames of 32×32: the drone with its "eye" trailing behind it (the lag
+ * tell) and the drone with a bright, wide eye (it has arrived).
+ */
+function drawLagDrone(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 64, 32);
+
+  /** The drone body, drawn at `ox`. */
+  const body = (ox: number, arrived: boolean): void => {
+    // The trail of where it was a moment ago.
+    ctx.fillStyle = 'rgba(255, 61, 139, 0.35)';
+    rounded(ctx, ox + 2, 12, 12, 14, 6);
+    ctx.fill();
+    // The drone itself.
+    ctx.fillStyle = '#241a4a';
+    rounded(ctx, ox + 8, 7, 20, 20, 9);
+    ctx.fill();
+    ctx.strokeStyle = '#9a6cff';
+    ctx.lineWidth = 1.5;
+    rounded(ctx, ox + 8, 7, 20, 20, 9);
+    ctx.stroke();
+    // The eye.
+    ctx.fillStyle = arrived ? '#ffd166' : '#19e3d0';
+    circle(ctx, ox + 18, 16, arrived ? 6 : 4);
+    ctx.fill();
+    ctx.fillStyle = '#241a12';
+    circle(ctx, ox + 18, 16, arrived ? 3 : 2);
+    ctx.fill();
+    // The little antenna that trails behind it.
+    ctx.strokeStyle = '#9a6cff';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(ox + 8, 13);
+    ctx.lineTo(ox + 1, 11);
+    ctx.stroke();
+  };
+
+  // Frame 0: chasing. The eye is small and the trail is visible.
+  body(0, false);
+  // Frame 1: arrived. The eye flares.
+  body(32, true);
+  ctx.fillStyle = 'rgba(255, 209, 102, 0.4)';
+  circle(ctx, 32 + 18, 16, 10);
+  ctx.fill();
+}
+
+/**
+ * The Data Block: the Chromatic Lag blocker.
+ *
+ * A 32×32 tile that repeats: a slab of scrambled picture, drawn as bands of
+ * colour that have come apart. So a row of them reads as one long band of
+ * broken signal.
+ */
+function drawDataBlock(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.fillStyle = '#150f2e';
+  ctx.fillRect(0, 0, 32, 32);
+  // The scrambled picture: colour bands that do not line up.
+  const rand = seededRandom(3301);
+  for (let y = 0; y < 32; y += 4) {
+    const shift = Math.floor(rand() * 5) - 2;
+    ctx.fillStyle = y % 8 === 0 ? '#ff3d8b' : '#19e3d0';
+    ctx.globalAlpha = 0.55;
+    ctx.fillRect(shift, y, 32, 2);
+    ctx.globalAlpha = 1;
+  }
+  // Dead scan lines.
+  ctx.fillStyle = 'rgba(11, 7, 22, 0.55)';
+  for (let y = 3; y < 32; y += 8) ctx.fillRect(0, y, 32, 2);
+  // The edges, so a row of blocks reads as one slab.
+  ctx.fillStyle = '#9a6cff';
+  ctx.fillRect(0, 0, 1, 32);
+  ctx.fillRect(31, 0, 1, 32);
+  ctx.fillRect(0, 0, 32, 1);
+  ctx.fillRect(0, 31, 32, 1);
+}
+
+function drawHero(ctx: Ctx): void {  const ink = '#241a12';
   const skin = '#f7a83c';
   const skinDark = '#d9842a';
   const jacket = '#2B1B4F';
@@ -1177,6 +1302,9 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.prism, 32, 32, drawPrism);
   makeCanvas(scene, TEX.twin, 64, 32, drawTwin);
   makeCanvas(scene, TEX.nullWall, 32, 32, drawNullWall);
+  makeCanvas(scene, TEX.echo, 64, 32, drawEcho);
+  makeCanvas(scene, TEX.lagDrone, 64, 32, drawLagDrone);
+  makeCanvas(scene, TEX.dataBlock, 32, 32, drawDataBlock);
   makeCanvas(scene, TEX.particle, 8, 8, (ctx) => {
     circle(ctx, 4, 4, 4);
     ctx.fillStyle = '#ffffff';
@@ -1195,6 +1323,8 @@ export function createGameTextures(scene: Phaser.Scene): void {
   addStripFrames(scene, TEX.jammer, 3, 32);
   addStripFrames(scene, TEX.charger, 4, 32);
   addStripFrames(scene, TEX.twin, 2, 32);
+  addStripFrames(scene, TEX.echo, 2, 32);
+  addStripFrames(scene, TEX.lagDrone, 2, 32);
 }
 
 function addStripFrames(scene: Phaser.Scene, key: string, count: number, size: number): void {

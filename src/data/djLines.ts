@@ -36,7 +36,13 @@ export type TapeKind =
   /** The Twin Drone: the armoured drone the flip opens. */
   | 'twin_intro'
   /** The Null Wall: the wall that jams the lane flip. */
-  | 'nullwall_intro';
+  | 'nullwall_intro'
+  /** The Echo Cache: the pickup that leaves a decoy of the courier behind. */
+  | 'echo_intro'
+  /** The Lag Drone: the drone that flies to where the courier was. */
+  | 'lag_intro'
+  /** The Data Block: the blocker that flickers between solid and open. */
+  | 'flicker_intro';
 
 /** Placeholder replaced by the decoded word in `gate_word` lines. */
 export const WORD_TOKEN = '{WORD}';
@@ -349,5 +355,47 @@ export const TAPE: Record<TapeKind, string[]> = {
     'That violet wall is null. The lane flip goes dead inside it.',
     'Null wall: the flip is jammed. Set the lane early.',
     'A prism shard still flips inside the null wall. Nice.',
+  ],
+  echo_intro: [
+    'That echo cache drops a copy of you. Grab it!',
+    'Echo cache! It leaves a decoy of you behind.',
+    'Take the echo cache. The drone will chase the copy.',
+    'That little cache makes a ghost of you. Pick it up.',
+    'An echo cache. Now there are two of you on screen.',
+    'Grab the cache. Your copy is the bait, not you.',
+    'The echo cache splits your picture. It is worth it.',
+    'That cache makes a decoy. The drone will follow it.',
+    'Echo cache ahead. Take it before the drone sees you.',
+    'One cache, one copy of you. Bait the drone with it.',
+    'That thing makes an echo of you. It is a decoy.',
+    'Echo cache: your own picture, running the wrong way.',
+  ],
+  lag_intro: [
+    'That lag drone chases where you were, not where you are!',
+    'Lag drone! It always flies to where you just were.',
+    'That drone is late. It follows your trail, not you.',
+    'It goes where you were a moment ago. Bait it with an echo.',
+    'Lag drone ahead. Move, then it will follow you there.',
+    'That drone cannot see you now. It sees where you were.',
+    'The drone is running on a delay. Use it, courier.',
+    'Lag drone. It chases your trail. Drop an echo to fool it.',
+    'That drone follows you from half a second ago.',
+    'Lag drone! Its picture of you is old. Keep moving.',
+    'Do not run from it straight. Break the line of sight.',
+    'The drone is behind you even when it is not.',
+  ],
+  flicker_intro: [
+    'That data block flickers. It opens on the beat!',
+    'Data block! It opens for a moment. Time your run.',
+    'The block is solid, then open. Watch the strobe.',
+    'Data blocks open together. Run through on the beat.',
+    'That block is scrambled picture. It flickers open.',
+    'When the block strobes, it is about to open. Go!',
+    'The data block opens every beat. Count it, then move.',
+    'Data block ahead. Solid, warn, open. That is the rhythm.',
+    'That block is only sometimes solid. Time the gap.',
+    'Flickering block. Wait for the warning, then dash.',
+    'The data block opens for a moment. Use that moment.',
+    'One beat, one opening. That is your window, courier.',
   ],
 };

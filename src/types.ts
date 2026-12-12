@@ -168,6 +168,16 @@ export interface GameEvents {
   'twin:near': { x: number; y: number };
   /** The courier came within a Null Wall's jam radius. */
   'nullwall:near': { x: number; y: number };
+
+  /* ---- Chromatic Lag additions (the three new mechanics) ---- */
+  /** The courier picked up an Echo Cache and dropped a decoy behind them. */
+  'echo:collected': { x: number; y: number };
+  /** The Lag Drone is close to where the courier was. */
+  'lag:near': { x: number; y: number };
+  /** The Lag Drone changed its mind and went after the echo instead. */
+  'lag:echoed': { x: number; y: number };
+  /** A Data Block opened on the beat. */
+  'flicker:opened': { x: number; y: number };
 }
 
 /** Result handed to the ResultScene. */

@@ -11,6 +11,9 @@ import { playSfx } from '@/core/sfx';
 import { BAND_COLOR, type BandBlock } from '@/entities/BandBlock';
 import type { Checkpoint } from '@/entities/Checkpoint';
 import type { Coin } from '@/entities/Coin';
+import type { DataBlock } from '@/entities/DataBlock';
+import { Echo } from '@/entities/Echo';
+import type { EchoCache } from '@/entities/EchoCache';
 import type { Enemy } from '@/entities/Enemy';
 import type { Glyph } from '@/entities/Glyph';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
@@ -25,6 +28,7 @@ import { getLevel, nextLevel } from '@/levels/worlds';
 import { StaticJammer, JAM_RADIUS } from '@/entities/enemies/StaticJammer';
 import { TwinDrone } from '@/entities/enemies/TwinDrone';
 import { channel, jamStrength } from '@/systems/channel';
+import { echoField, lagTrail, resetLagState } from '@/systems/lagState';
 import { nullJamStrength } from '@/systems/nullwall';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
@@ -57,6 +61,10 @@ export interface WorldGroups {
   nullWalls: Phaser.Physics.Arcade.StaticGroup;
   /** The shut shells of the Twin Drones: the walls they turn into. */
   twinShells: Phaser.Physics.Arcade.StaticGroup;
+  /** The Echo Caches: pickups that leave a decoy of the courier behind. */
+  echoes: Phaser.Physics.Arcade.Group;
+  /** The Data Blocks: blockers that flicker between solid and open. */
+  flickerBlocks: Phaser.Physics.Arcade.StaticGroup;
 }
 
 interface GameSceneData {
@@ -147,6 +155,8 @@ export class GameScene extends Phaser.Scene {
       prisms: this.physics.add.group({ allowGravity: false }),
       nullWalls: this.physics.add.staticGroup(),
       twinShells: this.physics.add.staticGroup(),
+      echoes: this.physics.add.group({ allowGravity: false }),
+      flickerBlocks: this.physics.add.staticGroup(),
     };
 
     this.level = new LevelManager(this, def);
@@ -158,6 +168,10 @@ export class GameScene extends Phaser.Scene {
     this.player.blinkUntil = this.time.now + 600;
     this.wasGrounded = false;
     this.leaveY = this.player.y;
+
+    // The Lag Drone reads the courier's history, so a new attempt starts with
+    // a clean trail. The spawn is the fallback point for the drone.
+    resetLagState(spawn.x, spawn.y);
 
     this.setupCamera();
     this.setupCollisions();
@@ -203,6 +217,8 @@ export class GameScene extends Phaser.Scene {
 
     this.player.update(time, delta);
     this.updateOverdrive(time);
+    this.updateLag(time);
+    this.updateFlickers(time);
     if (time - this.lastTileReport > 250) {
       this.lastTileReport = time;
       setPlayerTile(this.player.x / GAME.TILE_SIZE, this.player.y / GAME.TILE_SIZE);
@@ -267,6 +283,11 @@ export class GameScene extends Phaser.Scene {
     // an overlap.
     this.physics.add.collider(this.player, this.groups.twinShells);
 
+    // The Data Block is a wall while it is solid. It disables its own body
+    // while it is open, so this collider stops biting at that moment.
+    this.physics.add.collider(this.player, this.groups.flickerBlocks);
+    this.physics.add.collider(this.groups.enemies, this.groups.flickerBlocks);
+
     this.physics.add.overlap(this.player, this.groups.coins, (_p, object) => {
       this.handleCoin(object as Coin);
     });
@@ -304,6 +325,11 @@ export class GameScene extends Phaser.Scene {
     // the flip is jammed.
     this.physics.add.overlap(this.player, this.groups.prisms, (_p, object) => {
       this.handlePrism(object as PrismShard);
+    });
+
+    // The Echo Cache: picking it up drops a decoy of the courier.
+    this.physics.add.overlap(this.player, this.groups.echoes, (_p, object) => {
+      this.handleEchoCache(object as EchoCache);
     });
 
     if (this.level.goal) {
@@ -526,6 +552,62 @@ export class GameScene extends Phaser.Scene {
           y: wall.rect.y + wall.rect.h / 2,
         });
       }
+    }
+  }
+
+  /* ------------------------------------------------------ Chromatic Lag */
+
+  /**
+   * The Echo Cache was picked up: drop a decoy of the courier.
+   *
+   * The decoy appears where the courier is standing, and the Lag Drone goes
+   * after it instead of the courier. That is the whole mechanic: the echo is
+   * bait, and it only lives a few seconds.
+   */
+  private handleEchoCache(cache: EchoCache): void {
+    if (!cache.canCollect()) return;
+    const now = this.time.now;
+    cache.collect();
+    // The echo is dropped where the courier is, not where the cache was, so
+    // it reads as "a copy of you".
+    const echo = new Echo(this, this.player.x, this.player.y, now);
+    echoField.drop(this.player.x, this.player.y, now);
+    playSfx('sfx_echo', 0.55);
+    this.burst(this.player.x, this.player.y - 16, 0xff3d8b, 10);
+    this.burst(this.player.x + 3, this.player.y - 16, 0x19e3d0, 10);
+    this.floatText(this.player.x, this.player.y - 40, 'ECHO', '#19e3d0');
+    bus.emit('echo:collected', { x: this.player.x, y: this.player.y });
+  }
+
+  /**
+   * Keep the courier's trail up to date and advance the Data Blocks.
+   *
+   * The trail is what the Lag Drone reads, so it has to record where the
+   * courier really is, every frame.
+   */
+  private updateLag(time: number): void {
+    lagTrail.push(this.player.x, this.player.y, time);
+  }
+
+  /**
+   * Advance every Data Block on the beat.
+   *
+   * A block that would go solid while the courier is touching it stays open
+   * until they step clear, so it can never close on them.
+   */
+  private updateFlickers(time: number): void {
+    const body = this.player.body;
+    for (const child of this.groups.flickerBlocks.getChildren()) {
+      const block = (child as Phaser.GameObjects.Rectangle).getData('owner') as
+        | DataBlock
+        | undefined;
+      if (!block) continue;
+      const touching =
+        body.right > block.rect.x &&
+        body.left < block.rect.x + block.rect.w &&
+        body.bottom > block.rect.y &&
+        body.top < block.rect.y + block.rect.h;
+      block.tick(time, touching);
     }
   }
 

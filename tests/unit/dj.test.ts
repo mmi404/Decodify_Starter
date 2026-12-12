@@ -64,7 +64,7 @@ describe('validateDjReply', () => {
 
 describe('tape', () => {
   it('has enough lines of the right length for every kind', () => {
-    expect(KINDS).toHaveLength(21);
+    expect(KINDS).toHaveLength(24);
     expect(KINDS).toContain('level_complete_par');
     // The Green Glass mechanics each get their own intro tape.
     expect(KINDS).toContain('cell_intro');

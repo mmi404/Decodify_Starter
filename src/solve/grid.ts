@@ -194,6 +194,48 @@ export interface NullWallSpot {
   radius: number;
 }
 
+/**
+ * An Echo Cache: the pickup that leaves a decoy of the courier behind.
+ *
+ * The cache is optional: it is bait for the Lag Drone, not a key. The rule
+ * for it only complains when the level depends on it (see `rules.ts`).
+ */
+export interface EchoCacheSpot {
+  index: number;
+  /** The tile the cache is in. */
+  x: number;
+  y: number;
+}
+
+/**
+ * A Lag Drone: the enemy that flies to where the courier was a moment ago.
+ *
+ * The drone is stompable like any other enemy, and it can always be stomped
+ * from above, so it never blocks the path.
+ */
+export interface LagDroneSpot {
+  index: number;
+  /** The tile the drone is in. */
+  x: number;
+  y: number;
+}
+
+/**
+ * A Data Block: the blocker that flickers between solid and open.
+ *
+ * The block opens on a beat, so it is *ground* (the courier can stand on it
+ * while it is solid, and walk through the gap when it is open) but never a
+ * wall the check should complain about.
+ */
+export interface FlickerBlockSpot {
+  index: number;
+  /** The top-left corner, in tiles. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 /** The grid plus the objects, ready to reason about. */
 export interface LevelGrid {
   def: LevelDef;
@@ -242,6 +284,14 @@ export interface LevelGrid {
   twinAt(x: number, y: number): TwinDroneSpot | undefined;
   /** The Null Walls of the level. */
   nullWalls: NullWallSpot[];
+  /** The Echo Caches of the level. */
+  echoCaches: EchoCacheSpot[];
+  /** The Lag Drones of the level. */
+  lagDrones: LagDroneSpot[];
+  /** The Data Blocks of the level. */
+  flickerBlocks: FlickerBlockSpot[];
+  /** The Data Block covering `(x, y)`, if any. */
+  flickerBlockAt(x: number, y: number): FlickerBlockSpot | undefined;
   /** The objects of the level. */
   objects: LevelObject[];
   /** The objects of one type. */
@@ -411,6 +461,46 @@ export function buildGrid(def: LevelDef): LevelGrid {
   const twinAt = (x: number, y: number): TwinDroneSpot | undefined =>
     twins.find((drone) => drone.x === x && drone.y === y);
 
+  // The Echo Caches, in tiles.
+  const echoCaches: EchoCacheSpot[] = objects
+    .filter((object) => object.type === 'item.echo')
+    .map((object) => ({
+      index: object.index,
+      x: object.x,
+      y: object.y,
+    }));
+
+  // The Lag Drones, in tiles.
+  const lagDrones: LagDroneSpot[] = objects
+    .filter((object) => object.type === 'enemy.lag')
+    .map((object) => ({
+      index: object.index,
+      x: object.x,
+      y: object.y,
+    }));
+
+  // The Data Blocks, in tiles.
+  const flickerBlocks: FlickerBlockSpot[] = objects
+    .filter((object) => object.type === 'block.flicker')
+    .map((object) => {
+      const raw = object.spec;
+      const w = typeof raw.w === 'number' ? raw.w : 1;
+      const h = typeof raw.h === 'number' ? raw.h : 1;
+      return {
+        index: object.index,
+        x: object.x,
+        y: object.y,
+        w,
+        h,
+      };
+    });
+
+  const flickerBlockAt = (x: number, y: number): FlickerBlockSpot | undefined =>
+    flickerBlocks.find(
+      (block) =>
+        x >= block.x && x < block.x + block.w && y >= block.y && y < block.y + block.h,
+    );
+
   const grid: LevelGrid = {
     def,
     width,
@@ -433,6 +523,10 @@ export function buildGrid(def: LevelDef): LevelGrid {
     nullWallAt,
     twinAt,
     nullWalls,
+    echoCaches,
+    lagDrones,
+    flickerBlocks,
+    flickerBlockAt,
     objects,
     objectsOfType: (type) => objects.filter((object) => object.type === type),
     tileSize,
@@ -504,6 +598,9 @@ export function isWallInBand(grid: LevelGrid, x: number, y: number, band: Band):
   if (grid.nullWallAt(x, y)) return true;
   const twin = grid.twinAt(x, y);
   if (twin !== undefined && twin.band === band) return true;
+  // A Data Block is NOT a wall here: it opens on a beat, so a path through it
+  // is a real path. Treating it as a wall would make the check accuse levels
+  // that a player can finish.
   const block = grid.bandBlockAt(x, y);
   return block !== undefined && block.band === band;
 }
@@ -547,6 +644,9 @@ export function isGroundInBand(grid: LevelGrid, x: number, y: number, band: Band
   if (dead !== undefined && !grid.openDeadWalls.has(dead.index)) return true;
   // A Null Wall is a solid slab in every band: it is ground and a wall.
   if (grid.nullWallAt(x, y)) return true;
+  // A Data Block is ground: the courier stands on it while it is solid, and
+  // walks through where it has opened. It is never a wall.
+  if (grid.flickerBlockAt(x, y)) return true;
   if (behaviourOf(grid.kindAt(x, y))?.stands === true) return true;
   // A Twin Drone is never ground: its shell is armour, not a ledge, and the
   // player has to flip past it rather than stand on it.

@@ -500,8 +500,107 @@ registerRule({
   },
 });
 
-/** The rules that know about a given object type. */
-export function rulesFor(type: string): ReachRule[] {
+/**
+ * An Echo Cache must be reachable when the level has a Lag Drone.
+ *
+ * The cache is bait: it drops a decoy of the courier, and the Lag Drone goes
+ * after the decoy instead. A level with a drone and no reachable cache gives
+ * the player no way to make the drone look away, so an unreachable cache is
+ * an error there.
+ *
+ * A level with caches but no drone may simply be handing out a treat, so
+ * there an unreachable cache is only a warning.
+ */
+registerRule({
+  name: 'echo',
+  appliesTo: ['item.echo'],
+  check({ grid, reachable, air }) {
+    const loadBearing = grid.lagDrones.length > 0;
+    const problems: ReachProblem[] = [];
+    for (const cache of grid.echoCaches) {
+      const x = Math.floor(cache.x);
+      const y = Math.floor(cache.y);
+      if (canTouch(reachable, air, x, y)) continue;
+      problems.push({
+        rule: 'echo',
+        objectIndex: cache.index,
+        severity: loadBearing ? 'error' : 'warning',
+        message:
+          `the echo cache at ${cache.x},${cache.y} cannot be reached` +
+          (loadBearing
+            ? ', and it is the only way to draw the lag drone away'
+            : ''),
+      });
+    }
+    return problems;
+  },
+});
+
+/**
+ * A Lag Drone must be reachable.
+ *
+ * The drone is stompable like any other enemy, so it never blocks the path.
+ * But a drone nobody can reach is dead weight, and in a level that is built
+ * around baiting it, it means the puzzle has no answer. So an unreachable
+ * drone is an error.
+ */
+registerRule({
+  name: 'lag',
+  appliesTo: ['enemy.lag'],
+  check({ grid, reachable, air }) {
+    const problems: ReachProblem[] = [];
+    for (const drone of grid.lagDrones) {
+      const x = Math.floor(drone.x);
+      const y = Math.floor(drone.y);
+      if (canTouch(reachable, air, x, y)) continue;
+      problems.push({
+        rule: 'lag',
+        objectIndex: drone.index,
+        message: `the lag drone at ${drone.x},${drone.y} cannot be reached`,
+      });
+    }
+    return problems;
+  },
+});
+
+/**
+ * A Data Block must be passable.
+ *
+ * The block opens on a shared beat, so it is never a permanent wall: the
+ * reachability search already treats it as ground rather than a wall, which
+ * is the generous reading and keeps the check from accusing a level that a
+ * player can finish.
+ *
+ * What the search cannot see is a block that has nowhere to go: a block that
+ * is the only floor under a ledge the player has to reach, with nothing
+ * around it. The check asks for the simple thing — is there ground beside or
+ * above the block that the player can stand on? — and reports the block when
+ * there is not.
+ */
+registerRule({
+  name: 'flicker',
+  appliesTo: ['block.flicker'],
+  check({ grid, reachable, air }) {
+    const problems: ReachProblem[] = [];
+    for (const block of grid.flickerBlocks) {
+      // The top of the block: the courier can land there while it is solid.
+      const overTop = canTouch(reachable, air, block.x, block.y - 1);
+      // The floor beside it: the courier can walk past it.
+      const alongSide = canTouch(reachable, air, block.x + block.w, block.y + block.h);
+      if (overTop || alongSide) continue;
+      problems.push({
+        rule: 'flicker',
+        objectIndex: block.index,
+        message:
+          `the data block at ${block.x},${block.y} cannot be climbed or passed, ` +
+          'so it seals the level off',
+      });
+    }
+    return problems;
+  },
+});
+
+/** The rules that know about a given object type. */export function rulesFor(type: string): ReachRule[] {
   return RULES.filter((rule) => rule.appliesTo.includes(type));
 }
 

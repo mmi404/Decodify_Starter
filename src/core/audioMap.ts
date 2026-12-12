@@ -29,6 +29,10 @@ export const SFX_KEYS = [
   'sfx_prism',
   'sfx_twin',
   'sfx_null',
+  // Chromatic Lag: the Echo Cache, the Lag Drone and the Data Block.
+  'sfx_echo',
+  'sfx_lag',
+  'sfx_flicker',
   'jingle_clear',
   'jingle_over',
 ] as const;
@@ -69,6 +73,9 @@ export const WAV_ONLY_KEYS: readonly string[] = [
   'sfx_prism',
   'sfx_twin',
   'sfx_null',
+  'sfx_echo',
+  'sfx_lag',
+  'sfx_flicker',
 ];
 
 /**

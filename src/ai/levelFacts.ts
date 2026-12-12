@@ -39,7 +39,13 @@ export type Mechanic =
   /** The Neon Dusk armoured drone. */
   | 'twin drone'
   /** The Neon Dusk wall that jams the lane flip. */
-  | 'null wall';
+  | 'null wall'
+  /** The Chromatic Lag pickup that leaves a decoy of the courier behind. */
+  | 'echo cache'
+  /** The Chromatic Lag drone that flies to where the courier was. */
+  | 'lag drone'
+  /** The Chromatic Lag blocker that flickers between solid and open. */
+  | 'data block';
 
 export interface LevelFacts {
   /** The level id, e.g. `1-1`. */
@@ -126,6 +132,23 @@ const MECHANIC_PATTERNS: Array<{ mechanic: Mechanic; pattern: RegExp }> = [
     mechanic: 'null wall',
     pattern: /\bnull\s+walls?\b|\bnull\s+slabs?\b|\bjam(?:s|med|ming)?\s+(?:the\s+)?wall\b|\bflipped?\s+jammed\b/i,
   },
+  {
+    mechanic: 'echo cache',
+    // "echo" alone is a word about sound, so it wants a cache or a decoy next
+    // to it. "copy" is what the echo does, so it counts on its own.
+    pattern: /\becho\s+caches?\b|\beco\s+(?:of\s+you|a\s+copy|a\s+decoy|the\s+copy)\b|\bdecoy\b|\bcopy\s+of\s+you\b/i,
+  },
+  {
+    mechanic: 'lag drone',
+    // "lag" on its own is the channel's name, so it wants a drone next to it.
+    // "chases where you were" is the tell and always counts.
+    pattern:
+      /\blag\s+drones?\b|\bdrone\s+that\s+(?:chases|follows)\b|\bchases?\s+where\s+you\s+were\b|\bgoes?\s+where\s+you\s+were\b|\bfollows?\s+your\s+trail\b/i,
+  },
+  {
+    mechanic: 'data block',
+    pattern: /\bdata\s+blocks?\b|\bflicker(?:s|ing)?\s+(?:blocks?|walls?|slabs?)\b|\bscrambled\s+(?:picture|data)\b/i,
+  },
 ];
 
 /** Tile kinds that put a mechanic in the level. */
@@ -173,6 +196,9 @@ export function levelFacts(level: LevelDef | undefined): LevelFacts {
     if (object.type === 'item.prism') mechanics.add('prism shard');
     if (object.type === 'enemy.twin') mechanics.add('twin drone');
     if (object.type === 'block.null') mechanics.add('null wall');
+    if (object.type === 'item.echo') mechanics.add('echo cache');
+    if (object.type === 'enemy.lag') mechanics.add('lag drone');
+    if (object.type === 'block.flicker') mechanics.add('data block');
     if (object.type.startsWith('enemy.')) mechanics.add('enemies');
     if (object.type.startsWith('npc.')) mechanics.add('npcs');
   }

@@ -45,7 +45,13 @@ export type MilestoneMetric =
   /** Twin Drones stomped after their shell was opened. */
   | 'twinsStomped'
   /** Null Walls passed (the courier got through their jam radius). */
-  | 'nullsPassed';
+  | 'nullsPassed'
+  /** Echo Caches picked up. */
+  | 'echoesCollected'
+  /** Lag Drones stomped. */
+  | 'lagDronesStomped'
+  /** Data Blocks the courier got through while they were open. */
+  | 'flickersPassed';
 
 /** One tier of a milestone. */
 export interface MilestoneTier {
@@ -323,6 +329,42 @@ export const MILESTONES: Milestone[] = [
       { at: 10, name: 'Null Runner', blurb: 'Ten. The jam never got the better of you.' },
     ],
   },
+  {
+    id: 'echo-chamber',
+    name: 'Echo Chamber',
+    description: 'Pick up Echo Caches.',
+    metric: 'echoesCollected',
+    icon: '🪞',
+    tiers: [
+      { at: 1, name: 'Double Take', blurb: 'One echo cache. There are two of you now.' },
+      { at: 5, name: 'Echo Chamber', blurb: 'Five decoys. The drone never caught the real one.' },
+      { at: 12, name: 'Afterimage', blurb: 'Twelve. Your trail is longer than the drone.' },
+    ],
+  },
+  {
+    id: 'delayed-reaction',
+    name: 'Delayed Reaction',
+    description: 'Stomp Lag Drones.',
+    metric: 'lagDronesStomped',
+    icon: '🛸',
+    tiers: [
+      { at: 1, name: 'Now', blurb: 'One drone down. It never saw you coming.' },
+      { at: 5, name: 'Delayed Reaction', blurb: 'Five. You are always ahead of the picture.' },
+      { at: 15, name: 'Future Tense', blurb: 'Fifteen. The drone only ever arrives late.' },
+    ],
+  },
+  {
+    id: 'broken-frame',
+    name: 'Broken Frame',
+    description: 'Get through Data Blocks.',
+    metric: 'flickersPassed',
+    icon: '🧊',
+    tiers: [
+      { at: 1, name: 'One Frame', blurb: 'One block behind you. You beat the beat.' },
+      { at: 4, name: 'Broken Frame', blurb: 'Four blocks. You read every flicker.' },
+      { at: 10, name: 'Full Frame', blurb: 'Ten. The picture arrives exactly when you want it.' },
+    ],
+  },
 ];
 
 /** The stats a milestone is measured against. */
@@ -357,6 +399,12 @@ export interface MilestoneStats {
   twinsStomped: number;
   /** Null Walls the courier got through. */
   nullsPassed: number;
+  /** Echo Caches picked up across all clears. */
+  echoesCollected: number;
+  /** Lag Drones stomped across all clears. */
+  lagDronesStomped: number;
+  /** Data Blocks the courier got through across all clears. */
+  flickersPassed: number;
 }
 
 /** An empty stats object: nothing earned yet. */
@@ -377,6 +425,9 @@ export function emptyStats(): MilestoneStats {
     prismsCollected: 0,
     twinsStomped: 0,
     nullsPassed: 0,
+    echoesCollected: 0,
+    lagDronesStomped: 0,
+    flickersPassed: 0,
   };
 }
 

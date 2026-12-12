@@ -31,6 +31,12 @@ export interface BestEntry {
   twins?: number;
   /** How many Null Walls were passed in that run. */
   nulls?: number;
+  /** How many Echo Caches were picked up in that run. */
+  echoes?: number;
+  /** How many Lag Drones were stomped in that run. */
+  lags?: number;
+  /** How many Data Blocks the courier got through in that run. */
+  flickers?: number;
   /** True when the run beat the par time. */
   beatPar?: boolean;
 }

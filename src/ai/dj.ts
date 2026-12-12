@@ -428,6 +428,18 @@ function onNullWallNear(): void {
   introduceMechanic('null wall', 'nullwall_intro', 'mechanic_null_wall');
 }
 
+function onEchoCollected(): void {
+  introduceMechanic('echo cache', 'echo_intro', 'mechanic_echo_cache');
+}
+
+function onLagSeen(): void {
+  introduceMechanic('lag drone', 'lag_intro', 'mechanic_lag_drone');
+}
+
+function onFlickerOpened(): void {
+  introduceMechanic('data block', 'flicker_intro', 'mechanic_data_block');
+}
+
 function onLevelComplete(p: { levelId: string; coins: number; score: number; lives: number }): void {
   // Sign-off: no spare-line cache and no delay. If the limiter refuses, `fire` plays tape.
   // Same time the result screen shows (GameScene emits this before the result scene reads it).
@@ -481,6 +493,10 @@ export function initSignalFm(): void {
   bus.on('twin:near', () => guarded(() => onTwinSeen()));
   bus.on('twin:opened', () => guarded(() => onTwinSeen()));
   bus.on('nullwall:near', () => guarded(() => onNullWallNear()));
+  bus.on('echo:collected', () => guarded(() => onEchoCollected()));
+  bus.on('lag:near', () => guarded(() => onLagSeen()));
+  bus.on('lag:echoed', () => guarded(() => onLagSeen()));
+  bus.on('flicker:opened', () => guarded(() => onFlickerOpened()));
 }
 
 function guarded(fn: () => void): void {

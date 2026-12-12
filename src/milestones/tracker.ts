@@ -30,6 +30,9 @@ const levelRun = {
   prisms: 0,
   twins: 0,
   nulls: 0,
+  echoes: 0,
+  lags: 0,
+  flickers: 0,
 };
 
 /**
@@ -79,6 +82,9 @@ function onLevelStarted(): void {
   levelRun.prisms = 0;
   levelRun.twins = 0;
   levelRun.nulls = 0;
+  levelRun.echoes = 0;
+  levelRun.lags = 0;
+  levelRun.flickers = 0;
 }
 
 function onStomp(payload: { kind?: string }): void {
@@ -87,6 +93,8 @@ function onStomp(payload: { kind?: string }): void {
   if (payload?.kind === 'charger') levelRun.chargers += 1;
   // So does the Twin Drone.
   if (payload?.kind === 'twin') levelRun.twins += 1;
+  // And so does the Lag Drone.
+  if (payload?.kind === 'lag') levelRun.lags += 1;
 }
 
 function onGateOpened(): void {
@@ -110,6 +118,16 @@ function onPrismCollected(): void {
 /** The courier came through a Null Wall's jam radius. */
 function onNullWallNear(): void {
   levelRun.nulls += 1;
+}
+
+/** An Echo Cache was picked up. */
+function onEchoCollected(): void {
+  levelRun.echoes += 1;
+}
+
+/** A Data Block opened, and the courier got through it. */
+function onFlickerOpened(): void {
+  levelRun.flickers += 1;
 }
 
 /**
@@ -143,6 +161,9 @@ function onLevelComplete(payload: {
     prisms: levelRun.prisms,
     twins: levelRun.twins,
     nulls: levelRun.nulls,
+    echoes: levelRun.echoes,
+    lags: levelRun.lags,
+    flickers: levelRun.flickers,
     beatPar,
   });
 
@@ -161,6 +182,8 @@ export function initMilestones(): void {
   bus.on('deadwall:opened', () => onDeadWallOpened());
   bus.on('prism:collected', () => onPrismCollected());
   bus.on('nullwall:near', () => onNullWallNear());
+  bus.on('echo:collected', () => onEchoCollected());
+  bus.on('flicker:opened', () => onFlickerOpened());
   bus.on('level:complete', (payload) => {
     try {
       onLevelComplete(payload);
@@ -181,4 +204,7 @@ export function resetMilestoneTracker(): void {
   levelRun.prisms = 0;
   levelRun.twins = 0;
   levelRun.nulls = 0;
+  levelRun.echoes = 0;
+  levelRun.lags = 0;
+  levelRun.flickers = 0;
 }

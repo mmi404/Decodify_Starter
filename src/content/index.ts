@@ -5,6 +5,8 @@ import { Checkpoint } from '@/entities/Checkpoint';
 import { CipherGate } from '@/entities/CipherGate';
 import { Coin } from '@/entities/Coin';
 import { DeadWall } from '@/entities/DeadWall';
+import { DataBlock } from '@/entities/DataBlock';
+import { EchoCache } from '@/entities/EchoCache';
 import { Glyph } from '@/entities/Glyph';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
@@ -14,6 +16,7 @@ import { PrismShard } from '@/entities/PrismShard';
 import { SignalCell } from '@/entities/SignalCell';
 import { Charger } from '@/entities/enemies/Charger';
 import { GlitchWalker } from '@/entities/enemies/GlitchWalker';
+import { LagDrone } from '@/entities/enemies/LagDrone';
 import { StaticJammer } from '@/entities/enemies/StaticJammer';
 import { TwinDrone } from '@/entities/enemies/TwinDrone';
 import { Walker } from '@/entities/enemies/Walker';
@@ -136,6 +139,21 @@ registerEntity('block.null', (scene, spec) => {
   // The loader passes the pixel centre of the (x, y) tile; we want its top-left.
   // The Null Wall counts its own tiles, so it takes tiles, not pixels.
   return new NullWall(scene, spec.x - size / 2, spec.y - size / 2, w, h);
+});
+
+/* ---- Chromatic Lag: the Echo Cache, the Lag Drone and the Data Block */
+
+registerEntity('item.echo', (scene, spec) => new EchoCache(scene, spec.x, spec.y));
+
+registerEntity('enemy.lag', (scene, spec) => new LagDrone(scene, spec.x, spec.y));
+
+registerEntity('block.flicker', (scene, spec) => {
+  const size = GAME.TILE_SIZE;
+  const w = clampInt(spec.w, 1, 1, 20);
+  const h = clampInt(spec.h, 1, 1, 20);
+  // The loader passes the pixel centre of the (x, y) tile; we want its top-left.
+  // The Data Block counts its own tiles, so it takes tiles, not pixels.
+  return new DataBlock(scene, spec.x - size / 2, spec.y - size / 2, w, h);
 });
 
 /* ------------------------------------------------- PARTICIPANT ZONE ___ */

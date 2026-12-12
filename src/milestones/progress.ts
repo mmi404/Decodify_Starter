@@ -44,6 +44,12 @@ export interface RunHistory {
       twins?: number;
       /** How many Null Walls were passed in that run. */
       nulls?: number;
+      /** How many Echo Caches were picked up in that run. */
+      echoes?: number;
+      /** How many Lag Drones were stomped in that run. */
+      lags?: number;
+      /** How many Data Blocks the courier got through in that run. */
+      flickers?: number;
       /** True when the run beat the par time. */
       beatPar?: boolean;
     }
@@ -78,6 +84,9 @@ export function statsFor(history: RunHistory): MilestoneStats {
     stats.prismsCollected += entry.prisms ?? 0;
     stats.twinsStomped += entry.twins ?? 0;
     stats.nullsPassed += entry.nulls ?? 0;
+    stats.echoesCollected += entry.echoes ?? 0;
+    stats.lagDronesStomped += entry.lags ?? 0;
+    stats.flickersPassed += entry.flickers ?? 0;
     if (entry.noDeath) stats.noDeathClears += 1;
     if (entry.beatPar) stats.parClears += 1;
   }
