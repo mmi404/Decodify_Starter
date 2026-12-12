@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
 import {
   COVER_RADIUS_PX,
+  DARKNESS_ALPHA,
   LIGHT_CORE,
   darknessReading,
   holeDimming,
@@ -70,6 +71,10 @@ export class DarknessOverlay {
     // layer share one hole of light.
     this.surround.setDisplaySize(COVER_RADIUS_PX * 2, COVER_RADIUS_PX * 2);
     this.dim.setDisplaySize(COVER_RADIUS_PX * 2, COVER_RADIUS_PX * 2);
+
+    // The surround starts at the standard darkness, so the very first frame
+    // is not a flash of pure black.
+    this.surround.setAlpha(DARKNESS_ALPHA);
 
     this.bake(0);
   }
@@ -141,6 +146,11 @@ export class DarknessOverlay {
 
     this.surround.setPosition(courierX, courierY);
     this.dim.setPosition(courierX, courierY);
+
+    // How dark the world is outside the light. The surround texture is fully
+    // black outside the hole of light, so this alpha is what keeps the floor
+    // edges and pit rims faintly readable instead of pitch black.
+    this.surround.setAlpha(reading.darkness);
 
     // The dimming layer is only needed when the light is not full strength.
     const dim = holeDimming(reading);
