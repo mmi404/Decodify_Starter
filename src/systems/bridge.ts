@@ -76,6 +76,23 @@ export class SignalBridge {
 }
 
 /**
+ * The pixel rect of a bridge that covers `w` by `h` tiles.
+ *
+ * The bridge's `w` and `h` are TILES, the way every other block in the game
+ * counts its own tiles. This helper is the one place that turns them into
+ * pixels, so the loader, the entity and the tests cannot disagree.
+ */
+export function bridgeRect(
+  left: number,
+  top: number,
+  w: number,
+  h: number,
+  tileSize: number,
+): { x: number; y: number; w: number; h: number } {
+  return { x: left, y: top, w: w * tileSize, h: h * tileSize };
+}
+
+/**
  * True when the courier's body overlaps the bridge.
  *
  * The bridge is a slab in pixels, and the courier's body is a rectangle. The

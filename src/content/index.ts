@@ -171,7 +171,8 @@ registerEntity('block.bridge', (scene, spec) => {
   const h = clampInt(spec.h, 1, 1, 20);
   const band = spec.band === 'B' ? 'B' : 'A';
   // The loader passes the pixel centre of the (x, y) tile; we want its top-left.
-  return new SignalBridge(scene, spec.x - size / 2, spec.y - size / 2, w * size, h * size, band);
+  // The Signal Bridge counts its own tiles, so it takes tiles, not pixels.
+  return new SignalBridge(scene, spec.x - size / 2, spec.y - size / 2, w, h, band);
 });
 
 /* ------------------------------------------------- PARTICIPANT ZONE ___ */

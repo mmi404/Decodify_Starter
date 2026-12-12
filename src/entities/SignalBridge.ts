@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
 import { TEX } from '@/core/textures';
 import { BAND_COLOR } from '@/entities/BandBlock';
-import { SignalBridge as BridgeRule } from '@/systems/bridge';
+import { SignalBridge as BridgeRule, bridgeRect } from '@/systems/bridge';
 import type { GameScene } from '@/scenes/GameScene';
 import type { Band } from '@/types';
 
@@ -35,10 +35,12 @@ export class SignalBridge extends Phaser.GameObjects.Container {
 
   constructor(scene: GameScene, left: number, top: number, w: number, h: number, band: Band) {
     const size = GAME.TILE_SIZE;
-    const width = w * size;
-    const height = h * size;
+    // w and h are TILES, not pixels: the bridge covers a w × h block of tiles.
+    const rect = bridgeRect(left, top, w, h, size);
+    const width = rect.w;
+    const height = rect.h;
     super(scene, left + width / 2, top + height / 2);
-    this.rect = { x: left, y: top, w: width, h: height };
+    this.rect = rect;
     this.rule = new BridgeRule(band);
 
     scene.add.existing(this);

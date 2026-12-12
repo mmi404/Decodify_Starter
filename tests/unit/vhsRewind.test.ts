@@ -18,13 +18,19 @@ import {
   TRACKER_WAKE_DELAY,
   courierIsStill,
 } from '../../src/systems/tracker';
-import { SignalBridge, bridgeOverlaps, courierStandsOn } from '../../src/systems/bridge';
+import {
+  SignalBridge,
+  bridgeOverlaps,
+  bridgeRect,
+  courierStandsOn,
+} from '../../src/systems/bridge';
 import { buildGrid, isGroundInBand, isWallInBand } from '../../src/solve/grid';
 import { computeReachability } from '../../src/solve/reach';
 import { modelFor } from '../../src/solve/movement';
 import { levelFacts } from '../../src/ai/levelFacts';
 import { TAPE } from '../../src/data/djLines';
 import { MILESTONES } from '../../src/milestones/milestones';
+import { GAME } from '../../src/config/game';
 
 /**
  * The three VHS Rewind mechanics.
@@ -433,6 +439,28 @@ describe('the signal bridge', () => {
     expect(bridge.current).toBe('A');
     expect(bridge.solidIn('A')).toBe(true);
     expect(bridge.solidIn('B')).toBe(false);
+  });
+
+  it('measures a bridge in tiles, not in tiles twice', () => {
+    // A bridge of 6 by 1 tiles is 192 by 32 pixels. The loader and the entity
+    // must not both multiply by the tile size, or the bridge becomes a slab
+    // that swallows the level.
+    const rect = bridgeRect(1088, 480, 6, 1, GAME.TILE_SIZE);
+    expect(rect.w).toBe(192);
+    expect(rect.h).toBe(32);
+  });
+
+  it('keeps a bridge to the tiles it was given', () => {
+    // A tall bridge is a few tiles across and a few tiles deep.
+    const rect = bridgeRect(0, 0, 3, 2, GAME.TILE_SIZE);
+    expect(rect.w).toBe(96);
+    expect(rect.h).toBe(64);
+  });
+
+  it('puts the bridge where it was placed', () => {
+    const rect = bridgeRect(1088, 480, 6, 1, GAME.TILE_SIZE);
+    expect(rect.x).toBe(1088);
+    expect(rect.y).toBe(480);
   });
 
   it("retunes to the courier's lane", () => {
