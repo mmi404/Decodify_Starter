@@ -44,15 +44,45 @@
       "y": 13
     },
     {
-      "type": "item.cell",
-      "x": 19,
-      "y": 11
-    },
-    {
       "type": "glyph",
       "x": 21,
       "y": 11,
       "letter": "O"
+    },
+    {
+      "type": "item.cell",
+      "x": 23,
+      "y": 13
+    },
+    {
+      "type": "item.cell",
+      "x": 36,
+      "y": 13
+    },
+    {
+      "type": "item.cell",
+      "x": 56,
+      "y": 13
+    },
+    {
+      "type": "item.cell",
+      "x": 76,
+      "y": 13
+    },
+    {
+      "type": "item.cell",
+      "x": 96,
+      "y": 13
+    },
+    {
+      "type": "item.cell",
+      "x": 116,
+      "y": 13
+    },
+    {
+      "type": "item.cell",
+      "x": 136,
+      "y": 13
     },
     {
       "type": "block.dead",

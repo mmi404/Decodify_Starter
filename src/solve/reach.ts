@@ -7,6 +7,7 @@ import {
   type DeadBlock,
   type Jammer,
   type LevelGrid,
+  type SignalCellSpot,
 } from './grid';
 import {
   bestArcHeight,
@@ -280,9 +281,33 @@ export function computeReachability(
    *
    * The cell floats, so the player has to be able to touch its tile: standing
    * on it, sweeping through it with a jump, or standing right next to it.
+   *
+   * A cell that has already been spent opening a wall is skipped: the
+   * overdrive it grants is gone, so it cannot open another one.
    */
-  const cellInReach = (): boolean =>
+  const cellInReach = (spent: ReadonlySet<number>): boolean =>
     grid.cells.some((cell) => {
+      if (spent.has(cell.index)) return false;
+      const x = Math.floor(cell.x);
+      const y = Math.floor(cell.y);
+      return (
+        tiles.has(key(x, y)) ||
+        air.has(key(x, y)) ||
+        tiles.has(key(x, y + 1)) ||
+        tiles.has(key(x - 1, y)) ||
+        tiles.has(key(x + 1, y))
+      );
+    });
+
+  /**
+   * The reachable cell that would open the next wall, if there is one.
+   *
+   * The overdrive lasts ten seconds, so one cell opens one wall and no more.
+   * A level that needs a second wall needs a second cell.
+   */
+  const reachableCell = (spent: ReadonlySet<number>): SignalCellSpot | undefined =>
+    grid.cells.find((cell) => {
+      if (spent.has(cell.index)) return false;
       const x = Math.floor(cell.x);
       const y = Math.floor(cell.y);
       return (
@@ -515,30 +540,37 @@ export function computeReachability(
   // overdrive, and the overdriven courier jumps further and runs faster. The
   // search runs again with those numbers, and the result is the honest
   // answer: what a player who found the cell can reach.
-  if (grid.cells.length > 0 && cellInReach()) {
+  if (grid.cells.length > 0 && cellInReach(new Set<number>())) {
     overdriven = true;
     sweep();
   }
 
   // The Dead Channel Walls come down in the same spirit. A wall is solid
   // until the courier touches it while overdriven, so the search first runs
-  // with every wall shut. Then, for as long as the player can pick up a
-  // Signal Cell, every shut wall the player can reach burns open and the
-  // search runs again. The loop ends when nothing changes: either the player
-  // has run out of cells, or the walls they can reach are all open.
+  // with every wall shut. Then a Signal Cell the player can reach starts the
+  // overdrive, the walls they can reach burn open, and the search runs again.
+  //
+  // The overdrive lasts ten seconds, so one cell opens one wall and no more:
+  // a level with two walls needs two cells. The search therefore spends a cell
+  // on every wall it opens, and a wall with no cell left to spend stays shut.
   //
   // A cell that is only reachable *through* a wall never becomes reachable,
   // so a level whose only cell is behind its only wall is correctly reported
   // as impossible.
   if (grid.deadBlocks.length > 0) {
+    const spentCells = new Set<number>();
     for (let round = 0; round <= grid.deadBlocks.length; round++) {
-      if (!cellInReach()) break;
+      const cell = reachableCell(spentCells);
+      if (!cell) break;
       let opened = false;
       for (const wall of grid.deadBlocks) {
         if (grid.openDeadWalls.has(wall.index)) continue;
         if (!wallInReach(wall)) continue;
         grid.openDeadWalls.add(wall.index);
+        spentCells.add(cell.index);
         opened = true;
+        // One cell opens one wall: the overdrive is gone after this.
+        break;
       }
       if (!opened) break;
       sweep();

@@ -369,6 +369,42 @@ registerRule({
 });
 
 /**
+ * Every Dead Channel Wall needs a Signal Cell of its own.
+ *
+ * A wall burns open only while the courier is overdriven, and one Signal Cell
+ * buys ten seconds of overdrive: it opens one wall, not the whole level. So a
+ * level with three walls needs three cells, each one reachable before its
+ * wall. Without that, the last wall is shut for good and the level cannot be
+ * finished.
+ *
+ * The reachability search already refuses to open a wall it has no cell for,
+ * so this rule does not repeat the search: it says *which* wall is stuck and
+ * how many cells the level is short, so the reason is worth saying out loud.
+ */
+registerRule({
+  name: 'dead-cells',
+  appliesTo: ['block.dead'],
+  check({ grid }) {
+    if (grid.deadBlocks.length === 0) return [];
+    const cells = grid.objectsOfType('item.cell');
+    if (cells.length === 0) return [];
+
+    // The walls the search could open, and the ones it had to leave shut.
+    const shut = grid.deadBlocks.filter((wall) => !grid.openDeadWalls.has(wall.index));
+    if (shut.length === 0) return [];
+
+    return shut.map((wall) => ({
+      rule: 'dead-cells',
+      objectIndex: wall.index,
+      message:
+        `the dead channel wall at ${wall.x},${wall.y} has no signal cell to open it: ` +
+        'the overdrive from one cell lasts ten seconds and opens one wall, ' +
+        `so this level needs ${grid.deadBlocks.length} cells for its ${grid.deadBlocks.length} walls`,
+    }));
+  },
+});
+
+/**
  * A Dead Channel Wall must have a cell behind it that opens it.
  *
  * The wall itself is handled by the reachability search: the search opens
