@@ -29,7 +29,7 @@ one channel, and its id says which:
 | 1      | `lcd`     | Green Glass      | `lcd`      | 1-1 … 1-8 (all eight) |
 | 2      | `neon`    | Neon Dusk Strip  | `neon`     | 2-1 … 2-8 (all eight) |
 | 3      | `glitch`  | Chromatic Lag    | `glitch`   | 3-1 … 3-8 (all eight) |
-| 4      | `vhs`     | VHS Rewind       | `vhs`      | 4-1 |
+| 4      | `vhs`     | VHS Rewind       | `vhs`      | 4-1 … 4-8 (all eight) |
 | 5      | `blackout`| Signal Blackout  | `blackout` | *(not authored yet)* |
 
 The channel list lives in `src/channels/channels.ts` and is the single source
@@ -168,6 +168,7 @@ passed through untouched — that is how each type gets its own options.
 | `enemy.charger`   | —                   | Stands still, winds up with a pink halo, then dashes at you. Stomp to defeat. |
 | `enemy.twin`      | `band`              | A Twin Drone: a hovering armoured shell. Solid wall in its armour band, stompable once the lane is flipped. |
 | `enemy.lag`       | —                   | A Lag Drone: flies to where you were a moment ago, not where you are. Stomp to defeat. |
+| `enemy.tracker`   | —                   | A Tracker: dives at a running courier, crawls low at one who stops. Only a crawling Tracker can be stomped. |
 | `npc.keeper`      | `name`, `lines[]`   | Friendly NPC. Bumps into them to read dialogue.      |
 | `platform.moving` | `dx`, `dy`, `speed` | Glides back and forth. `dx`/`dy` are in tiles.       |
 | `glyph`           | `letter`            | A floating cipher letter.                            |
@@ -176,9 +177,11 @@ passed through untouched — that is how each type gets its own options.
 | `block.dead`      | `w`, `h`            | A Dead Channel Wall: solid, unless the overdrive burns it open. |
 | `block.null`      | `w`, `h`            | A Null Wall: solid in both lanes, and it jams the lane flip within four tiles. |
 | `block.flicker`   | `w`, `h`            | A Data Block: solid, then flickering, then open on a shared beat. Never closes on you. |
+| `block.bridge`    | `band`, `w`, `h`    | A Signal Bridge: solid in one colour only. Retunes to your lane the moment you stand on it. |
 | `item.cell`       | —                   | A Signal Cell. Picking it up starts the overdrive.   |
 | `item.prism`      | —                   | A Prism Shard. Picking it up swaps the lane, and the swap is jam-proof. |
 | `item.echo`       | —                   | An Echo Cache. Picking it up drops a decoy of you that a Lag Drone will chase. |
+| `item.spool`      | —                   | A Rewind Spool. Picking it up banks one rewind: press `X` to snap back to the last relay antenna. |
 | `checkpoint`      | —                   | A relay antenna that saves your run.                 |
 
 Example with options:
@@ -216,6 +219,11 @@ Most objects are centred on their tile. Two useful exceptions:
   pixels: `w: 1, h: 2` is a one-tile-wide, two-tile-tall wall.
 - `block.flicker` is anchored at its **top-left** tile as well, and covers
   `w` × `h` tiles.
+- `block.bridge` is anchored at its **top-left** tile as well, and covers
+  `w` × `h` tiles. A bridge at `x: 34, y: 15, w: 6, h: 1` is the span of
+  tiles 34…39 on row 15. Put the bridge on the **row the courier walks on**
+  — the empty tile above the floor — so it reads as floor rather than as a
+  wall.
 
 ### The walk row
 
@@ -490,6 +498,115 @@ lands on row 11 and drops through to row 14.
 
 ---
 
+## The VHS Rewind mechanics (CH 04)
+
+CH 04 is about a tape that **runs backwards and loses the signal**. It has
+three mechanics of its own, and all three read as one sentence: *the courier
+is allowed to go back, but only if they paid for it first.*
+
+### Rewind Spool — `item.spool`
+
+A spool of tape. Picking it up **banks one rewind** — a second chance carried
+in the pocket, not spent on pickup.
+
+```json
+{ "type": "item.spool", "x": 12, "y": 16 }
+```
+
+Pressing **`X`** spends it and snaps the courier straight back to the last
+relay antenna they touched, **keeping every letter they collected**. The run's
+clock and score are untouched, so a rewind is *not* a death and *not* a
+restart — it is the honest answer to "I walked past the last letter". With an
+empty pocket the key does nothing and the game says **NO REWIND**, so the
+player learns why.
+
+One spool buys one rewind. That is the whole mechanic, and it is enforced in
+`src/systems/spool.ts`.
+
+Place spools **before** the mistake, not after. A spool at the far end of the
+level is a treat; a spool on the way in is the safety net the level is built
+around. Two spools on one run means two do-overs.
+
+### Tracker — `enemy.tracker`
+
+The tracking noise of the channel. It hangs in the air and **dives at a
+courier who is running**. The dive is a lunge at a *fixed* spot — where the
+courier was when the dive started — so it can always be sidestepped, and a
+courier who keeps running is never hunted down.
+
+**Stop moving and it crawls along the floor** instead: slow, low, and it
+cannot hurt you. Only a **crawling** Tracker can be stomped.
+
+```json
+{ "type": "enemy.tracker", "x": 48, "y": 14 }
+```
+
+So the courier's move is to *stop*, wait for the Tracker to come down, and jump
+on it. That is the puzzle: a Tracker placed in a corridor you must run down
+forces a pause in the open, and a Tracker over a pit is a wall you have to
+wait out.
+
+A Tracker needs **headroom to fall through to the floor**. Give it a tile or
+two of air above the ground, or it cannot crawl and the level turns into an
+unreadable chase.
+
+### Signal Bridge — `block.bridge`
+
+A span of tape that is **only there on one colour**. In one lane it is solid
+floor; in the other lane it is a strip of nothing over a pit.
+
+```json
+{ "type": "block.bridge", "x": 34, "y": 15, "w": 6, "h": 1, "band": "A" }
+```
+
+`w` and `h` are **tile counts**. `band` is the lane the bridge starts solid
+in.
+
+The bridge **retunes to the courier's lane the moment they stand on it**, so
+it stays solid under their feet: *a bridge you set by crossing it*. Two rules
+keep that fair, and both are enforced in `src/systems/bridge.ts`:
+
+- it only ever retunes to the lane the courier is **already** in, so it can
+  never appear inside them;
+- the retune is instant and audible, so the courier can see the bridge they
+  just set.
+
+So the puzzle is the **lane before the bridge**. The courier has to be in the
+bridge's colour when they step onto it, and the lane flip (`C`) is the verb.
+A bridge the player cannot flip into — a jammer on top of it, a Null Wall
+beside it — seals the level off, so check the flip is available before you
+place one.
+
+A bridge over a pit needs a **real gap under it**. Put the bridge over solid
+floor and it reads as a floor patch instead of a bridge.
+
+### The seven new levels
+
+| Level | Name | What it adds |
+| :--- | :--- | :--- |
+| `4-2` | Take Two | The Rewind Spool. Two spools, three antennas, one letter on a ledge you have to rewind for. |
+| `4-3` | Tracking Noise | The Tracker. Two trackers, four antennas. |
+| `4-4` | One Colour | The Signal Bridge. Three bridges on alternating lanes, no tracker yet. |
+| `4-5` | Second Run | Spool and Tracker together: bank a spool, stop for the tracker, then snap back. |
+| `4-6` | Dropout | All three: three bridges on three lanes, two trackers, one spool. |
+| `4-7` | Head Switch | The harder mix: four bridges on four lanes, two trackers, and a last letter *behind* you — the rewind is the answer. |
+| `4-8` | Rewind | The finale: five bridges on five lanes, three spools, three trackers, five antennas, and the word REWIND to spell. |
+
+Each of them also needs three things outside the JSON, exactly as CH 01's,
+CH 02's and CH 03's do:
+
+- a **coaching tip** on its level card, in `src/data/guideTips.ts` — and the
+  tip may only mention mechanics the level really has;
+- a **par time** in `src/data/parTimes.ts`;
+- the level has to be registered in `src/levels/worlds.ts`.
+
+The rewind is the shared verb, and it changes what a level can ask for. A
+letter the courier walked past is fine **if there is a spool in the pocket and
+an antenna behind it** — that is the shape of a good CH 04 level. A letter
+that is out of reach with no spool to spend is not a puzzle, it is a wall.
+
+---
+
 ## Validator
 
 ```bash
@@ -577,6 +694,20 @@ The Chromatic Lag mechanics are part of the same search. The checker knows that
 The model is deliberately **conservative**: it only reports a problem when the
 level is *provably* impossible. If the check says a level can be finished, a
 player really can finish it.
+
+The VHS Rewind mechanics are part of the same search. The checker knows that
+
+- a **Rewind Spool** must be reachable. A spool nobody can pick up is a
+  mechanic the level never uses, so an unreachable spool is an **error**;
+- a **Tracker** must be reachable. It hovers and it dives, so it never blocks
+  the path, but a Tracker nobody can reach is dead weight — and in a level
+  built around stopping for one, there is no answer to give, so an unreachable
+  Tracker is an **error**;
+- a **Signal Bridge** must be **passable**: the courier has to be able to stand
+  on its top edge or walk past its side. A bridge that seals the level off is
+  an **error**.
+
+Each of those is a rule in `src/solve/rules.ts` and each has a unit test.
 
 The check lives in `src/solve/` and is Phaser-free:
 

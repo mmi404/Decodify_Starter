@@ -24,7 +24,7 @@ Open the printed URL, press Enter twice, and play. On Windows PowerShell, use `n
 ### The channel guide: 5 channels of 8 slots
 
 The game is built around a **channel guide**: five channels, eight level slots
-each, forty slots in total. Twenty-five levels are authored so far; the rest are empty
+each, forty slots in total. Thirty-two levels are authored so far; the rest are empty
 slots that show as **"coming soon"** and are skipped by "next level", so an
 empty slot never breaks progression.
 
@@ -33,7 +33,7 @@ empty slot never breaks progression.
 | **CH 01 Green Glass** | `lcd` | Monochrome green handset screen: stepped pixel hills, dot-matrix glass | 1-1 Warm Up, 1-2 Color Bars, 1-3 Ping, 1-4 Charge, 1-5 Charger, 1-6 Dead Wall, 1-7 Relay, 1-8 Blackout | PING | Basic movement, then letters and cipher gates; the Signal Cell, the Charger and the Dead Channel Wall |
 | **CH 02 Neon Dusk Strip** | `neon` | 80s synthwave dusk: striped sun, skyline, palms | 2-1 Night Drive, 2-2 Refraction, 2-3 Shell Game, 2-4 Dead Signal, 2-5 Crossfade, 2-6 Static Split, 2-7 Hard Mix, 2-8 The Strip | TUNE, then STRIP | Lane flip (`C`), mid-air flips, the Static Jammer; the Prism Shard, the Twin Drone and the Null Wall |
 | **CH 03 Chromatic Lag** | `glitch` | Glitchcore: RGB-split mountains, data blocks, jittering scanlines | 3-1 Lag Spike, 3-2 Echo Cache, 3-3 Delayed Reaction, 3-4 Broken Frame, 3-5 Bait, 3-6 Stuttered Door, 3-7 Hard Mix, 3-8 The Long Lag | CODE, then DECODE | Everything together, two gates, three lane bridges; then the Echo Cache, the Lag Drone and the Data Block |
-| **CH 04 VHS Rewind** | `vhs` | Vaporwave VHS: teal and magenta grid floor, tracking-noise bands, a PLAY OSD | 4-1 Rewind | TAPE, then REWIND | Two forced lane flips, jammer over spikes, two checkpoints |
+| **CH 04 VHS Rewind** | `vhs` | Vaporwave VHS: teal and magenta grid floor, tracking-noise bands, a PLAY OSD | 4-1 Rewind, 4-2 Take Two, 4-3 Tracking Noise, 4-4 One Colour, 4-5 Second Run, 4-6 Dropout, 4-7 Head Switch, 4-8 Rewind | TAPE, TRACK, SOLO, SPOOL, SWITCH, REWIND | Lane flips over spikes, then the Rewind Spool, the Tracker and the Signal Bridge |
 | **CH 05 Signal Blackout** | `blackout` | The tower itself: no signal, no light, only what you remember | *(not authored yet)* | | |
 
 Each channel has its own backdrop, tiles, HUD accent colour and music. Level
@@ -63,9 +63,9 @@ and the unit tests prove that every card sits inside the 960×540 canvas, that
 no card overlaps another, and that no card runs under the Puku booth or the
 pager dots.
 
-### Milestones: 24 data-driven goals
+### Milestones: 30 data-driven goals
 
-Twenty-four achievements in the spirit of Clash of Clans — first signal, channel
+Thirty achievements in the spirit of Clash of Clans — first signal, channel
 completed, star totals, coins, stomps, deathless clears and more — each with
 tiers and a progress bar. Three of them are about the Green Glass mechanics:
 **Overdrive** (Signal Cells picked up), **Dodger** (Charger drones stomped) and
@@ -74,7 +74,10 @@ Neon Dusk mechanics: **Refraction** (Prism Shards picked up), **Shell Game**
 (Twin Drones stomped after their shell opened) and **Dead Zone** (Null Walls
 got through). And three are about the Chromatic Lag mechanics: **Echo Chamber**
 (Echo Caches picked up), **Delayed Reaction** (Lag Drones stomped) and
-**Broken Frame** (Data Blocks got through while they were open). They are
+**Broken Frame** (Data Blocks got through while they were open). Six more are
+about the VHS Rewind mechanics: **Spool Tower** (Rewind Spools picked up),
+**Rewind Runner** (rewinds spent), **Tracking Lost** (Trackers stomped),
+**Retuned** (Signal Bridges crossed), plus the per-channel totals. They are
 defined in one data file
 (`src/milestones/milestones.ts`), the logic is Phaser-free and unit tested, and
 the state lives in the save file. When you earn one, **Puku announces it**
@@ -88,6 +91,7 @@ its progress bar, what is already earned and what is still to do.
 - **Cipher Gates.** Floating letters (`glyph`) spell the word on a gate (`gate.cipher`). The HUD shows the next word with collected letters lit; the gate slides open when the word can be spelled. Letters are not used up, so `CODE` and `DECODE` share letters. The level validator rejects a gate whose word cannot be spelled from the level's letters. Code: `src/systems/cipher.ts`, `src/entities/Glyph.ts`, `src/entities/CipherGate.ts`.
 - **Channel Flip.** Press **`C`** to swap which lane is solid: pink (A) or teal (B) blocks (`block.band`). The other lane becomes a ghost you pass through. A flip is refused with **BLOCKED** if a block would appear inside you, so you can never be crushed or stuck. A band block is **floor in its own band and a pit in the other**, so a gap in the map is a bridge in exactly one lane. Code: `src/systems/channel.ts`, `src/entities/BandBlock.ts`.
 - **Relay antennas (checkpoints).** Touch an antenna (`checkpoint`) and it lights up: SIGNAL SAVED. After a death, or after an arcade CONTINUE, you respawn there with the letters, lane and level time you had when you touched it. Night Drive has one; Lag Spike and Rewind have two each; The Strip has five; The Long Lag has five. Pressing **`R`** (or Pause → Restart) clears the antenna and starts the level from the beginning. Code: `src/entities/Checkpoint.ts`, `src/systems/session.ts`.
+- **Rewind (`X`).** A banked Rewind Spool buys one press of **`X`**, which snaps the courier straight back to the last relay antenna they touched — **keeping every letter they collected** and costing them only the spool. It is not a death and not a restart: the run keeps its clock and its score, so a rewind is the answer to "I walked past the last letter". With no spool in the pocket, `X` does nothing and the game says **NO REWIND**. Code: `src/systems/spool.ts`.
 
 ### The Green Glass mechanics (CH 01, levels 1-4 to 1-8)
 
@@ -201,6 +205,51 @@ Puku introduces each of the three the first time the player meets it, in a
 line of its own — *"That block is scrambled picture. It flickers open."* — and
 a line is never played on a level that does not have the mechanic.
 
+### The VHS Rewind mechanics (CH 04, levels 4-2 to 4-8)
+
+CH 04 is about a tape that **runs backwards and loses the signal**. It gets
+three mechanics of its own, and all three are built around the same one idea:
+*the courier is allowed to go back, but only if they paid for it first.*
+
+- **Rewind Spool** (`item.spool`): a spool of tape. Picking it up **banks one
+  rewind** — a second chance, carried in the pocket, not spent on pickup.
+  Pressing **`X`** spends it and snaps the courier straight back to the last
+  relay antenna they touched, **keeping every letter they collected** and the
+  run's clock. It is not a death and not a restart, so a rewind is the honest
+  answer to "I walked past the last letter". With an empty pocket the key does
+  nothing and the game says **NO REWIND**. Code: `src/entities/RewindSpool.ts`,
+  `src/systems/spool.ts`.
+- **Tracker** (`enemy.tracker`): the tracking noise of the channel. It hangs in
+  the air and **dives at you while you run** — a fixed lunge at the spot you
+  were when the dive started, so it can always be sidestepped. **Stop moving
+  and it crawls along the floor** instead, slow and harmless, and only a
+  crawling Tracker can be stomped. So the courier's move is to *stop*, wait for
+  it to come down, and jump on it. Code: `src/entities/enemies/Tracker.ts`,
+  `src/systems/tracker.ts`.
+- **Signal Bridge** (`block.bridge`): a span of tape that is **only there on
+  one colour**. In one lane it is solid floor; in the other it is a strip of
+  nothing over a pit. The bridge **retunes to the courier's lane the moment
+  they stand on it**, so it stays solid under their feet — *a bridge you set by
+  crossing it*. It only ever retunes to the lane the courier is already in, so
+  it can never appear inside them, and the retune is instant and audible, so
+  the change is never a surprise. Code: `src/entities/SignalBridge.ts`,
+  `src/systems/bridge.ts`.
+
+The seven new levels build on each other: **4-2 Take Two** teaches the spool,
+**4-3 Tracking Noise** teaches the Tracker, **4-4 One Colour** teaches the
+bridge, **4-5 Second Run** puts the spool and the Tracker together (bank a
+rewind, stop for the tracker, then snap back), **4-6 Dropout** puts all three
+in with lane puzzles, **4-7 Head Switch** is the harder mix — four bridges on
+four lanes and a last letter that is behind you, so the rewind is the answer —
+and **4-8 Rewind** is the finale, the longest run on the channel: five bridges,
+five lanes, three spools, three trackers, five relay antennas and the word
+REWIND to spell. Every one of them has a coaching tip on its level card, a par
+time and a milestone.
+
+Puku introduces each of the three the first time the player meets it, in a
+line of its own — *"That tracker dives while you run. Stop and it crawls."* —
+and a line is never played on a level that does not have the mechanic.
+
 ### New enemies
 
 - **Glitch Walker** (`enemy.glitch`): flickers cyan and pink as a warning, then blinks two tiles forward, but only onto solid floor. Code: `src/entities/enemies/GlitchWalker.ts`, `src/systems/blink.ts`.
@@ -208,6 +257,7 @@ a line is never played on a level that does not have the mechanic.
 - **Charger** (`enemy.charger`): the dash-drone of the Green Glass channel. Winds up, then dashes. Code: `src/entities/enemies/Charger.ts`.
 - **Twin Drone** (`enemy.twin`): the armoured drone of the Neon Dusk channel. Solid in its armour band, stompable in the other. Code: `src/entities/enemies/TwinDrone.ts`.
 - **Lag Drone** (`enemy.lag`): the drone of the Chromatic Lag channel. Flies to where you were a moment ago, not where you are. Code: `src/entities/enemies/LagDrone.ts`.
+- **Tracker** (`enemy.tracker`): the tracking noise of the VHS Rewind channel. Dives at a running courier, crawls low at a courier who stops. Code: `src/entities/enemies/Tracker.ts`.
 
 ### Arcade shell and polish
 
@@ -225,6 +275,7 @@ a line is never played on a level that does not have the mechanic.
 | Move | `A` / `D` or Left / Right |
 | Jump | `Space`, `W`, `Z`, or Up |
 | **Flip lane (pink and teal)** | **`C`** |
+| **Rewind to the last relay antenna** (needs a banked Rewind Spool) | **`X`** |
 | **Mute sound** | **`M`** (saved) |
 | **Signal FM AI on or off** | **`F`** (saved) |
 | **DJ voice on or off** (reads Signal FM lines aloud with the browser's built-in speech, works offline, silent when muted) | **`V`** (saved, off by default) |
@@ -246,8 +297,9 @@ Puku comments on your run in an **advisor popup**: a big hand-drawn portrait of 
 On CH 01 they also **introduce each new mechanic** the first time the player
 meets it: the Signal Cell, the Charger and the Dead Channel Wall each get
 their own line, once per level. CH 02 does the same for the Prism Shard, the
-Twin Drone and the Null Wall, and CH 03 for the Echo Cache, the Lag Drone and
-the Data Block. A line is never played on a level that does
+Twin Drone and the Null Wall, CH 03 for the Echo Cache, the Lag Drone and
+the Data Block, and CH 04 for the Rewind Spool, the Tracker and the Signal
+Bridge. A line is never played on a level that does
 not have the mechanic — the game reads what the level really contains and
 drops any line that talks about something that is not there.
 
@@ -292,7 +344,7 @@ Run `npm run check` before submitting. It verifies the Decodify name, scans `src
 | `npm run dev` | Dev server with hot reload (and the AI proxy) |
 | `npm run check` | Identity check, secret scan, `validate`, `typecheck`, `test`, `build` |
 | `npm run build` | Type-check and build static files into `dist/` |
-| `npm test` | Vitest unit tests (cipher, channel, blink and jam maths, the Chromatic Lag trail, echo and beat rules, DJ validation and limits, audio map, milestones, level-select layout, solvability, levels) |
+| `npm test` | Vitest unit tests (cipher, channel, blink and jam maths, the Chromatic Lag trail, echo and beat rules, the VHS Rewind spool, tracker and bridge rules, DJ validation and limits, audio map, milestones, level-select layout, solvability, levels) |
 | `npm run validate` | Validate every level JSON: the structural check (rows, legend, spawn, gate spelling) **and** the solvability check (can the goal, every letter and every gate actually be reached?) |
 
 ### The solvability check
@@ -329,14 +381,17 @@ src/
   entities/SignalCell.ts, DeadWall.ts     the Green Glass cell and wall
   entities/PrismShard.ts, NullWall.ts     the Neon Dusk shard and wall
   entities/EchoCache.ts, Echo.ts, DataBlock.ts   the Chromatic Lag cache, decoy and block
+  entities/RewindSpool.ts, SignalBridge.ts     the VHS Rewind spool and bridge
   entities/enemies/GlitchWalker.ts, StaticJammer.ts, Charger.ts
   entities/enemies/TwinDrone.ts           the Neon Dusk armoured drone
   entities/enemies/LagDrone.ts            the Chromatic Lag drone
+  entities/enemies/Tracker.ts             the VHS Rewind tracker
   systems/cipher.ts, channel.ts, session.ts, blink.ts
   systems/overdrive.ts, charger.ts, deadwall.ts   the Green Glass rules
   systems/prism.ts, twin.ts, nullwall.ts          the Neon Dusk rules
   systems/lag.ts, flicker.ts              the Chromatic Lag rules
-  milestones/milestones.ts      the 24 milestone definitions and their logic
+  systems/spool.ts, tracker.ts, bridge.ts the VHS Rewind rules
+  milestones/milestones.ts      the 30 milestone definitions and their logic
   solve/grid.ts, reach.ts       the solvability check: the level grid, the flood fill
   solve/movement.ts, rules.ts   the jump model, the reachability rules
   solve/solver.ts               the check itself
@@ -378,7 +433,17 @@ echo and the drone chases the decoy instead of you. **3-6** to **3-8** put all
 three together, ending with **3-8 The Long Lag**, the longest run on the
 channel.
 
-Try the finale, **CH 04 · 4-1 Rewind**: spell TAPE, then REWIND, and press
-**`C`** to switch lanes for the teal bridge and back for the pink one. Beat
+**CH 04 VHS Rewind** is the channel where you are allowed to go back.
+**4-2 Take Two** hands you a tape spool: pick it up, and **`X`** snaps you back
+to the last relay antenna with every letter you collected. **4-3 Tracking
+Noise** introduces the Tracker — it dives while you run, so stop and let it
+crawl, then jump on it. **4-4 One Colour** puts a Signal Bridge over a pit: it
+is solid in one lane only, and it retunes to your lane the moment you stand
+on it. **4-5** to **4-8** put all three together, ending with **4-8 Rewind**:
+five bridges on five lanes, three spools, three trackers and the word REWIND
+to spell.
+
+Try the finale, **CH 04 · 4-8 Rewind**: spell REWIND, cross all five bridges in
+the right colour, and press **`X`** when you have to go back for a letter. Beat
 the par time for a gold ★, press **`V`** to hear Puku, and clear it for the
 "All channels restored" ending.
