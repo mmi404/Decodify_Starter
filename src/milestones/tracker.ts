@@ -37,6 +37,9 @@ const levelRun = {
   rewinds: 0,
   trackers: 0,
   bridges: 0,
+  flares: 0,
+  umbras: 0,
+  sequences: 0,
 };
 
 /**
@@ -93,6 +96,9 @@ function onLevelStarted(): void {
   levelRun.rewinds = 0;
   levelRun.trackers = 0;
   levelRun.bridges = 0;
+  levelRun.flares = 0;
+  levelRun.umbras = 0;
+  levelRun.sequences = 0;
 }
 
 function onStomp(payload: { kind?: string }): void {
@@ -105,6 +111,8 @@ function onStomp(payload: { kind?: string }): void {
   if (payload?.kind === 'lag') levelRun.lags += 1;
   // And so does the Tracker.
   if (payload?.kind === 'tracker') levelRun.trackers += 1;
+  // And so does the Umbra.
+  if (payload?.kind === 'umbra') levelRun.umbras += 1;
 }
 
 function onGateOpened(): void {
@@ -155,6 +163,16 @@ function onBridgeRetuned(): void {
   levelRun.bridges += 1;
 }
 
+/** A Flare was picked up. */
+function onFlareCollected(): void {
+  levelRun.flares += 1;
+}
+
+/** A Sequence Gate was opened by repeating its arrows. */
+function onSequenceOpened(): void {
+  levelRun.sequences += 1;
+}
+
 /**
  * A level was cleared.
  *
@@ -193,6 +211,9 @@ function onLevelComplete(payload: {
     rewinds: levelRun.rewinds,
     trackers: levelRun.trackers,
     bridges: levelRun.bridges,
+    flares: levelRun.flares,
+    umbras: levelRun.umbras,
+    sequences: levelRun.sequences,
     beatPar,
   });
 
@@ -216,6 +237,8 @@ export function initMilestones(): void {
   bus.on('spool:collected', () => onSpoolCollected());
   bus.on('rewind:used', () => onRewindUsed());
   bus.on('bridge:retuned', () => onBridgeRetuned());
+  bus.on('flare:collected', () => onFlareCollected());
+  bus.on('sequence:opened', () => onSequenceOpened());
   bus.on('level:complete', (payload) => {
     try {
       onLevelComplete(payload);
@@ -243,4 +266,7 @@ export function resetMilestoneTracker(): void {
   levelRun.rewinds = 0;
   levelRun.trackers = 0;
   levelRun.bridges = 0;
+  levelRun.flares = 0;
+  levelRun.umbras = 0;
+  levelRun.sequences = 0;
 }

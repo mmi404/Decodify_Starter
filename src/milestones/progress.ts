@@ -58,6 +58,12 @@ export interface RunHistory {
       trackers?: number;
       /** How many Signal Bridges were crossed in that run. */
       bridges?: number;
+      /** How many Flares were picked up in that run. */
+      flares?: number;
+      /** How many Umbras were stomped in that run. */
+      umbras?: number;
+      /** How many Sequence Gates were opened in that run. */
+      sequences?: number;
       /** True when the run beat the par time. */
       beatPar?: boolean;
     }
@@ -99,6 +105,9 @@ export function statsFor(history: RunHistory): MilestoneStats {
     stats.rewindsUsed += entry.rewinds ?? 0;
     stats.trackersStomped += entry.trackers ?? 0;
     stats.bridgesCrossed += entry.bridges ?? 0;
+    stats.flaresCollected += entry.flares ?? 0;
+    stats.umbrasStomped += entry.umbras ?? 0;
+    stats.sequencesOpened += entry.sequences ?? 0;
     if (entry.noDeath) stats.noDeathClears += 1;
     if (entry.beatPar) stats.parClears += 1;
   }
@@ -129,6 +138,10 @@ export function statsFor(history: RunHistory): MilestoneStats {
       streak = 0;
     }
   }
+
+  // The perfectionist run: the same deathless streak, but counted over the
+  // whole game. A streak of forty is "every level cleared, not one death".
+  stats.perfectRun = stats.deathlessStreak;
 
   return stats;
 }

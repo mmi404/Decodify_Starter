@@ -39,6 +39,14 @@ export const FLARE_RADIUS_PX = 192;
 export const FLARE_FADE_MS = 1200;
 
 /**
+ * How much of its brightness a Flare keeps at the very start of its fade.
+ *
+ * The fade runs from this fraction down to zero, so the light is visibly dim
+ * the moment the fade begins instead of one frame later.
+ */
+export const FADE_DIM = 0.9;
+
+/**
  * How a Flare burns down.
  *
  * The Flare is a small state machine with exactly three states, and the
@@ -128,9 +136,14 @@ export class Flare {
     if (remaining <= FLARE_FADE_MS) {
       // The light dims over the last stretch, but it never shrinks: the
       // courier always sees exactly as far as they did a moment ago.
+      //
+      // The brightness is scaled down a touch so the fade is visible from the
+      // very first frame of the fade: a Flare that is fading is never drawn
+      // at full brightness, so the player can see it running out.
+      const fade = remaining / FLARE_FADE_MS;
       return {
         state: 'fading',
-        brightness: remaining / FLARE_FADE_MS,
+        brightness: fade * FADE_DIM,
         remaining,
       };
     }

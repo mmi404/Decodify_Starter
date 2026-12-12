@@ -281,6 +281,51 @@ export interface SignalBridgeSpot {
   band: Band;
 }
 
+/**
+ * A Flare: the pickup that lights the tower.
+ *
+ * A Flare never blocks a path: it is a gift. The only thing the check has to
+ * know is where it is, for the "the Flare must be reachable" rule.
+ */
+export interface FlareSpot {
+  index: number;
+  /** The tile the Flare is in. */
+  x: number;
+  y: number;
+}
+
+/**
+ * An Umbra: the enemy that only exists in the light.
+ *
+ * The Umbra is stompable like any other enemy, so it never blocks the path.
+ * It is harmless while it is hidden, so it is never a wall either.
+ */
+export interface UmbraSpot {
+  index: number;
+  /** The tile the Umbra is in. */
+  x: number;
+  y: number;
+}
+
+/**
+ * A Sequence Gate: a door that opens when the courier repeats its arrows.
+ *
+ * The gate is a wall until the sequence is entered, and the sequence is
+ * entered by pressing keys — which a player can always do while standing
+ * next to the gate. So a gate never makes a level impossible, but the courier
+ * does have to be able to *reach* it, or the level would be unclearable.
+ */
+export interface SequenceGateSpot {
+  index: number;
+  /** The top-left corner, in tiles. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** How many arrows the gate asks for. */
+  length: number;
+}
+
 /** The grid plus the objects, ready to reason about. */
 export interface LevelGrid {
   def: LevelDef;
@@ -345,6 +390,14 @@ export interface LevelGrid {
   bridges: SignalBridgeSpot[];
   /** The Signal Bridge covering `(x, y)`, if any. */
   bridgeAt(x: number, y: number): SignalBridgeSpot | undefined;
+  /** The Flares of the level. */
+  flares: FlareSpot[];
+  /** The Umbras of the level. */
+  umbras: UmbraSpot[];
+  /** The Sequence Gates of the level. */
+  sequenceGates: SequenceGateSpot[];
+  /** The Sequence Gate covering `(x, y)`, if any. */
+  sequenceGateAt(x: number, y: number): SequenceGateSpot | undefined;
   /** The objects of the level. */
   objects: LevelObject[];
   /** The objects of one type. */
@@ -595,6 +648,47 @@ export function buildGrid(def: LevelDef): LevelGrid {
         x >= bridge.x && x < bridge.x + bridge.w && y >= bridge.y && y < bridge.y + bridge.h,
     );
 
+  // The Flares, in tiles.
+  const flares: FlareSpot[] = objects
+    .filter((object) => object.type === 'item.flare')
+    .map((object) => ({
+      index: object.index,
+      x: object.x,
+      y: object.y,
+    }));
+
+  // The Umbras, in tiles.
+  const umbras: UmbraSpot[] = objects
+    .filter((object) => object.type === 'enemy.umbra')
+    .map((object) => ({
+      index: object.index,
+      x: object.x,
+      y: object.y,
+    }));
+
+  // The Sequence Gates, in tiles.
+  const sequenceGates: SequenceGateSpot[] = objects
+    .filter((object) => object.type === 'block.sequence')
+    .map((object) => {
+      const raw = object.spec;
+      const w = typeof raw.w === 'number' ? raw.w : 1;
+      const h = typeof raw.h === 'number' ? raw.h : 1;
+      const sequence = typeof raw.sequence === 'string' ? raw.sequence : '';
+      return {
+        index: object.index,
+        x: object.x,
+        y: object.y,
+        w,
+        h,
+        length: sequence.split(/[\s,]+/).filter((part) => part.length > 0).length,
+      };
+    });
+
+  const sequenceGateAt = (x: number, y: number): SequenceGateSpot | undefined =>
+    sequenceGates.find(
+      (gate) => x >= gate.x && x < gate.x + gate.w && y >= gate.y && y < gate.y + gate.h,
+    );
+
   const grid: LevelGrid = {
     def,
     width,
@@ -625,6 +719,10 @@ export function buildGrid(def: LevelDef): LevelGrid {
     trackers,
     bridges,
     bridgeAt,
+    flares,
+    umbras,
+    sequenceGates,
+    sequenceGateAt,
     objects,
     objectsOfType: (type) => objects.filter((object) => object.type === type),
     tileSize,

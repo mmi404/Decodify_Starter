@@ -693,6 +693,97 @@ registerRule({
   },
 });
 
+/**
+ * A Flare must be reachable.
+ *
+ * A Flare is the courier's light. A Flare nobody can touch is a pickup that
+ * is not there, so it is an error in a level that has one: the level meant to
+ * light the tower and did not.
+ */
+registerRule({
+  name: 'flare',
+  appliesTo: ['item.flare'],
+  check({ grid, reachable, air }) {
+    const problems: ReachProblem[] = [];
+    for (const flare of grid.flares) {
+      const x = Math.floor(flare.x);
+      const y = Math.floor(flare.y);
+      if (canTouch(reachable, air, x, y)) continue;
+      problems.push({
+        rule: 'flare',
+        objectIndex: flare.index,
+        message: `the flare at ${flare.x},${flare.y} cannot be reached`,
+      });
+    }
+    return problems;
+  },
+});
+
+/**
+ * An Umbra must be reachable.
+ *
+ * The Umbra is stompable like any other enemy, so it never blocks the path.
+ * But an Umbra nobody can reach is dead weight, and in a level built around
+ * the "light it up and it comes out" rule it means the puzzle has no answer.
+ * So an unreachable Umbra is an error.
+ */
+registerRule({
+  name: 'umbra',
+  appliesTo: ['enemy.umbra'],
+  check({ grid, reachable, air }) {
+    const problems: ReachProblem[] = [];
+    for (const umbra of grid.umbras) {
+      const x = Math.floor(umbra.x);
+      const y = Math.floor(umbra.y);
+      if (canTouch(reachable, air, x, y)) continue;
+      problems.push({
+        rule: 'umbra',
+        objectIndex: umbra.index,
+        message: `the umbra at ${umbra.x},${umbra.y} cannot be reached`,
+      });
+    }
+    return problems;
+  },
+});
+
+/**
+ * A Sequence Gate must be reachable.
+ *
+ * The gate is a wall until the courier repeats its arrows, and they can
+ * always do that standing next to it. So the gate never makes a level
+ * impossible by itself — but a gate nobody can reach seals the level off, and
+ * the arrows on it would never be pressed. So the courier has to be able to
+ * stand beside the gate or land on top of it.
+ */
+registerRule({
+  name: 'sequence',
+  appliesTo: ['block.sequence'],
+  check({ grid, reachable, air }) {
+    const problems: ReachProblem[] = [];
+    for (const gate of grid.sequenceGates) {
+      // The courier stands beside the gate and presses the arrows, so a tile
+      // next to the door is enough.
+      let beside = false;
+      for (let dy = 0; dy < gate.h && !beside; dy++) {
+        for (let dx = -1; dx <= gate.w && !beside; dx++) {
+          if (canTouch(reachable, air, gate.x + dx, gate.y + dy)) beside = true;
+        }
+      }
+      // Standing on top of the gate is enough too.
+      if (!beside && canTouch(reachable, air, gate.x, gate.y - 1)) beside = true;
+      if (beside) continue;
+      problems.push({
+        rule: 'sequence',
+        objectIndex: gate.index,
+        message:
+          `the sequence gate at ${gate.x},${gate.y} cannot be reached, ` +
+          'so its arrows could never be pressed',
+      });
+    }
+    return problems;
+  },
+});
+
 /** The rules that know about a given object type. */export function rulesFor(type: string): ReachRule[] {
   return RULES.filter((rule) => rule.appliesTo.includes(type));
 }

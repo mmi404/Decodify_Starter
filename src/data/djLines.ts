@@ -48,7 +48,13 @@ export type TapeKind =
   /** The Tracker: the enemy that dives while the courier moves. */
   | 'tracker_intro'
   /** The Signal Bridge: the blocker that is solid in one lane only. */
-  | 'bridge_intro';
+  | 'bridge_intro'
+  /** The Flare: the pickup that lights the dark for a few seconds. */
+  | 'flare_intro'
+  /** The Umbra: the enemy that only exists in the light. */
+  | 'umbra_intro'
+  /** The Sequence Gate: the door that opens on a repeated sequence. */
+  | 'sequence_intro';
 
 /** Placeholder replaced by the decoded word in `gate_word` lines. */
 export const WORD_TOKEN = '{WORD}';
@@ -445,5 +451,47 @@ export const TAPE: Record<TapeKind, string[]> = {
     'A bridge in the wrong colour is a hole. Watch the tint.',
     'The bridge retunes when you cross it. Nice trick.',
     'Signal bridge. Solid in your lane, gone in the other.',
+  ],
+  flare_intro: [
+    'No signal, no light. Pick up a flare, courier.',
+    'That flare burns for a few seconds. Use them well.',
+    'Flare! Grab it and the tower lights up around you.',
+    'A flare shows you the room. It does not last long.',
+    'Take the flare. Then you can see what is waiting.',
+    'That is a flare. Pick it up before you need it.',
+    'The tower is dark. The flare is your light.',
+    'Light it up and look around. Then move fast.',
+    'A flare is six seconds of daylight. Spend it.',
+    'Grab the flare. Nothing in here is visible without it.',
+    'That flare shows the level. Remember what you saw.',
+    'One flare, one window of light. Make it count.',
+  ],
+  umbra_intro: [
+    'Something moved in the dark. That is an umbra.',
+    'The umbra hides in the dark. Light it and it appears.',
+    'No light, no umbra. That is the rule, courier.',
+    'An umbra waits for you. It waits in the dark.',
+    'Light the room and the umbra comes out of it.',
+    'That shadow is an umbra. It only hurts when lit.',
+    'Umbra ahead. It is harmless while the dark holds.',
+    'You cannot stomp what you cannot see. Light it.',
+    'The umbra crawls towards the light. So do not linger.',
+    'That is an umbra in the dark. It cannot touch you yet.',
+    'Unlit, the umbra is nothing. Lit, it is a problem.',
+    'Turn the light on and deal with what is inside it.',
+  ],
+  sequence_intro: [
+    'That door wants a sequence. Press the numbers it shows.',
+    'Sequence gate! The arrows have a number under them.',
+    'Read the gate. Press the keys in the same order.',
+    'Get one arrow wrong and the sequence starts again.',
+    'One, two, three, four. That is the gate, courier.',
+    'The gate shows the keys. Press them back at it.',
+    'Repeat what the door tells you and it opens.',
+    'A sequence gate. It is not a wall, it is a puzzle.',
+    'Memorise the row of numbers, then press them.',
+    'The gate is patient. It will show you again.',
+    'Four numbers at most. That is a short memory.',
+    'That door is a keypad. Read it, then answer it.',
   ],
 };

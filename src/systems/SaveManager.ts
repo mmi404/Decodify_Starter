@@ -45,6 +45,12 @@ export interface BestEntry {
   trackers?: number;
   /** How many Signal Bridges were crossed in that run. */
   bridges?: number;
+  /** How many Flares were picked up in that run. */
+  flares?: number;
+  /** How many Umbras were stomped in that run. */
+  umbras?: number;
+  /** How many Sequence Gates were opened in that run. */
+  sequences?: number;
   /** True when the run beat the par time. */
   beatPar?: boolean;
 }
@@ -273,6 +279,12 @@ export class SaveManager {
     if (trackers > 0) next.trackers = trackers;
     const bridges = Math.max(previous?.bridges ?? 0, entry.bridges ?? 0);
     if (bridges > 0) next.bridges = bridges;
+    const flares = Math.max(previous?.flares ?? 0, entry.flares ?? 0);
+    if (flares > 0) next.flares = flares;
+    const umbras = Math.max(previous?.umbras ?? 0, entry.umbras ?? 0);
+    if (umbras > 0) next.umbras = umbras;
+    const sequences = Math.max(previous?.sequences ?? 0, entry.sequences ?? 0);
+    if (sequences > 0) next.sequences = sequences;
 
     this.data.best[levelId] = next;
     this.persist();

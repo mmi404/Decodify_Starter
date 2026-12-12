@@ -161,6 +161,11 @@ describe('milestone progress', () => {
       rewindsUsed: 15,
       trackersStomped: 15,
       bridgesCrossed: 10,
+      flaresCollected: 12,
+      umbrasStomped: 15,
+      sequencesOpened: 10,
+      deathlessStreak: 40,
+      perfectRun: 40,
     };
     expect(completedMilestoneCount(stats)).toBe(MILESTONE_COUNT);
   });

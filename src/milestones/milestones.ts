@@ -59,7 +59,15 @@ export type MilestoneMetric =
   /** Trackers stomped. */
   | 'trackersStomped'
   /** Signal Bridges crossed and retuned. */
-  | 'bridgesCrossed';
+  | 'bridgesCrossed'
+  /** Flares picked up. */
+  | 'flaresCollected'
+  /** Umbras stomped while they were lit. */
+  | 'umbrasStomped'
+  /** Sequence Gates opened. */
+  | 'sequencesOpened'
+  /** Every level in the game cleared, without dying on any of them. */
+  | 'perfectRun';
 
 /** One tier of a milestone. */
 export interface MilestoneTier {
@@ -421,6 +429,56 @@ export const MILESTONES: Milestone[] = [
       { at: 10, name: 'Tracking Lock', blurb: 'Ten. The signal never drifts here.' },
     ],
   },
+  {
+    id: 'lightkeeper',
+    name: 'Lightkeeper',
+    description: 'Pick up Flares.',
+    metric: 'flaresCollected',
+    icon: '🔦',
+    tiers: [
+      { at: 1, name: 'First Light', blurb: 'One flare. The tower has a shape again.' },
+      { at: 5, name: 'Lightkeeper', blurb: 'Five flares. You carry your own daylight.' },
+      { at: 12, name: 'Beacon Keeper', blurb: 'Twelve. The dark is just another channel.' },
+    ],
+  },
+  {
+    id: 'into-the-dark',
+    name: 'Into the Dark',
+    description: 'Stomp Umbras while they are lit.',
+    metric: 'umbrasStomped',
+    icon: '🌑',
+    tiers: [
+      { at: 1, name: 'What Was That', blurb: 'One umbra, in the light, gone again.' },
+      { at: 5, name: 'Into the Dark', blurb: 'Five. You turn the light on and they scatter.' },
+      { at: 15, name: 'Nothing Left', blurb: 'Fifteen. The dark is empty where you walk.' },
+    ],
+  },
+  {
+    id: 'sequence-breaker',
+    name: 'Sequence Breaker',
+    description: 'Open Sequence Gates.',
+    metric: 'sequencesOpened',
+    icon: '🔢',
+    tiers: [
+      { at: 1, name: 'First Sequence', blurb: 'One door answered. The tower talks back.' },
+      { at: 4, name: 'Sequence Breaker', blurb: 'Four doors. You remember every code.' },
+      { at: 10, name: 'On the Beat', blurb: 'Ten. The codes never slow you down.' },
+    ],
+  },
+  {
+    id: 'perfectionist',
+    name: 'Perfectionist',
+    description: 'Clear every level in the game without dying on any of them.',
+    metric: 'perfectRun',
+    icon: '💎',
+    tiers: [
+      {
+        at: 40,
+        name: 'Perfectionist',
+        blurb: 'Forty levels, not one death. The tower never touched you.',
+      },
+    ],
+  },
 ];
 
 /** The stats a milestone is measured against. */
@@ -469,6 +527,14 @@ export interface MilestoneStats {
   trackersStomped: number;
   /** Signal Bridges crossed across all clears. */
   bridgesCrossed: number;
+  /** Flares picked up across all clears. */
+  flaresCollected: number;
+  /** Umbras stomped while lit, across all clears. */
+  umbrasStomped: number;
+  /** Sequence Gates opened across all clears. */
+  sequencesOpened: number;
+  /** The longest run of levels cleared without dying on any of them. */
+  perfectRun: number;
 }
 
 /** An empty stats object: nothing earned yet. */
@@ -496,6 +562,10 @@ export function emptyStats(): MilestoneStats {
     rewindsUsed: 0,
     trackersStomped: 0,
     bridgesCrossed: 0,
+    flaresCollected: 0,
+    umbrasStomped: 0,
+    sequencesOpened: 0,
+    perfectRun: 0,
   };
 }
 

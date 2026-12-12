@@ -51,7 +51,13 @@ export type Mechanic =
   /** The VHS Rewind enemy that dives while the courier moves. */
   | 'tracker'
   /** The VHS Rewind blocker that is solid in one lane only. */
-  | 'signal bridge';
+  | 'signal bridge'
+  /** The Signal Blackout pickup that lights the dark. */
+  | 'flare'
+  /** The Signal Blackout enemy you only see when it is lit. */
+  | 'umbra'
+  /** The Signal Blackout blocker that opens on a repeated sequence. */
+  | 'sequence gate';
 
 export interface LevelFacts {
   /** The level id, e.g. `1-1`. */
@@ -175,6 +181,27 @@ const MECHANIC_PATTERNS: Array<{ mechanic: Mechanic; pattern: RegExp }> = [
     pattern:
       /\bsignal\s+bridges?\b|\bbridges?\b(?=.*\b(?:lane|colour|color|tape)\b)|\bonly\s+there\s+in\s+one\s+(?:lane|colour)\b/i,
   },
+  {
+    mechanic: 'flare',
+    // "flare" is the pickup's name. "light" on its own is too generic, so it
+    // wants a flare or a dark word next to it.
+    pattern:
+      /\bflares?\b|\blight(?:s|ing|ed)?\s+(?:the\s+)?(?:tower|room|dark|way)\b|\bburns?\s+for\s+a\s+(?:few\s+)?seconds\b/i,
+  },
+  {
+    mechanic: 'umbra',
+    // "umbra" is the enemy's name. "shadow" is close enough to be worth
+    // catching, but only next to a dark or light word so a line about the
+    // scenery does not trip it.
+    pattern:
+      /\bumbras?\b|\bshadows?\b(?=.*\b(?:dark|light|invisible|lit)\b)|\bonly\s+(?:visible|seen)\s+in\s+the\s+light\b|\bhidden\s+in\s+the\s+dark\b/i,
+  },
+  {
+    mechanic: 'sequence gate',
+    // The gate is a door that opens on a repeated sequence of arrows.
+    pattern:
+      /\bsequence\s+gates?\b|\bsequence\s+doors?\b|\brepeat\s+the\s+(?:arrows?|sequence)\b|\bsame\s+arrows?\s+in\s+the\s+same\s+order\b|\barrow\s+sequence\b/i,
+  },
 ];
 
 /** Tile kinds that put a mechanic in the level. */
@@ -231,6 +258,9 @@ export function levelFacts(level: LevelDef | undefined): LevelFacts {
     if (object.type === 'item.spool') mechanics.add('rewind spool');
     if (object.type === 'enemy.tracker') mechanics.add('tracker');
     if (object.type === 'block.bridge') mechanics.add('signal bridge');
+    if (object.type === 'item.flare') mechanics.add('flare');
+    if (object.type === 'enemy.umbra') mechanics.add('umbra');
+    if (object.type === 'block.sequence') mechanics.add('sequence gate');
     if (object.type.startsWith('enemy.')) mechanics.add('enemies');
     if (object.type.startsWith('npc.')) mechanics.add('npcs');
   }
