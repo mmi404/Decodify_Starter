@@ -14,6 +14,7 @@ import {
   TRACKER_DIVE_SPEED,
   TRACKER_SENSE_RADIUS,
   TRACKER_STILL_SPEED,
+  TRACKER_WAKE_DELAY,
   courierIsStill,
 } from '../../src/systems/tracker';
 import { SignalBridge, bridgeOverlaps, courierStandsOn } from '../../src/systems/bridge';
@@ -140,32 +141,48 @@ describe('the tracker', () => {
     expect(courierIsStill(0, 200)).toBe(true);
   });
 
-  it('dives when the courier runs', () => {
+  /**
+   * A brain that has already woken up on a still courier.
+   *
+   * The Tracker only wakes on a courier that stops and stays stopped, so the
+   * tests that are about what it does *after* that have to wake it first.
+   */
+  function awakeBrain(): TrackerBrain {
     const brain = new TrackerBrain();
-    const result = brain.update({ x: 160, y: 100, vx: 100, vy: 0 }, { x: 0, y: 100 }, 200);
+    // Long enough for the wake-up delay to elapse.
+    for (let i = 0; i < 40; i++) {
+      brain.update({ x: 90, y: 100, vx: 0, vy: 0 }, { x: 0, y: 100 }, 200, 50);
+    }
+    return brain;
+  }
+
+  it('dives when the courier runs', () => {
+    const brain = awakeBrain();
+    const result = brain.update({ x: 90, y: 100, vx: 100, vy: 0 }, { x: 0, y: 100 }, 200);
     expect(result.mode).toBe('dive');
     expect(result.vx).toBeGreaterThan(0);
   });
 
   it('crawls when the courier stands still', () => {
-    const brain = new TrackerBrain();
-    const result = brain.update({ x: 160, y: 100, vx: 0, vy: 0 }, { x: 0, y: 100 }, 200);
+    // A still courier wakes it, and then it crawls towards them.
+    const brain = awakeBrain();
+    const result = brain.update({ x: 90, y: 100, vx: 0, vy: 0 }, { x: 0, y: 100 }, 200);
     expect(result.mode).toBe('crawl');
     expect(result.vx).toBe(TRACKER_CRAWL_SPEED);
   });
 
   it('keeps crawling while the courier jumps straight up', () => {
     // Jumping is not running, so the Tracker stays low and can be stomped.
-    const brain = new TrackerBrain();
-    const result = brain.update({ x: 160, y: 100, vx: 0, vy: 400 }, { x: 0, y: 100 }, 200);
+    const brain = awakeBrain();
+    const result = brain.update({ x: 90, y: 100, vx: 0, vy: 400 }, { x: 0, y: 100 }, 200);
     expect(result.mode).toBe('crawl');
   });
 
   it('aims above the courier when it dives', () => {
-    const brain = new TrackerBrain();
+    const brain = awakeBrain();
     // The Tracker is level with the courier and to the side. A dive has to
     // lift it, so it climbs rather than charging straight in.
-    const result = brain.update({ x: 160, y: 100, vx: 100, vy: 0 }, { x: 0, y: 100 }, 200);
+    const result = brain.update({ x: 90, y: 100, vx: 100, vy: 0 }, { x: 0, y: 100 }, 200);
     expect(result.vy).toBeLessThan(0);
   });
 
@@ -174,58 +191,72 @@ describe('the tracker', () => {
   });
 
   it('crawls towards the courier, not away', () => {
-    const brain = new TrackerBrain();
-    const left = brain.update({ x: 40, y: 100, vx: 0, vy: 0 }, { x: 200, y: 100 }, 200);
+    const left = awakeBrain().update({ x: 40, y: 100, vx: 0, vy: 0 }, { x: 90, y: 100 }, 200);
     expect(left.vx).toBeLessThan(0);
-    const right = brain.update({ x: 360, y: 100, vx: 0, vy: 0 }, { x: 200, y: 100 }, 200);
+    const right = awakeBrain().update({ x: 140, y: 100, vx: 0, vy: 0 }, { x: 90, y: 100 }, 200);
     expect(right.vx).toBeGreaterThan(0);
   });
 
   it('stops crawling when it is over the courier', () => {
-    const brain = new TrackerBrain();
-    const result = brain.update({ x: 200, y: 100, vx: 0, vy: 0 }, { x: 200, y: 100 }, 200);
+    const brain = awakeBrain();
+    const result = brain.update({ x: 90, y: 100, vx: 0, vy: 0 }, { x: 90, y: 100 }, 200);
     expect(result.vx).toBe(0);
   });
 
   it('keeps its distance while it crawls', () => {
-    // The crawler has a leash: it stops short of the courier rather than
-    // trundling into their legs and hurting them.
-    const brain = new TrackerBrain();
-    const result = brain.update({ x: 200, y: 100, vx: 0, vy: 0 }, { x: 170, y: 100 }, 200);
+    // The crawler has a leash: it stops at the courier's feet rather than
+    // trundling into them.
+    const brain = awakeBrain();
+    const result = brain.update({ x: 90, y: 100, vx: 0, vy: 0 }, { x: 85, y: 100 }, 200);
     expect(result.vx).toBe(0);
   });
 
   it('keeps crawling until it reaches the leash', () => {
-    const brain = new TrackerBrain();
+    const brain = awakeBrain();
     const result = brain.update(
-      { x: 200, y: 100, vx: 0, vy: 0 },
-      { x: 200 - TRACKER_CRAWL_LEASH - 10, y: 100 },
+      { x: 90, y: 100, vx: 0, vy: 0 },
+      { x: 90 - TRACKER_CRAWL_LEASH - 10, y: 100 },
       200,
     );
+    expect(result.vx).toBe(TRACKER_CRAWL_SPEED);
+  });
+
+  it('crawls to where the courier stopped, not where they are going', () => {
+    // The courier stops, waking the Tracker, then runs off to the right.
+    // A crawler that chased the live position would trundle after them
+    // forever, unable to catch up. It goes to the spot they stopped at.
+    const brain = awakeBrain();
+    // The courier is now still, but out of shot and far to the right.
+    const result = brain.update({ x: 400, y: 100, vx: 0, vy: 0 }, { x: 0, y: 100 }, 200);
+    // The marked column is where the courier stopped: 90.
+    expect(result.mode).toBe('crawl');
     expect(result.vx).toBe(TRACKER_CRAWL_SPEED);
   });
 
   it('lets the courier land on a crawler that is waiting', () => {
     // The whole point of the leash: a waiting crawler is on the floor, so
     // the courier can be on top of it.
-    const brain = new TrackerBrain();
-    const result = brain.update({ x: 200, y: 100, vx: 0, vy: 0 }, { x: 175, y: 190 }, 190);
+    const brain = awakeBrain();
+    const result = brain.update({ x: 90, y: 100, vx: 0, vy: 0 }, { x: 85, y: 190 }, 190);
     expect(result.vy).toBe(0);
     expect(result.vx).toBe(0);
   });
 
   it('hugs the floor while it crawls', () => {
-    const brain = new TrackerBrain();
+    const brain = awakeBrain();
     // The Tracker is above the floor, so it drops onto it.
-    const falling = brain.update({ x: 200, y: 100, vx: 0, vy: 0 }, { x: 0, y: 50 }, 200);
+    const falling = brain.update({ x: 90, y: 100, vx: 0, vy: 0 }, { x: 0, y: 50 }, 200);
     expect(falling.vy).toBeGreaterThan(0);
     // And it never sinks through it.
-    const sunk = brain.update({ x: 200, y: 100, vx: 0, vy: 0 }, { x: 0, y: 260 }, 200);
+    const sunk = brain.update({ x: 90, y: 100, vx: 0, vy: 0 }, { x: 0, y: 260 }, 200);
     expect(sunk.vy).toBeLessThan(0);
   });
 
   it('does not sit exactly on the courier when it dives', () => {
     const brain = new TrackerBrain();
+    for (let i = 0; i < 40; i++) {
+      brain.update({ x: 20, y: 0, vx: 0, vy: 0 }, { x: 0, y: 0 }, 200, 50);
+    }
     const result = brain.update({ x: 20, y: 0, vx: 100, vy: 0 }, { x: 0, y: 0 }, 200);
     // Close by, so it slows right down rather than slamming into them.
     expect(result.vx).toBeLessThan(TRACKER_DIVE_SPEED);
@@ -240,10 +271,10 @@ describe('the tracker', () => {
   });
 
   it('switches mode as the courier changes', () => {
-    const brain = new TrackerBrain();
-    brain.update({ x: 160, y: 100, vx: 100, vy: 0 }, { x: 0, y: 100 }, 200);
+    const brain = awakeBrain();
+    brain.update({ x: 90, y: 100, vx: 100, vy: 0 }, { x: 0, y: 100 }, 200);
     expect(brain.current).toBe('dive');
-    brain.update({ x: 160, y: 100, vx: 0, vy: 0 }, { x: 0, y: 100 }, 200);
+    brain.update({ x: 90, y: 100, vx: 0, vy: 0 }, { x: 0, y: 100 }, 200);
     expect(brain.current).toBe('crawl');
   });
 
@@ -252,7 +283,7 @@ describe('the tracker', () => {
     // picture, so the Tracker stays on the floor and waits.
     const brain = new TrackerBrain();
     const result = brain.update(
-      { x: 0, y: 100, vx: 200, vy: 0 },
+      { x: 0, y: 100, vx: 0, vy: 0 },
       { x: TRACKER_SENSE_RADIUS + 40, y: 100 },
       200,
     );
@@ -260,13 +291,71 @@ describe('the tracker', () => {
     expect(result.vx).toBe(0);
   });
 
-  it('reacts to a courier who comes into shot', () => {
+  it('does not wake up on a courier who is running past', () => {
+    // A moving courier does not rouse the Tracker. The courier has to stop
+    // first, so a dive is never something they cannot avoid.
     const brain = new TrackerBrain();
     const result = brain.update(
       { x: 0, y: 100, vx: 200, vy: 0 },
       { x: TRACKER_SENSE_RADIUS - 40, y: 100 },
       200,
     );
+    expect(result.mode).toBe('crawl');
+    expect(result.vx).toBe(0);
+    expect(brain.isAwake).toBe(false);
+  });
+
+  it('does not wake up on a courier who is only slowing down', () => {
+    // The courier slides to a halt, and part way through the slide they are
+    // briefly moving almost not at all. That is not stopping, so the Tracker
+    // must not wake up and dive the moment the courier sets off again.
+    const brain = new TrackerBrain();
+    const result = brain.update(
+      { x: 0, y: 100, vx: TRACKER_STILL_SPEED - 1, vy: 0 },
+      { x: TRACKER_SENSE_RADIUS - 40, y: 100 },
+      200,
+      16,
+    );
+    expect(result.mode).toBe('crawl');
+    expect(brain.isAwake).toBe(false);
+  });
+
+  it('wakes up on a courier who stops in shot', () => {
+    const brain = new TrackerBrain();
+    // The courier has to stand still for a moment, not for a single frame.
+    for (let i = 0; i < 40; i++) {
+      brain.update(
+        { x: 0, y: 100, vx: 0, vy: 0 },
+        { x: TRACKER_SENSE_RADIUS - 40, y: 100 },
+        200,
+        50,
+      );
+    }
+    expect(brain.current).toBe('crawl');
+    expect(brain.isAwake).toBe(true);
+  });
+
+  it('waits a moment before it wakes up', () => {
+    // One frame of stillness is not enough: the courier has to mean it.
+    const brain = new TrackerBrain();
+    brain.update(
+      { x: 0, y: 100, vx: 0, vy: 0 },
+      { x: TRACKER_SENSE_RADIUS - 40, y: 100 },
+      200,
+      TRACKER_WAKE_DELAY - 10,
+    );
+    expect(brain.isAwake).toBe(false);
+  });
+
+  it('dives at a courier who runs once it is awake', () => {
+    const brain = new TrackerBrain();
+    // Wake it up on a still courier...
+    for (let i = 0; i < 40; i++) {
+      brain.update({ x: 90, y: 100, vx: 0, vy: 0 }, { x: 0, y: 100 }, 200, 50);
+    }
+    expect(brain.isAwake).toBe(true);
+    // ...and now it dives when the courier runs.
+    const result = brain.update({ x: 90, y: 100, vx: 200, vy: 0 }, { x: 0, y: 100 }, 200);
     expect(result.mode).toBe('dive');
   });
 });

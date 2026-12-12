@@ -17,8 +17,10 @@
  * A crawling Tracker keeps its distance: it stops a short way short of the
  * courier and waits there, so stopping to deal with one is safe.
  *
- * The Tracker only reacts to a courier that is in shot. Far away it sits on
- * the floor, so the courier always gets a chance to stop and see it coming.
+ * The Tracker only reacts to a courier that is in shot, and it only *wakes
+ * up* on a courier that stops. Far away it sits on the floor, and a moving
+ * courier does not rouse it, so the courier always gets a chance to stop and
+ * see what is coming before anything dives.
  *
  * Only the courier's *horizontal* speed matters. Jumping straight up is not
  * running, so the Tracker keeps crawling while the courier is in the air —
@@ -104,6 +106,21 @@ export const TRACKER_CRAWL_LEASH = 8;
 export const TRACKER_SENSE_RADIUS = 110;
 
 /**
+ * How long the courier has to stand still before the Tracker wakes up.
+ *
+ * The courier does not stop instantly: when a key is released the courier
+ * slides to a halt, and part way through that slide they are briefly moving
+ * almost not at all. If a single frame of that counted as "stopped", the
+ * Tracker would wake up on a courier who was only slowing down, and then
+ * dive the moment they set off again — a hit the courier had no way to see
+ * coming.
+ *
+ * So the courier has to be still for a moment. Half a second is long enough
+ * to read the screen and long enough to be sure they meant to stop.
+ */
+export const TRACKER_WAKE_DELAY = 500;
+
+/**
  * Is the courier standing still?
  *
  * `vx` and `vy` are the courier's velocity in pixels per second. Only the
@@ -128,9 +145,44 @@ export class TrackerBrain {
   /** The mode the Tracker was in last frame, so the sound plays once. */
   private mode: TrackerMode = 'crawl';
 
+  /**
+   * True once the Tracker has seen the courier.
+   *
+   * The Tracker only wakes up when the courier is in shot *and* has stood
+   * still for a moment. It cannot wake up on a moving courier, or on one who
+   * is merely slowing down to a halt: the courier has to stop first, so a
+   * dive is never something the courier cannot avoid. Once it has woken up it
+   * stays awake, and then the run-and-dive rule applies.
+   */
+  private awake = false;
+
+  /**
+   * How long the courier has been standing still, in milliseconds.
+   *
+   * The Tracker only wakes up once this has reached
+   * `TRACKER_WAKE_DELAY`. While the courier is moving it is reset to zero.
+   */
+  private stillFor = 0;
+
+  /**
+   * The column the courier was last standing still in.
+   *
+   * A crawler looks for the last place the courier stood, not for the courier.
+   * If it chased a moving courier it would trundle after them forever, unable
+   * to catch up and dragging itself into the next room. So it crawls to the
+   * spot the courier stopped at, waits there, and the courier has to come
+   * back to it.
+   */
+  private markedX = 0;
+
   /** The mode the Tracker is in right now. */
   get current(): TrackerMode {
     return this.mode;
+  }
+
+  /** True once the Tracker has seen the courier. */
+  get isAwake(): boolean {
+    return this.awake;
   }
 
   /**
@@ -138,7 +190,7 @@ export class TrackerBrain {
    *
    * `courier` is the courier's position and velocity, `self` is the Tracker's
    * own position. `groundY` is the row of the floor the Tracker crawls on, in
-   * pixels.
+   * pixels. `delta` is how long the frame lasted, in milliseconds.
    *
    * A diving Tracker flies at the courier. A crawling Tracker walks along
    * the floor towards the courier's column, slowly.
@@ -147,17 +199,31 @@ export class TrackerBrain {
     courier: { x: number; y: number; vx: number; vy: number },
     self: { x: number; y: number },
     groundY: number,
+    delta = 16,
   ): { mode: TrackerMode; vx: number; vy: number } {
     // The Tracker follows the picture, so it only reacts to a courier that is
     // in shot. Far away it sits on the floor and waits, so the courier always
     // gets a chance to stop and see what is coming.
     const inShot = Math.abs(courier.x - self.x) <= TRACKER_SENSE_RADIUS;
     const still = courierIsStill(courier.vx, courier.vy);
-    const mode: TrackerMode = still || !inShot ? 'crawl' : 'dive';
+
+    // It wakes up on a courier that has stood still for a moment in shot,
+    // never on a moving one and never on one who is only slowing down.
+    if (inShot && still) {
+      this.stillFor += delta;
+      // Remember where the courier stood, so the crawler has a spot to
+      // crawl to rather than a moving target to chase.
+      this.markedX = courier.x;
+      if (this.stillFor >= TRACKER_WAKE_DELAY) this.awake = true;
+    } else {
+      this.stillFor = 0;
+    }
+
+    const mode: TrackerMode = !this.awake || still ? 'crawl' : 'dive';
     this.mode = mode;
 
-    if (!inShot) {
-      // Out of shot: hold position on the floor.
+    if (!this.awake) {
+      // Still asleep: hold position on the floor.
       const vy = Math.max(
         -TRACKER_DESCEND_SPEED,
         Math.min(TRACKER_DESCEND_SPEED, groundY - self.y),
@@ -179,10 +245,15 @@ export class TrackerBrain {
       return { mode, vx: (dx / distance) * scale, vy: (dy / distance) * scale };
     }
 
-    // Crawling: walk along the floor towards the courier's column, but stop
-    // on the leash. A crawler that reaches the courier's feet hurts them, so
-    // it halts just short and waits there, low on the floor, to be stomped.
-    const dx = courier.x - self.x;
+    // Crawling: walk along the floor towards the column where the courier
+    // was last standing still, but stop on the leash. A crawler that reaches
+    // the courier's feet hurts them, so it halts just short and waits there,
+    // low on the floor, to be stomped.
+    //
+    // It crawls to the *marked* column, not to the courier's live column: a
+    // crawler that chased a moving courier would never catch up, and would
+    // drag itself off the edge of the room.
+    const dx = this.markedX - self.x;
     const vx =
       Math.abs(dx) <= TRACKER_CRAWL_LEASH
         ? 0

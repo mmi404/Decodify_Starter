@@ -25,8 +25,9 @@ import type { GameScene } from '@/scenes/GameScene';
  * A crawling Tracker is harmless — touching it costs nothing, it only has to
  * be jumped on. A diving one is the threat.
  *
- * The Tracker only wakes up when the courier is in shot. Far away it sits on
- * the floor, so there is always a moment to stop and read the screen.
+ * The Tracker only wakes up when the courier is in shot *and* has stopped.
+ * Far away it sits on the floor, and a courier running past does not rouse
+ * it, so there is always a moment to stop and read the screen.
  *
  * It is an ordinary enemy otherwise: it hurts when you touch it from the
  * side, and it can be stomped from above.
@@ -91,6 +92,7 @@ export class Tracker extends Enemy {
       },
       { x: this.x, y: this.y },
       this.groundY(),
+      _delta,
     );
 
     if (result.mode !== this.lastMode) {
