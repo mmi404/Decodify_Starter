@@ -24,14 +24,14 @@ Open the printed URL, press Enter twice, and play. On Windows PowerShell, use `n
 ### The channel guide: 5 channels of 8 slots
 
 The game is built around a **channel guide**: five channels, eight level slots
-each, forty slots in total. Eleven levels are authored so far; the rest are empty
+each, forty slots in total. Eighteen levels are authored so far; the rest are empty
 slots that show as **"coming soon"** and are skipped by "next level", so an
 empty slot never breaks progression.
 
 | Channel | Key | Theme | Levels | Word | What it teaches |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **CH 01 Green Glass** | `lcd` | Monochrome green handset screen: stepped pixel hills, dot-matrix glass | 1-1 Warm Up, 1-2 Color Bars, 1-3 Ping, 1-4 Charge, 1-5 Charger, 1-6 Dead Wall, 1-7 Relay, 1-8 Blackout | PING | Basic movement, then letters and cipher gates; the Signal Cell, the Charger and the Dead Channel Wall |
-| **CH 02 Neon Dusk Strip** | `neon` | 80s synthwave dusk: striped sun, skyline, palms | 2-1 Night Drive | TUNE | Lane flip (`C`), mid-air flips, the Static Jammer |
+| **CH 02 Neon Dusk Strip** | `neon` | 80s synthwave dusk: striped sun, skyline, palms | 2-1 Night Drive, 2-2 Refraction, 2-3 Shell Game, 2-4 Dead Signal, 2-5 Crossfade, 2-6 Static Split, 2-7 Hard Mix, 2-8 The Strip | TUNE, then STRIP | Lane flip (`C`), mid-air flips, the Static Jammer; the Prism Shard, the Twin Drone and the Null Wall |
 | **CH 03 Chromatic Lag** | `glitch` | Glitchcore: RGB-split mountains, data blocks, jittering scanlines | 3-1 Lag Spike | CODE, then DECODE | Everything together, two gates, three lane bridges |
 | **CH 04 VHS Rewind** | `vhs` | Vaporwave VHS: teal and magenta grid floor, tracking-noise bands, a PLAY OSD | 4-1 Rewind | TAPE, then REWIND | Two forced lane flips, jammer over spikes, two checkpoints |
 | **CH 05 Signal Blackout** | `blackout` | The tower itself: no signal, no light, only what you remember | *(not authored yet)* | | |
@@ -63,16 +63,19 @@ and the unit tests prove that every card sits inside the 960×540 canvas, that
 no card overlaps another, and that no card runs under the Puku booth or the
 pager dots.
 
-### Milestones: 18 data-driven goals
+### Milestones: 21 data-driven goals
 
-Eighteen achievements in the spirit of Clash of Clans — first signal, channel
+Twenty-one achievements in the spirit of Clash of Clans — first signal, channel
 completed, star totals, coins, stomps, deathless clears and more — each with
 tiers and a progress bar. Three of them are about the Green Glass mechanics:
 **Overdrive** (Signal Cells picked up), **Dodger** (Charger drones stomped) and
-**Signal Breaker** (Dead Channel Walls burned open). They are defined in one
-data file (`src/milestones/milestones.ts`), the logic is Phaser-free and unit
-tested, and the state lives in the save file. When you earn one, **Puku
-announces it** through the advisor popup.
+**Signal Breaker** (Dead Channel Walls burned open). Three more are about the
+Neon Dusk mechanics: **Refraction** (Prism Shards picked up), **Shell Game**
+(Twin Drones stomped after their shell opened) and **Dead Zone** (Null Walls
+got through). They are defined in one data file
+(`src/milestones/milestones.ts`), the logic is Phaser-free and unit tested, and
+the state lives in the save file. When you earn one, **Puku announces it**
+through the advisor popup.
 
 Press **`G`** on the level guide for the **milestones screen**: every goal with
 its progress bar, what is already earned and what is still to do.
@@ -80,8 +83,8 @@ its progress bar, what is already earned and what is still to do.
 ### Custom mechanics
 
 - **Cipher Gates.** Floating letters (`glyph`) spell the word on a gate (`gate.cipher`). The HUD shows the next word with collected letters lit; the gate slides open when the word can be spelled. Letters are not used up, so `CODE` and `DECODE` share letters. The level validator rejects a gate whose word cannot be spelled from the level's letters. Code: `src/systems/cipher.ts`, `src/entities/Glyph.ts`, `src/entities/CipherGate.ts`.
-- **Channel Flip.** Press **`C`** to swap which lane is solid: pink (A) or teal (B) blocks (`block.band`). The other lane becomes a ghost you pass through. A flip is refused with **BLOCKED** if a block would appear inside you, so you can never be crushed or stuck. Code: `src/systems/channel.ts`, `src/entities/BandBlock.ts`.
-- **Relay antennas (checkpoints).** Touch an antenna (`checkpoint`) and it lights up: SIGNAL SAVED. After a death, or after an arcade CONTINUE, you respawn there with the letters, lane and level time you had when you touched it. Night Drive has one; Lag Spike and Rewind have two each. Pressing **`R`** (or Pause → Restart) clears the antenna and starts the level from the beginning. Code: `src/entities/Checkpoint.ts`, `src/systems/session.ts`.
+- **Channel Flip.** Press **`C`** to swap which lane is solid: pink (A) or teal (B) blocks (`block.band`). The other lane becomes a ghost you pass through. A flip is refused with **BLOCKED** if a block would appear inside you, so you can never be crushed or stuck. A band block is **floor in its own band and a pit in the other**, so a gap in the map is a bridge in exactly one lane. Code: `src/systems/channel.ts`, `src/entities/BandBlock.ts`.
+- **Relay antennas (checkpoints).** Touch an antenna (`checkpoint`) and it lights up: SIGNAL SAVED. After a death, or after an arcade CONTINUE, you respawn there with the letters, lane and level time you had when you touched it. Night Drive has one; Lag Spike and Rewind have two each; The Strip has five. Pressing **`R`** (or Pause → Restart) clears the antenna and starts the level from the beginning. Code: `src/entities/Checkpoint.ts`, `src/systems/session.ts`.
 
 ### The Green Glass mechanics (CH 01, levels 1-4 to 1-8)
 
@@ -117,11 +120,49 @@ of its own: *"That green cell is a signal cell. Grab it!"* — and a line is
 never played on a level that does not have the mechanic, so Puku cannot talk
 about a wall that is not there.
 
+### The Neon Dusk mechanics (CH 02, levels 2-2 to 2-8)
+
+CH 02 gets three new mechanics of its own, and all three are built around the
+**lane flip** — the pink lane and the teal lane are the whole point of the
+channel.
+
+- **Prism Shard** (`item.prism`): a floating pink-and-teal crystal. Picking it
+  up **swaps the active lane immediately**, and the swap is **jam-proof**: it
+  works inside a jammer's radius and inside a Null Wall's radius, where the
+  `C` key is dead. It is spent on use, and it still refuses to swap if the
+  other band's block would appear inside you. Code:
+  `src/entities/PrismShard.ts`, `src/systems/prism.ts`.
+- **Twin Drone** (`enemy.twin`): the armoured drone. It hovers above head
+  height and does not patrol. While the active lane is the one it is armoured
+  in, its shell is **shut** and it is a **wall** — you cannot walk through it
+  and you cannot stomp it. Flip the lane and the shell **pops open** for 1.6 s,
+  and then it can be stomped. When the window closes the shell shuts again,
+  whichever lane you are in, so a drone cannot be sneaked past for free. Code:
+  `src/entities/enemies/TwinDrone.ts`, `src/systems/twin.ts`.
+- **Null Wall** (`block.null`): a slab of dead signal. It is solid in **both**
+  lanes, and it **jams the lane flip** within four tiles of its nearest edge —
+  inside that radius the `C` key does nothing at all. That is what makes the
+  Prism Shard worth carrying: the shard's flip is the only one that works
+  there. Code: `src/entities/NullWall.ts`, `src/systems/nullwall.ts`.
+
+The seven new levels build on each other: **2-2 Refraction** teaches the shard,
+**2-3 Shell Game** teaches the drone, **2-4 Dead Signal** teaches the wall,
+**2-5 Crossfade** and **2-6 Static Split** combine them into lane puzzles,
+**2-7 Hard Mix** is the harder mix, and **2-8 The Strip** is the finale — four
+null walls, five drones, four shards and five relay antennas, all the way down
+the strip. Every one of them has a coaching tip on its level card, a par time
+and a milestone.
+
+Puku introduces each of the three the first time the player meets it, in a
+line of its own — *"That twin drone is armoured. Flip the lane to open it!"* —
+and a line is never played on a level that does not have the mechanic.
+
 ### New enemies
 
 - **Glitch Walker** (`enemy.glitch`): flickers cyan and pink as a warning, then blinks two tiles forward, but only onto solid floor. Code: `src/entities/enemies/GlitchWalker.ts`, `src/systems/blink.ts`.
 - **Static Jammer** (`enemy.jammer`): a hovering TV-static drone. Within 5 tiles it **jams your `C` flip** (the HUD shows `C JAMMED`). Stomp it, or flip from outside its ring. Code: `src/entities/enemies/StaticJammer.ts`.
 - **Charger** (`enemy.charger`): the dash-drone of the Green Glass channel. Winds up, then dashes. Code: `src/entities/enemies/Charger.ts`.
+- **Twin Drone** (`enemy.twin`): the armoured drone of the Neon Dusk channel. Solid in its armour band, stompable in the other. Code: `src/entities/enemies/TwinDrone.ts`.
 
 ### Arcade shell and polish
 
@@ -159,7 +200,8 @@ Puku comments on your run in an **advisor popup**: a big hand-drawn portrait of 
 
 On CH 01 they also **introduce each new mechanic** the first time the player
 meets it: the Signal Cell, the Charger and the Dead Channel Wall each get
-their own line, once per level. A line is never played on a level that does
+their own line, once per level. CH 02 does the same for the Prism Shard, the
+Twin Drone and the Null Wall. A line is never played on a level that does
 not have the mechanic — the game reads what the level really contains and
 drops any line that talks about something that is not there.
 
@@ -239,10 +281,13 @@ src/
   data/parTimes.ts              par time per level (HUD, result star, DJ brag)
   entities/Glyph.ts, CipherGate.ts, BandBlock.ts, Checkpoint.ts
   entities/SignalCell.ts, DeadWall.ts     the Green Glass cell and wall
+  entities/PrismShard.ts, NullWall.ts     the Neon Dusk shard and wall
   entities/enemies/GlitchWalker.ts, StaticJammer.ts, Charger.ts
+  entities/enemies/TwinDrone.ts           the Neon Dusk armoured drone
   systems/cipher.ts, channel.ts, session.ts, blink.ts
   systems/overdrive.ts, charger.ts, deadwall.ts   the Green Glass rules
-  milestones/milestones.ts      the 18 milestone definitions and their logic
+  systems/prism.ts, twin.ts, nullwall.ts          the Neon Dusk rules
+  milestones/milestones.ts      the 21 milestone definitions and their logic
   solve/grid.ts, reach.ts       the solvability check: the level grid, the flood fill
   solve/movement.ts, rules.ts   the jump model, the reachability rules
   solve/solver.ts               the check itself
@@ -267,6 +312,14 @@ Signal Cell for the overdrive), **1-5 Charger** (the dash-drone), **1-6 Dead
 Wall** (the wall the overdrive burns open), **1-7 Relay** and **1-8 Blackout**
 put all three together. Puku explains each new mechanic the first time you
 meet it.
+
+**CH 02 Neon Dusk Strip** is the channel with the most to teach: eight levels
+that all run on the lane flip. **2-2 Refraction** gives you the Prism Shard (a
+lane swap that works even where `C` is jammed), **2-3 Shell Game** the Twin
+Drone (a wall until you flip, then a target), **2-4 Dead Signal** the Null
+Wall (solid in both lanes, and it kills your flip for four tiles around it),
+and **2-5** to **2-8** put the three together — **2-8 The Strip** is the
+finale, all the way down the strip with five drones and four null walls.
 
 Try the finale, **CH 04 · 4-1 Rewind**: spell TAPE, then REWIND, and press
 **`C`** to switch lanes for the teal bridge and back for the pink one. Beat

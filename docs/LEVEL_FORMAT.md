@@ -27,7 +27,7 @@ one channel, and its id says which:
 | Channel | Key       | Name             | Theme      | Levels |
 | :------ | :-------- | :--------------- | :--------- | :----- |
 | 1      | `lcd`     | Green Glass      | `lcd`      | 1-1 … 1-8 (all eight) |
-| 2      | `neon`    | Neon Dusk Strip  | `neon`     | 2-1 |
+| 2      | `neon`    | Neon Dusk Strip  | `neon`     | 2-1 … 2-8 (all eight) |
 | 3      | `glitch`  | Chromatic Lag    | `glitch`   | 3-1 |
 | 4      | `vhs`     | VHS Rewind       | `vhs`      | 4-1 |
 | 5      | `blackout`| Signal Blackout  | `blackout` | *(not authored yet)* |
@@ -166,13 +166,16 @@ passed through untouched — that is how each type gets its own options.
 | `enemy.glitch`    | —                   | Flickers, then blinks two tiles forward.             |
 | `enemy.jammer`    | —                   | Hovers. Jams the lane flip within five tiles.        |
 | `enemy.charger`   | —                   | Stands still, winds up with a pink halo, then dashes at you. Stomp to defeat. |
+| `enemy.twin`      | `band`              | A Twin Drone: a hovering armoured shell. Solid wall in its armour band, stompable once the lane is flipped. |
 | `npc.keeper`      | `name`, `lines[]`   | Friendly NPC. Bumps into them to read dialogue.      |
 | `platform.moving` | `dx`, `dy`, `speed` | Glides back and forth. `dx`/`dy` are in tiles.       |
 | `glyph`           | `letter`            | A floating cipher letter.                            |
 | `gate.cipher`     | `word`, `h`         | A gate that opens when its word can be spelled.      |
 | `block.band`      | `band`, `w`, `h`    | A lane block: solid in one colour band, a ghost in the other. |
 | `block.dead`      | `w`, `h`            | A Dead Channel Wall: solid, unless the overdrive burns it open. |
+| `block.null`      | `w`, `h`            | A Null Wall: solid in both lanes, and it jams the lane flip within four tiles. |
 | `item.cell`       | —                   | A Signal Cell. Picking it up starts the overdrive.   |
+| `item.prism`      | —                   | A Prism Shard. Picking it up swaps the lane, and the swap is jam-proof. |
 | `checkpoint`      | —                   | A relay antenna that saves your run.                 |
 
 Example with options:
@@ -205,8 +208,9 @@ Most objects are centred on their tile. Two useful exceptions:
 - `block.band` is anchored at its **top-left** tile and covers `w` × `h` tiles
   from there. A block at `x: 20, y: 15, w: 4, h: 2` fills tiles
   (20…23, 15…16). It sits in the map the way a floor tile would.
-- `block.dead` is anchored at its **top-left** tile as well, and covers
-  `w` × `h` tiles.
+- `block.dead` and `block.null` are anchored at their **top-left** tile as
+  well, and cover `w` × `h` tiles. `w` and `h` are **tile counts**, not
+  pixels: `w: 1, h: 2` is a one-tile-wide, two-tile-tall wall.
 
 ### Unknown types do not crash
 
@@ -285,6 +289,87 @@ that talks about a wall on a level without walls fails the build.
 
 ---
 
+## The Neon Dusk mechanics (CH 02)
+
+CH 02 has three mechanics of its own. Like CH 01's, each one adds a new
+object type, and each one is built around the **lane flip**: the pink lane
+(`A`) and the teal lane (`B`) are the whole point of the channel.
+
+### Prism Shard — `item.prism`
+
+A floating pink-and-teal crystal. Picking it up **swaps the active lane
+immediately**, and the swap is **jam-proof**: it works inside a Static
+Jammer's radius and inside a Null Wall's radius, where the `C` key is dead.
+
+```json
+{ "type": "item.prism", "x": 29, "y": 13 }
+```
+
+The one thing that still stops a shard is the courier's own body: if a block
+of the other band would appear inside them, the shard refuses and is not
+spent. The shard is **spent on use** — it is a pickup, not a switch — so a
+level that needs two lane changes in the same jam wants **two** shards.
+
+### Twin Drone — `enemy.twin`
+
+The Neon Dusk armoured drone. It hovers above head height and does not
+patrol. What makes it interesting is its **armour band**: while the active
+lane is the one it is armoured in, its shell is **shut** and the drone is a
+*wall* — you cannot walk through it and you cannot stomp it.
+
+Flip the lane and the shell **pops open** for 1.6 s: the drone goes limp and
+can be stomped. When the window closes the shell shuts again, whichever lane
+you are in, so a drone left behind cannot be sneaked past for free.
+
+```json
+{ "type": "enemy.twin", "x": 33, "y": 13, "band": "A" }
+```
+
+`band` is the band the shell is armoured in. Give a drone room: the shell
+hangs from the drone down to the floor, so a shut drone really does block the
+way. A drone whose armour matches the lane the player *needs* for the floor
+ahead makes the level impossible — check the bands before you place it.
+
+### Null Wall — `block.null`
+
+A slab of dead signal. It is solid in **both** lanes, and it **jams the lane
+flip** within four tiles of its nearest edge. While the courier is inside the
+jam radius the `C` key does nothing at all.
+
+```json
+{ "type": "block.null", "x": 44, "y": 13, "w": 1, "h": 2 }
+```
+
+`w` and `h` are **tile counts**. A Null Wall is the reason a level with a
+wall usually wants a Prism Shard too: the shard's flip is the only one that
+works inside the jam. Set the lane **before** the wall, not inside it.
+
+### The seven new levels
+
+| Level | Name | What it adds |
+| :--- | :--- | :--- |
+| `2-2` | Refraction | The Prism Shard. One shard, one jammer. |
+| `2-3` | Shell Game | The Twin Drone. Two drones, armoured opposite ways. |
+| `2-4` | Dead Signal | The Null Wall. One wall, one shard on the safe side of it. |
+| `2-5` | Crossfade | Shard and drone together: a drone guards a shard. |
+| `2-6` | Static Split | All three. Two walls, three drones, one shard. |
+| `2-7` | Hard Mix | A longer mix: two walls, four drones, three shards. |
+| `2-8` | The Strip | The finale: four walls, five drones, four shards, five antennas. |
+
+Each of them also needs three things outside the JSON, exactly as CH 01's do:
+
+- a **coaching tip** on its level card, in `src/data/guideTips.ts` — and the
+  tip may only mention mechanics the level really has;
+- a **par time** in `src/data/parTimes.ts`;
+- the level has to be registered in `src/levels/worlds.ts`.
+
+The lane flip is the shared verb, so the order the three mechanics appear in
+matters: a level that has a Null Wall and a shard wants the shard, and a
+level that has a drone and a wall wants the drone opened **first**, because
+after the wall the flip is dead.
+
+---
+
 ## Validator
 
 ```bash
@@ -338,6 +423,18 @@ A level fails when the checker cannot reach:
 
 A level **warns** when it cannot reach an optional thing (a coin, a
 checkpoint), because that only makes the level worse, not impossible.
+
+The Neon Dusk mechanics are part of the same search. The checker knows that
+
+- a **Prism Shard** swaps the lane and works inside a jam, so a lane that is
+  only reachable by a shard flip is still reachable;
+- a **Null Wall** is solid in both lanes and **jams** the flip for four tiles,
+  so the checker will not route a lane change through it;
+- a **Twin Drone** is a wall in its armour band and stompable in the other,
+  so a lane that only opens a drone counts as reachable once the lane can be
+  flipped.
+
+Each of those is a rule in `src/solve/rules.ts` and each has a unit test.
 
 The model is deliberately **conservative**: it only reports a problem when the
 level is *provably* impossible. If the check says a level can be finished, a
