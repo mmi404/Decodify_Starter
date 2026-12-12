@@ -191,6 +191,20 @@ describe('the tracker', () => {
     expect(TRACKER_DIVE_SPEED).toBeGreaterThan(TRACKER_CRAWL_SPEED);
   });
 
+  it('aims the dive at a fixed spot, not at the courier', () => {
+    // A dive that chased the courier would fly into them however they
+    // moved, and there would be nothing to do about it. Aimed at a fixed
+    // spot it can be sidestepped.
+    const brain = awakeBrain();
+    // The dive starts at the courier's column, 90.
+    const start = brain.update({ x: 90, y: 100, vx: 100, vy: 0 }, { x: 0, y: 100 }, 200);
+    expect(start.vx).toBeGreaterThan(0);
+    // The courier runs away to the right. The dive keeps going right, at the
+    // speed it was aimed with, rather than chasing the courier faster.
+    const after = brain.update({ x: 400, y: 100, vx: 100, vy: 0 }, { x: 0, y: 100 }, 200);
+    expect(after.vx).toBeCloseTo(start.vx, 0);
+  });
+
   it('gives up the dive and goes back to crawling', () => {
     // A dive is a lunge, not a chase. If it kept diving for as long as the
     // courier kept running there would be no way out.

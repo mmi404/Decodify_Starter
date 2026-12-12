@@ -14,9 +14,11 @@
  * is low and slow, and only a crawling Tracker can be stomped. A diving one
  * is up at head height, where the courier cannot land on it.
  *
- * A dive is a lunge, not a chase. The Tracker throws itself at the courier
- * once and then gives up and drops back to the floor, so a courier who keeps
- * running is never hunted down. There is always a way out.
+ * A dive is a lunge, not a chase. The Tracker throws itself at the spot the
+ * courier was standing in, and then gives up and drops back to the floor. It
+ * does not follow the courier, so a courier who reads the tell and steps
+ * aside is never hit, and a courier who keeps running is never hunted down.
+ * There is always a way out.
  *
  * A crawling Tracker keeps its distance: it stops a short way short of the
  * courier and waits there, so stopping to deal with one is safe. It crawls to
@@ -205,6 +207,25 @@ export class TrackerBrain {
    */
   private diveFor = 0;
 
+  /**
+   * The point the current dive is aimed at, in pixels.
+   *
+   * A dive is thrown at a *fixed* spot: where the courier was when the dive
+   * started. If the Tracker chased the courier's live position it would fly
+   * into them however they moved, and there would be nothing to do about it.
+   * Aimed at a fixed spot it can be sidestepped, and the courier who reads
+   * the tell and moves gets away with it.
+   */
+  private diveX = 0;
+
+  /**
+   * The height the current dive is aimed at, in pixels.
+   *
+   * The dive is aimed at a fixed point in both directions, so the whole
+   * lunge can be dodged by stepping aside.
+   */
+  private diveY = 0;
+
   /** The mode the Tracker is in right now. */
   get current(): TrackerMode {
     return this.mode;
@@ -256,8 +277,14 @@ export class TrackerBrain {
     // the Tracker has to see the courier stop again before it dives.
     if (!this.awake || still) {
       this.diveFor = 0;
-    } else if (this.diveFor < TRACKER_DIVE_TIME) {
-      this.diveFor += delta;
+    } else {
+      if (this.diveFor === 0) {
+        // The dive starts here: it is aimed at the spot the courier is in
+        // right now, and stays aimed at it.
+        this.diveX = courier.x;
+        this.diveY = courier.y;
+      }
+      if (this.diveFor < TRACKER_DIVE_TIME) this.diveFor += delta;
     }
 
     const diving = this.awake && !still && this.diveFor < TRACKER_DIVE_TIME;
@@ -274,11 +301,13 @@ export class TrackerBrain {
     }
 
     if (mode === 'dive') {
-      const dx = courier.x - self.x;
+      // The dive is aimed at the spot the courier was in when it started, so
+      // it can be sidestepped rather than flown into.
+      const dx = this.diveX - self.x;
       // The Tracker aims a little above the courier, so a diving Tracker is
       // up at head height where the courier cannot land on it. Only a
       // crawling Tracker can be stomped.
-      const dy = courier.y - TRACKER_DIVE_HEIGHT - self.y;
+      const dy = this.diveY - TRACKER_DIVE_HEIGHT - self.y;
       const distance = Math.hypot(dx, dy);
       if (distance < 1) return { mode, vx: 0, vy: 0 };
       // The Tracker closes in but does not sit exactly on the courier: it
