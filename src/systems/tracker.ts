@@ -101,9 +101,11 @@ export const TRACKER_CRAWL_LEASH = 8;
  *
  * The radius is short on purpose — a few tiles. The courier has to see the
  * Tracker coming and stop before it wakes up, otherwise a dive would be
- * unavoidable.
+ * unavoidable. It is wide enough that a courier who stops a handful of tiles
+ * short still wakes it, so the rule does not depend on stopping in the exact
+ * right spot.
  */
-export const TRACKER_SENSE_RADIUS = 110;
+export const TRACKER_SENSE_RADIUS = 160;
 
 /**
  * How long the courier has to stand still before the Tracker wakes up.
@@ -165,13 +167,13 @@ export class TrackerBrain {
   private stillFor = 0;
 
   /**
-   * The column the courier was last standing still in.
+   * The column the courier was standing in when the Tracker woke up.
    *
-   * A crawler looks for the last place the courier stood, not for the courier.
+   * A crawler looks for the place the courier stopped, not for the courier.
    * If it chased a moving courier it would trundle after them forever, unable
-   * to catch up and dragging itself into the next room. So it crawls to the
-   * spot the courier stopped at, waits there, and the courier has to come
-   * back to it.
+   * to catch up and dragging itself down the level in front of them. So it
+   * crawls to the spot where it woke up, waits there, and the courier has to
+   * come back to it.
    */
   private markedX = 0;
 
@@ -211,10 +213,12 @@ export class TrackerBrain {
     // never on a moving one and never on one who is only slowing down.
     if (inShot && still) {
       this.stillFor += delta;
-      // Remember where the courier stood, so the crawler has a spot to
-      // crawl to rather than a moving target to chase.
-      this.markedX = courier.x;
-      if (this.stillFor >= TRACKER_WAKE_DELAY) this.awake = true;
+      if (this.stillFor >= TRACKER_WAKE_DELAY && !this.awake) {
+        this.awake = true;
+        // Remember where the courier stood, so the crawler has a spot to
+        // crawl to rather than a moving target to chase.
+        this.markedX = courier.x;
+      }
     } else {
       this.stillFor = 0;
     }
@@ -246,13 +250,14 @@ export class TrackerBrain {
     }
 
     // Crawling: walk along the floor towards the column where the courier
-    // was last standing still, but stop on the leash. A crawler that reaches
-    // the courier's feet hurts them, so it halts just short and waits there,
+    // was standing still, but stop on the leash. A crawler that reaches the
+    // courier's feet hurts them, so it halts just short and waits there,
     // low on the floor, to be stomped.
     //
-    // It crawls to the *marked* column, not to the courier's live column: a
-    // crawler that chased a moving courier would never catch up, and would
-    // drag itself off the edge of the room.
+    // It crawls to the *marked* column, the spot where it woke up, and not
+    // to the courier's live column: a crawler that chased a moving courier
+    // would never catch up, and would trundle down the level in front of
+    // them like a rolling obstacle.
     const dx = this.markedX - self.x;
     const vx =
       Math.abs(dx) <= TRACKER_CRAWL_LEASH

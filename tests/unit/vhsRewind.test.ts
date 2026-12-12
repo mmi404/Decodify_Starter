@@ -191,10 +191,21 @@ describe('the tracker', () => {
   });
 
   it('crawls towards the courier, not away', () => {
-    const left = awakeBrain().update({ x: 40, y: 100, vx: 0, vy: 0 }, { x: 90, y: 100 }, 200);
-    expect(left.vx).toBeLessThan(0);
-    const right = awakeBrain().update({ x: 140, y: 100, vx: 0, vy: 0 }, { x: 90, y: 100 }, 200);
-    expect(right.vx).toBeGreaterThan(0);
+    // The Tracker is left of the courier: it crawls left to reach them.
+    const left = new TrackerBrain();
+    for (let i = 0; i < 40; i++) {
+      left.update({ x: 40, y: 100, vx: 0, vy: 0 }, { x: 90, y: 100 }, 200, 50);
+    }
+    const leftResult = left.update({ x: 40, y: 100, vx: 0, vy: 0 }, { x: 90, y: 100 }, 200);
+    expect(leftResult.vx).toBeLessThan(0);
+
+    // And right when the courier is on its other side.
+    const right = new TrackerBrain();
+    for (let i = 0; i < 40; i++) {
+      right.update({ x: 140, y: 100, vx: 0, vy: 0 }, { x: 90, y: 100 }, 200, 50);
+    }
+    const rightResult = right.update({ x: 140, y: 100, vx: 0, vy: 0 }, { x: 90, y: 100 }, 200);
+    expect(rightResult.vx).toBeGreaterThan(0);
   });
 
   it('stops crawling when it is over the courier', () => {
@@ -222,15 +233,26 @@ describe('the tracker', () => {
   });
 
   it('crawls to where the courier stopped, not where they are going', () => {
-    // The courier stops, waking the Tracker, then runs off to the right.
-    // A crawler that chased the live position would trundle after them
-    // forever, unable to catch up. It goes to the spot they stopped at.
+    // The courier stops, waking the Tracker, then runs off to the right and
+    // stops again further along. A crawler that chased the live position
+    // would trundle after them forever, unable to catch up. It goes to the
+    // spot where it woke up.
     const brain = awakeBrain();
     // The courier is now still, but out of shot and far to the right.
     const result = brain.update({ x: 400, y: 100, vx: 0, vy: 0 }, { x: 0, y: 100 }, 200);
     // The marked column is where the courier stopped: 90.
     expect(result.mode).toBe('crawl');
     expect(result.vx).toBe(TRACKER_CRAWL_SPEED);
+  });
+
+  it('waits at the spot where it woke up', () => {
+    // The Tracker crawls to where the courier stopped and then stays there.
+    // It does not follow the courier down the level like a rolling obstacle.
+    const brain = awakeBrain();
+    // The crawler is already at the marked column, 90.
+    const result = brain.update({ x: 90, y: 100, vx: 0, vy: 0 }, { x: 90, y: 100 }, 200);
+    expect(result.mode).toBe('crawl');
+    expect(result.vx).toBe(0);
   });
 
   it('lets the courier land on a crawler that is waiting', () => {
