@@ -147,7 +147,6 @@ describe('milestone progress', () => {
       noDeathClears: 15,
       gatesOpened: 10,
       parClears: 15,
-      deathlessStreak: 8,
       cellsCollected: 12,
       wallsBurned: 10,
       chargersStomped: 15,

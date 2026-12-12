@@ -278,6 +278,70 @@ const TIPS: Record<string, GuideTip> = {
       'The longest run on the channel. Take your time.',
     ],
   },
+  '5-1': {
+    headline: 'Dark',
+    lines: [
+      'The tower has no light. Pick up a flare.',
+      'A flare burns for a few seconds, then it is gone.',
+      'You always keep a small glow. You are never blind.',
+    ],
+  },
+  '5-2': {
+    headline: 'Something In It',
+    lines: [
+      'The umbra hides in the dark. Light it and it appears.',
+      'Only a lit umbra can be stomped.',
+      'It crawls slowly. You choose when you meet it.',
+    ],
+  },
+  '5-3': {
+    headline: 'The Door',
+    lines: [
+      'The door shows arrows, with a number under each.',
+      'Press the numbers in the same order.',
+      'A wrong arrow starts it over. No harm done.',
+    ],
+  },
+  '5-4': {
+    headline: 'Low Signal',
+    lines: [
+      'A dead wall and a sequence gate on one floor.',
+      'The overdrive burns the wall. The arrows open the door.',
+      'Take the signal cell before the dead wall.',
+    ],
+  },
+  '5-5': {
+    headline: 'Both Ways',
+    lines: [
+      'Two kinds of wall, two kinds of answer.',
+      'Burn what burns. Count what counts.',
+      'Keep a flare in your pocket for the dark.',
+    ],
+  },
+  '5-6': {
+    headline: 'Dropout',
+    lines: [
+      'Every kind of wall on one floor.',
+      'The dead wall burns, the sequence gate counts.',
+      'Light first. The dark is not your enemy.',
+    ],
+  },
+  '5-7': {
+    headline: 'Long Blackout',
+    lines: [
+      'The long run. You will need every flare.',
+      'Keep the light ahead of you, never behind.',
+      'Five dead walls, six doors, seven umbras.',
+    ],
+  },
+  '5-8': {
+    headline: 'Last Light',
+    lines: [
+      'The finale: the longest run in the game.',
+      'Everything the tower has, all on one floor.',
+      'Bring the signal home, courier.',
+    ],
+  },
 };
 
 const LOCKED_LINES = [

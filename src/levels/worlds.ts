@@ -30,6 +30,14 @@ import level45 from './channel4/4-5.json';
 import level46 from './channel4/4-6.json';
 import level47 from './channel4/4-7.json';
 import level48 from './channel4/4-8.json';
+import level51 from './channel5/5-1.json';
+import level52 from './channel5/5-2.json';
+import level53 from './channel5/5-3.json';
+import level54 from './channel5/5-4.json';
+import level55 from './channel5/5-5.json';
+import level56 from './channel5/5-6.json';
+import level57 from './channel5/5-7.json';
+import level58 from './channel5/5-8.json';
 import { CHANNEL_LIST, SLOTS_PER_CHANNEL, type Channel } from '@/channels/channels';
 import type { LevelDef } from '@/types';
 
@@ -115,8 +123,18 @@ const CHANNEL_LEVELS: Record<number, LevelDef[]> = {
     level47 as unknown as LevelDef,
     level48 as unknown as LevelDef,
   ],
-  // CH 05 Signal Blackout: not authored yet. Its slots are all empty.
-  5: [],
+  // CH 05 Signal Blackout: the blackout tutorial, then the levels that
+  // introduce the Flare, the Umbra and the Sequence Gate, and the finale.
+  5: [
+    level51 as unknown as LevelDef,
+    level52 as unknown as LevelDef,
+    level53 as unknown as LevelDef,
+    level54 as unknown as LevelDef,
+    level55 as unknown as LevelDef,
+    level56 as unknown as LevelDef,
+    level57 as unknown as LevelDef,
+    level58 as unknown as LevelDef,
+  ],
 };
 
 /**
