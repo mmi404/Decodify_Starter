@@ -29,6 +29,7 @@ import type { DeadWall } from '@/entities/DeadWall';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { StaticJammer, JAM_RADIUS } from '@/entities/enemies/StaticJammer';
 import { TwinDrone } from '@/entities/enemies/TwinDrone';
+import { Tracker } from '@/entities/enemies/Tracker';
 import { channel, jamStrength } from '@/systems/channel';
 import { echoField, lagTrail, resetLagState } from '@/systems/lagState';
 import { nullJamStrength } from '@/systems/nullwall';
@@ -463,6 +464,11 @@ export class GameScene extends Phaser.Scene {
       });
       return;
     }
+
+    // A crawling Tracker is harmless: it is low on the floor and the way past
+    // it is to jump on it, so touching it never costs a life. Only a diving
+    // Tracker hurts.
+    if (enemy instanceof Tracker && enemy.harmless) return;
 
     // The overdrive's shield eats one hit before it breaks.
     if (overdrive.absorbHit()) {

@@ -8,8 +8,11 @@ import {
 import { REWINDS_PER_SPOOL as SPOOL_REWIND_COUNT } from '../../src/systems/spool';
 import {
   TrackerBrain,
+  TRACKER_CRAWL_LEASH,
   TRACKER_CRAWL_SPEED,
+  TRACKER_DIVE_RADIUS,
   TRACKER_DIVE_SPEED,
+  TRACKER_SENSE_RADIUS,
   TRACKER_STILL_SPEED,
   courierIsStill,
 } from '../../src/systems/tracker';
@@ -139,14 +142,14 @@ describe('the tracker', () => {
 
   it('dives when the courier runs', () => {
     const brain = new TrackerBrain();
-    const result = brain.update({ x: 200, y: 100, vx: 100, vy: 0 }, { x: 0, y: 100 }, 200);
+    const result = brain.update({ x: 160, y: 100, vx: 100, vy: 0 }, { x: 0, y: 100 }, 200);
     expect(result.mode).toBe('dive');
     expect(result.vx).toBeGreaterThan(0);
   });
 
   it('crawls when the courier stands still', () => {
     const brain = new TrackerBrain();
-    const result = brain.update({ x: 200, y: 100, vx: 0, vy: 0 }, { x: 0, y: 100 }, 200);
+    const result = brain.update({ x: 160, y: 100, vx: 0, vy: 0 }, { x: 0, y: 100 }, 200);
     expect(result.mode).toBe('crawl');
     expect(result.vx).toBe(TRACKER_CRAWL_SPEED);
   });
@@ -154,7 +157,7 @@ describe('the tracker', () => {
   it('keeps crawling while the courier jumps straight up', () => {
     // Jumping is not running, so the Tracker stays low and can be stomped.
     const brain = new TrackerBrain();
-    const result = brain.update({ x: 200, y: 100, vx: 0, vy: 400 }, { x: 0, y: 100 }, 200);
+    const result = brain.update({ x: 160, y: 100, vx: 0, vy: 400 }, { x: 0, y: 100 }, 200);
     expect(result.mode).toBe('crawl');
   });
 
@@ -162,7 +165,7 @@ describe('the tracker', () => {
     const brain = new TrackerBrain();
     // The Tracker is level with the courier and to the side. A dive has to
     // lift it, so it climbs rather than charging straight in.
-    const result = brain.update({ x: 200, y: 100, vx: 100, vy: 0 }, { x: 0, y: 100 }, 200);
+    const result = brain.update({ x: 160, y: 100, vx: 100, vy: 0 }, { x: 0, y: 100 }, 200);
     expect(result.vy).toBeLessThan(0);
   });
 
@@ -172,15 +175,42 @@ describe('the tracker', () => {
 
   it('crawls towards the courier, not away', () => {
     const brain = new TrackerBrain();
-    const left = brain.update({ x: 0, y: 100, vx: 0, vy: 0 }, { x: 200, y: 100 }, 200);
+    const left = brain.update({ x: 40, y: 100, vx: 0, vy: 0 }, { x: 200, y: 100 }, 200);
     expect(left.vx).toBeLessThan(0);
-    const right = brain.update({ x: 400, y: 100, vx: 0, vy: 0 }, { x: 200, y: 100 }, 200);
+    const right = brain.update({ x: 360, y: 100, vx: 0, vy: 0 }, { x: 200, y: 100 }, 200);
     expect(right.vx).toBeGreaterThan(0);
   });
 
   it('stops crawling when it is over the courier', () => {
     const brain = new TrackerBrain();
     const result = brain.update({ x: 200, y: 100, vx: 0, vy: 0 }, { x: 200, y: 100 }, 200);
+    expect(result.vx).toBe(0);
+  });
+
+  it('keeps its distance while it crawls', () => {
+    // The crawler has a leash: it stops short of the courier rather than
+    // trundling into their legs and hurting them.
+    const brain = new TrackerBrain();
+    const result = brain.update({ x: 200, y: 100, vx: 0, vy: 0 }, { x: 170, y: 100 }, 200);
+    expect(result.vx).toBe(0);
+  });
+
+  it('keeps crawling until it reaches the leash', () => {
+    const brain = new TrackerBrain();
+    const result = brain.update(
+      { x: 200, y: 100, vx: 0, vy: 0 },
+      { x: 200 - TRACKER_CRAWL_LEASH - 10, y: 100 },
+      200,
+    );
+    expect(result.vx).toBe(TRACKER_CRAWL_SPEED);
+  });
+
+  it('lets the courier land on a crawler that is waiting', () => {
+    // The whole point of the leash: a waiting crawler is on the floor, so
+    // the courier can be on top of it.
+    const brain = new TrackerBrain();
+    const result = brain.update({ x: 200, y: 100, vx: 0, vy: 0 }, { x: 175, y: 190 }, 190);
+    expect(result.vy).toBe(0);
     expect(result.vx).toBe(0);
   });
 
@@ -202,12 +232,42 @@ describe('the tracker', () => {
     expect(result.vx).toBeGreaterThan(0);
   });
 
+  it('keeps a diving tracker clear of the courier', () => {
+    // The Tracker's body is wide. The dive has to keep enough distance that
+    // the two bodies cannot touch, or a dive would hurt the courier by
+    // accident.
+    expect(TRACKER_DIVE_RADIUS).toBeGreaterThanOrEqual(40);
+  });
+
   it('switches mode as the courier changes', () => {
     const brain = new TrackerBrain();
-    brain.update({ x: 200, y: 100, vx: 100, vy: 0 }, { x: 0, y: 100 }, 200);
+    brain.update({ x: 160, y: 100, vx: 100, vy: 0 }, { x: 0, y: 100 }, 200);
     expect(brain.current).toBe('dive');
-    brain.update({ x: 200, y: 100, vx: 0, vy: 0 }, { x: 0, y: 100 }, 200);
+    brain.update({ x: 160, y: 100, vx: 0, vy: 0 }, { x: 0, y: 100 }, 200);
     expect(brain.current).toBe('crawl');
+  });
+
+  it('ignores a courier who is out of shot', () => {
+    // The Tracker follows the picture. A courier far away is not in the
+    // picture, so the Tracker stays on the floor and waits.
+    const brain = new TrackerBrain();
+    const result = brain.update(
+      { x: 0, y: 100, vx: 200, vy: 0 },
+      { x: TRACKER_SENSE_RADIUS + 40, y: 100 },
+      200,
+    );
+    expect(result.mode).toBe('crawl');
+    expect(result.vx).toBe(0);
+  });
+
+  it('reacts to a courier who comes into shot', () => {
+    const brain = new TrackerBrain();
+    const result = brain.update(
+      { x: 0, y: 100, vx: 200, vy: 0 },
+      { x: TRACKER_SENSE_RADIUS - 40, y: 100 },
+      200,
+    );
+    expect(result.mode).toBe('dive');
   });
 });
 

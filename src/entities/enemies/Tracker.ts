@@ -22,6 +22,12 @@ import type { GameScene } from '@/scenes/GameScene';
  * and slow, and only a crawling Tracker can be stomped. A diving one is up
  * at head height, where the courier cannot land on it.
  *
+ * A crawling Tracker is harmless — touching it costs nothing, it only has to
+ * be jumped on. A diving one is the threat.
+ *
+ * The Tracker only wakes up when the courier is in shot. Far away it sits on
+ * the floor, so there is always a moment to stop and read the screen.
+ *
  * It is an ordinary enemy otherwise: it hurts when you touch it from the
  * side, and it can be stomped from above.
  *
@@ -36,6 +42,18 @@ export class Tracker extends Enemy {
 
   /** True when the Tracker is on top of the courier. */
   private caught = false;
+
+  /**
+   * A crawling Tracker cannot hurt the courier.
+   *
+   * It is low on the floor and slow, the way past it is to jump on it, so
+   * touching it should never cost a life. Only a *diving* Tracker is a
+   * threat: that is the one up at head height, where the courier cannot land
+   * on it.
+   */
+  get harmless(): boolean {
+    return this.mode === 'crawl';
+  }
 
   constructor(scene: GameScene, x: number, y: number) {
     super(scene, x, y, TEX.tracker, 0);

@@ -235,7 +235,7 @@ const TIPS: Record<string, GuideTip> = {
     lines: [
       'The tracker dives while you run.',
       'Stop moving and it crawls along the floor.',
-      'Only a crawling tracker can be stomped.',
+      'A crawling one cannot hurt you. Jump on it.',
     ],
   },
   '4-4': {
@@ -250,7 +250,7 @@ const TIPS: Record<string, GuideTip> = {
     headline: 'Second Run',
     lines: [
       'Run to the spool, then stop for the tracker.',
-      'Stomp it while it crawls, then press X.',
+      'It crawls low. Jump on it, then press X.',
       'Two spools on this run. Use them both.',
     ],
   },
