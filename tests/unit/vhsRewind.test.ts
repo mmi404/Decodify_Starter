@@ -23,6 +23,7 @@ import {
   bridgeOverlaps,
   bridgeRect,
   courierStandsOn,
+  courierStandsOnSolidBridge,
 } from '../../src/systems/bridge';
 import { buildGrid, isGroundInBand, isWallInBand } from '../../src/solve/grid';
 import { computeReachability } from '../../src/solve/reach';
@@ -520,6 +521,23 @@ describe('the signal bridge', () => {
     // The courier is well below the bridge's top edge.
     const body = { x: 110, y: 200, w: 20, h: 20 };
     expect(courierStandsOn(bridge, body)).toBe(false);
+  });
+
+  it('counts a courier on a bridge in the right lane as standing on it', () => {
+    const bridge = { x: 100, y: 100, w: 32, h: 32 };
+    const body = { x: 110, y: 80, w: 20, h: 20 };
+    const rule = new SignalBridge('A');
+    expect(courierStandsOnSolidBridge(bridge, body, 'A', (b) => rule.solidIn(b))).toBe(true);
+  });
+
+  it('does not count a courier on a bridge in the wrong lane', () => {
+    // The bridge is a hole in lane B, so a courier in lane B falls through it.
+    // Their feet pass the top edge on the way down, but they are not standing
+    // on it, and the hole must not retune itself into a floor and save them.
+    const bridge = { x: 100, y: 100, w: 32, h: 32 };
+    const body = { x: 110, y: 80, w: 20, h: 20 };
+    const rule = new SignalBridge('A');
+    expect(courierStandsOnSolidBridge(bridge, body, 'B', (b) => rule.solidIn(b))).toBe(false);
   });
 });
 

@@ -93,6 +93,26 @@ export function bridgeRect(
 }
 
 /**
+ * True when the courier is really standing on the bridge.
+ *
+ * The courier's feet have to be on the bridge's top edge *and* the bridge has
+ * to be solid in the courier's lane. The second half matters: a bridge in the
+ * wrong lane is a hole, and a courier falling through it passes the edge on
+ * the way down. Without the lane test, that falling courier would retune the
+ * hole into a floor and be saved by the very thing that was meant to drop
+ * them.
+ */
+export function courierStandsOnSolidBridge(
+  bridge: { x: number; y: number; w: number; h: number },
+  body: { x: number; y: number; w: number; h: number },
+  band: Band,
+  solidIn: (band: Band) => boolean,
+): boolean {
+  if (!solidIn(band)) return false;
+  return courierStandsOn(bridge, body);
+}
+
+/**
  * True when the courier's body overlaps the bridge.
  *
  * The bridge is a slab in pixels, and the courier's body is a rectangle. The

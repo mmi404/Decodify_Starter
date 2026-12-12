@@ -63,6 +63,14 @@ export class SignalBridge extends Phaser.GameObjects.Container {
     this.solid = scene.add.rectangle(left + width / 2, top + height / 2, width, height, 0, 0);
     this.solid.setData('owner', this);
     scene.physics.add.existing(this.solid, true);
+    // A bridge is a bridge: you step onto it from the side you came from and
+    // you never walk into its end. Only the top face collides, so the courier
+    // walks straight on from the bank instead of bumping into the end wall.
+    const body = this.solid.body as Phaser.Physics.Arcade.StaticBody;
+    body.checkCollision.down = false;
+    body.checkCollision.left = false;
+    body.checkCollision.right = false;
+    body.checkCollision.up = true;
     scene.groups.bridges.add(this.solid);
   }
 

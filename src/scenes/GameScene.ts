@@ -34,7 +34,7 @@ import { channel, jamStrength } from '@/systems/channel';
 import { echoField, lagTrail, resetLagState } from '@/systems/lagState';
 import { nullJamStrength } from '@/systems/nullwall';
 import { RewindBank, resolveRewind, REWIND_LANDING_SPEED } from '@/systems/spool';
-import { courierStandsOn } from '@/systems/bridge';
+import { courierStandsOn, courierStandsOnSolidBridge } from '@/systems/bridge';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
@@ -315,16 +315,16 @@ export class GameScene extends Phaser.Scene {
     // the courier's lane when they stand on it, so the bridge always stays
     // solid behind them.
     //
-    // While the courier is standing on a bridge it is solid for them whatever
-    // the lane says. The retune happens on the next frame, and the bridge must
-    // not vanish under the courier's feet in between.
+    // A bridge in the wrong lane is a hole and nothing else: the courier
+    // falls through it, which is the whole point of picking a lane. The
+    // flip case is safe because the scene retunes the bridge under the
+    // courier's feet in the very frame they flip, so it never vanishes.
     const bridgeIsSolid = (_mover: unknown, block: unknown) => {
       const bridge = (block as Phaser.GameObjects.Rectangle).getData('owner') as
         | SignalBridge
         | undefined;
       if (!bridge) return false;
-      if (bridge.solidIn(channel.band)) return true;
-      return courierStandsOn(bridge.rect, this.playerRect());
+      return bridge.solidIn(channel.band);
     };
     this.physics.add.collider(this.player, this.groups.bridges, undefined, bridgeIsSolid);
     this.physics.add.collider(this.groups.enemies, this.groups.bridges, undefined, bridgeIsSolid);
@@ -723,6 +723,9 @@ export class GameScene extends Phaser.Scene {
    * A bridge is solid in one lane. When the courier stands on it, it retunes
    * to their lane and stays solid behind them: a bridge you set by crossing
    * it. The retune is instant and audible, so the change is never a surprise.
+   *
+   * A bridge in the *wrong* lane is a hole, and it does not retune: the
+   * courier falls through it, which is the whole point of picking a lane.
    */
   private updateBridges(): void {
     const playerRect = this.playerRect();
@@ -731,7 +734,8 @@ export class GameScene extends Phaser.Scene {
         | SignalBridge
         | undefined;
       if (!bridge) continue;
-      if (!courierStandsOn(bridge.rect, playerRect)) continue;
+      if (!courierStandsOnSolidBridge(bridge.rect, playerRect, channel.band, (b) => bridge.solidIn(b)))
+        continue;
       this.retuneBridge(bridge);
     }
   }
@@ -740,7 +744,9 @@ export class GameScene extends Phaser.Scene {
    * Retune the one bridge the courier is standing on, if any.
    *
    * Used the moment the courier flips lane: the bridge they are on has to
-   * follow them into the new lane, or they would fall through it.
+   * follow them into the new lane, or they would fall through it. This one
+   * retunes whatever lane the bridge was in, because the courier is
+   * physically standing on it and it must not vanish under their feet.
    */
   private retuneBridgeUnderfoot(): void {
     const playerRect = this.playerRect();
