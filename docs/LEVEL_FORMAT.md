@@ -550,6 +550,12 @@ A Tracker needs **headroom to fall through to the floor**. Give it a tile or
 two of air above the ground, or it cannot crawl and the level turns into an
 unreadable chase.
 
+A Tracker is **never pushed by another enemy**. Its whole position is decided
+by its own rule — "crawl to the spot where the courier stopped" — so a walker
+that could shove it would drag it off that spot and across the level, and
+could push it into a pit where the courier can no longer reach it. Do not put
+a walker right behind a Tracker expecting them to interact.
+
 ### Signal Bridge — `block.bridge`
 
 A span of tape that is **only there on one colour**. In one lane it is solid
