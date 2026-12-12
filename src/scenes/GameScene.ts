@@ -474,8 +474,21 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-X', () => this.doRewind());
     // The Sequence Gate's arrows: the number keys 1 to 4. They are not the
     // arrow keys, because the arrow keys are how the courier moves.
-    for (const code of ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Numpad1', 'Numpad2', 'Numpad3', 'Numpad4']) {
-      this.input.keyboard?.on(`keydown-${code}`, () => {
+    //
+    // Phaser names its events after the KEY CODE name, not after the DOM
+    // code: the digit row is ONE..FOUR and the number pad is NUMPAD_ONE..
+    // NUMPAD_FOUR. Listening for `keydown-Digit1` would never fire.
+    for (const [name, code] of [
+      ['ONE', Phaser.Input.Keyboard.KeyCodes.ONE],
+      ['TWO', Phaser.Input.Keyboard.KeyCodes.TWO],
+      ['THREE', Phaser.Input.Keyboard.KeyCodes.THREE],
+      ['FOUR', Phaser.Input.Keyboard.KeyCodes.FOUR],
+      ['NUMPAD_ONE', Phaser.Input.Keyboard.KeyCodes.NUMPAD_ONE],
+      ['NUMPAD_TWO', Phaser.Input.Keyboard.KeyCodes.NUMPAD_TWO],
+      ['NUMPAD_THREE', Phaser.Input.Keyboard.KeyCodes.NUMPAD_THREE],
+      ['NUMPAD_FOUR', Phaser.Input.Keyboard.KeyCodes.NUMPAD_FOUR],
+    ] as const) {
+      this.input.keyboard?.on(`keydown-${name}`, () => {
         const gateInput = gateInputFromKey(code);
         if (gateInput) this.pressSequenceGates(gateInput);
       });

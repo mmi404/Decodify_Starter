@@ -134,28 +134,33 @@ export const GATE_KEYS: Record<GateInput, string> = {
 };
 
 /**
- * The arrow the courier pressed, from a key.
+ * The key codes the gate listens for, in Phaser's numbering.
+ *
+ * Phaser names its keyboard events after the KEY CODE, not after the DOM
+ * code: the digit row is ONE (49) to FOUR (52) and the number pad is
+ * NUMPAD_ONE (97) to NUMPAD_FOUR (100).
+ *
+ * The numbers live here rather than in the scene so the rule stays free of
+ * Phaser and can be tested in plain Node.
+ */
+export const GATE_KEY_CODES: Record<GateInput, readonly number[]> = {
+  up: [49, 97],
+  down: [50, 98],
+  left: [51, 99],
+  right: [52, 100],
+};
+
+/**
+ * The arrow the courier pressed, from a key code.
  *
  * Returns null for a key that is not one of the gate's keys, so the caller
  * can ignore it.
  */
-export function gateInputFromKey(key: string): GateInput | null {
-  switch (key) {
-    case 'Digit1':
-    case 'Numpad1':
-      return 'up';
-    case 'Digit2':
-    case 'Numpad2':
-      return 'down';
-    case 'Digit3':
-    case 'Numpad3':
-      return 'left';
-    case 'Digit4':
-    case 'Numpad4':
-      return 'right';
-    default:
-      return null;
+export function gateInputFromKey(keyCode: number): GateInput | null {
+  for (const arrow of ['up', 'down', 'left', 'right'] as GateInput[]) {
+    if (GATE_KEY_CODES[arrow].includes(keyCode)) return arrow;
   }
+  return null;
 }
 
 /**

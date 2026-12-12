@@ -12,6 +12,7 @@ import {
 import { UmbraBrain, UMBRA_CRAWL_SPEED, umbraCanBeStomped } from '../../src/systems/umbra';
 import {
   GATE_KEYS,
+  GATE_KEY_CODES,
   GATE_STEP_MS,
   MAX_SEQUENCE_LENGTH,
   SequenceGate,
@@ -285,14 +286,27 @@ describe('the sequence gate', () => {
 
   it('takes its arrows from the number keys, not the arrow keys', () => {
     // The arrow keys are how the courier moves, so the gate cannot have them.
-    expect(gateInputFromKey('Digit1')).toBe('up');
-    expect(gateInputFromKey('Digit2')).toBe('down');
-    expect(gateInputFromKey('Digit3')).toBe('left');
-    expect(gateInputFromKey('Digit4')).toBe('right');
-    expect(gateInputFromKey('ArrowUp')).toBeNull();
-    expect(gateInputFromKey('ArrowLeft')).toBeNull();
-    expect(gateInputFromKey('KeyW')).toBeNull();
-    expect(gateInputFromKey('Space')).toBeNull();
+    // The codes are the ones Phaser emits: ONE..FOUR on the digit row and
+    // NUMPAD_ONE..NUMPAD_FOUR on the number pad.
+    expect(gateInputFromKey(49)).toBe('up');
+    expect(gateInputFromKey(50)).toBe('down');
+    expect(gateInputFromKey(51)).toBe('left');
+    expect(gateInputFromKey(52)).toBe('right');
+    expect(gateInputFromKey(97)).toBe('up');
+    expect(gateInputFromKey(98)).toBe('down');
+    expect(gateInputFromKey(99)).toBe('left');
+    expect(gateInputFromKey(100)).toBe('right');
+    expect(gateInputFromKey(38)).toBeNull();
+    expect(gateInputFromKey(37)).toBeNull();
+    expect(gateInputFromKey(87)).toBeNull();
+    expect(gateInputFromKey(32)).toBeNull();
+  });
+
+  it('lists the key codes it listens for, so the scene cannot miss one', () => {
+    expect(GATE_KEY_CODES.up).toEqual([49, 97]);
+    expect(GATE_KEY_CODES.down).toEqual([50, 98]);
+    expect(GATE_KEY_CODES.left).toEqual([51, 99]);
+    expect(GATE_KEY_CODES.right).toEqual([52, 100]);
   });
 
   it('shows every arrow with the key that presses it', () => {
