@@ -15,11 +15,12 @@ import type { GameScene } from '@/scenes/GameScene';
  *
  * The head of a tape that follows the picture. One rule, in two halves:
  *
- *  - while the courier **moves**, the Tracker **dives** at them
- *  - while the courier **stands still**, the Tracker **crawls** along the floor
+ *  - while the courier **runs**, the Tracker **dives** at them
+ *  - while the courier **stops**, the Tracker **crawls** along the floor
  *
- * So the way past it is to keep moving, and the danger is the moment you
- * stop to line up a jump.
+ * So the way past it is to **stop and stomp it**: a crawling Tracker is low
+ * and slow, and only a crawling Tracker can be stomped. A diving one is up
+ * at head height, where the courier cannot land on it.
  *
  * It is an ordinary enemy otherwise: it hurts when you touch it from the
  * side, and it can be stomped from above.

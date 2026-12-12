@@ -40,6 +40,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private coyote = 0;
   private buffer = 0;
   private jumpCutDone = true;
+  /**
+   * Until when a spring launch is protected from the jump cut.
+   *
+   * A spring gives a fixed push. Cutting it short because the player let go
+   * of the jump button would make the spring's power depend on the button,
+   * so a spring launch is never cut.
+   */
+  private springGuardUntil = 0;
   private invulnUntil = 0;
   private facing = 1;
   /** True while the Signal Cell's overdrive is running. */
@@ -115,6 +123,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.buffer = 0;
         this.coyote = 0;
         this.jumpCutDone = false;
+        this.springGuardUntil = 0;
         bus.emit('player:jumped', { x: this.x, y: this.y });
       } else if (this.tryAirJump()) {
         this.buffer = 0;
@@ -123,8 +132,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       }
     }
 
-    // Release early => shorter hop. Only cut once per jump.
-    if (!input.jumpHeld && !this.jumpCutDone && this.body.velocity.y < 0) {
+    // Release early => shorter hop. Only cut once per jump. A spring launch
+    // is never cut: the spring's power is fixed.
+    if (
+      !input.jumpHeld &&
+      !this.jumpCutDone &&
+      time >= this.springGuardUntil &&
+      this.body.velocity.y < 0
+    ) {
       this.body.setVelocityY(this.body.velocity.y * TUNING.jumpCut);
       this.jumpCutDone = true;
     }
@@ -191,6 +206,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   springBounce(): void {
     this.body.setVelocityY(-TUNING.springVelocity);
     this.jumpCutDone = false;
+    // The spring's push is fixed. Guard it from the jump cut for long
+    // enough that the courier is well clear of the pad before the cut could
+    // apply.
+    this.springGuardUntil = this.scene.time.now + 250;
   }
 
   /**
