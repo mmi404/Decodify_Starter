@@ -266,7 +266,7 @@ const TIPS: Record<string, GuideTip> = {
     headline: 'Head Switch',
     lines: [
       'Four bridges, four lanes, and trackers.',
-      'The letter you need is behind you.',
+      'SWITCH is the word. The last letter is behind you.',
       'Press X and snap back for it.',
     ],
   },
