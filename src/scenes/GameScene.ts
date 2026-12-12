@@ -983,12 +983,15 @@ export class GameScene extends Phaser.Scene {
    * The courier has to be close enough to read the arrows, so the answer is
    * theirs to give. The check is a plain distance so it does not depend on
    * the physics body being exactly flush with the door.
+   *
+   * The reach is generous on purpose: a courier who has just landed from a
+   * jump is not standing neatly in front of the door, and a door that
+   * swallows an answer would be the worst kind of unfair.
    */
   private touchingSequenceGate(gate: SequenceGate): boolean {
-    const reach = GAME.TILE_SIZE * 2.5;
     const dx = Math.abs(this.player.x - gate.center.x);
     const dy = Math.abs(this.player.y - gate.center.y);
-    return dx <= reach && dy <= GAME.TILE_SIZE * 3;
+    return dx <= GAME.TILE_SIZE * 4 && dy <= GAME.TILE_SIZE * 4;
   }
 
   /** Let the lit arrow on each Sequence Gate fade out. */
