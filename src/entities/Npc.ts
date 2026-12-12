@@ -90,7 +90,8 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
         wordWrap: { width: 200 },
       })
       .setOrigin(0.5, 1)
-      .setDepth(DEPTH.npcs + 1)
+      // Above the blackout: a caption has to stay readable in the dark.
+      .setDepth(DEPTH.caption)
       .setAlpha(0);
 
     this.bubble = bubble;

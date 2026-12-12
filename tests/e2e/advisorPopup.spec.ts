@@ -89,7 +89,13 @@ test('clicking the bubble dismisses the popup, clicking elsewhere does not', asy
   expect(await isShowing(page)).toBe(true);
 
   // A click in the middle of the bubble must dismiss it.
-  await clickGame(page, 330, 362);
+  const bubble = await page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    const hud = game.scene.getScene('Hud');
+    const bounds = hud.advisor.bubble.getBounds();
+    return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+  });
+  await clickGame(page, bubble.x, bubble.y);
   await page.waitForTimeout(400);
   expect(await isShowing(page)).toBe(false);
 });

@@ -58,9 +58,11 @@ export class Checkpoint extends Phaser.Physics.Arcade.Image {
     this.body.setSize(24, H);
     scene.groups.checkpoints.add(this);
 
+    // The lamp is its own light: it stays lit even in the blackout, so a
+    // relay antenna is a beacon in the dark.
     this.light = scene.add
       .circle(this.x, this.y - H / 2 + LIGHT_Y, 4, OFF_COLOR)
-      .setDepth(DEPTH.items + 1);
+      .setDepth(DEPTH.caption);
 
     this.once(Phaser.GameObjects.Events.DESTROY, () => {
       this.pulse?.remove();

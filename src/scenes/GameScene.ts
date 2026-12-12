@@ -39,6 +39,7 @@ import { nullJamStrength } from '@/systems/nullwall';
 import { RewindBank, resolveRewind, REWIND_LANDING_SPEED } from '@/systems/spool';
 import { courierStandsOn, courierStandsOnSolidBridge } from '@/systems/bridge';
 import { Flare as FlareRule, lightRadius, type FlareReading } from '@/systems/flare';
+import { DarknessOverlay } from '@/ui/DarknessOverlay';
 import { gateInputFromKey, type GateInput } from '@/systems/sequenceGate';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
@@ -127,6 +128,14 @@ export class GameScene extends Phaser.Scene {
    */
   private lightGlow?: Phaser.GameObjects.Graphics;
 
+  /**
+   * The blackout: the dark the courier is walking through.
+   *
+   * Only the Signal Blackout has one. It is drawn over the world and under
+   * the HUD, and the hole of light in it follows the courier.
+   */
+  private darkness?: DarknessOverlay;
+
   private finished = false;
   private dying = false;
   private lastTileReport = 0;
@@ -185,6 +194,14 @@ export class GameScene extends Phaser.Scene {
 
     const theme = resolveTheme(def.theme);
     createBackground(this, theme, (def.map[0]?.length ?? 0) * GAME.TILE_SIZE);
+
+    // The Signal Blackout is the one channel that is played in the dark.
+    // Every other channel keeps its own look, unchanged.
+    if (theme.style === 'blackout') {
+      this.darkness = new DarknessOverlay(this);
+    } else {
+      this.darkness = undefined;
+    }
 
     this.groups = {
       coins: this.physics.add.group({ allowGravity: false }),
@@ -254,6 +271,8 @@ export class GameScene extends Phaser.Scene {
       this.scene.stop(SCENES.HUD);
       this.tuning?.destroy();
       this.tuning = undefined;
+      this.darkness?.destroy();
+      this.darkness = undefined;
     });
   }
 
@@ -900,6 +919,11 @@ export class GameScene extends Phaser.Scene {
     const reading = this.flare.update(delta);
     const radius = lightRadius(reading);
 
+    // The blackout: the dark over the world, with the courier's light in it.
+    if (this.darkness) {
+      this.darkness.update(this.player.x, this.player.y, reading);
+    }
+
     if (!this.lightGlow) {
       this.lightGlow = this.add.graphics().setDepth(DEPTH.background + 1);
     }
@@ -1002,6 +1026,9 @@ export class GameScene extends Phaser.Scene {
         | undefined;
       if (!gate) continue;
       gate.tick(delta);
+      // The arrows of a gate the courier is standing at are drawn above the
+      // dark, so they are readable exactly when they have to be.
+      gate.setReadable(!gate.isOpen && this.touchingSequenceGate(gate));
     }
   }
 

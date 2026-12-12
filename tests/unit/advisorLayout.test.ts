@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { GAME } from '../../src/config/game';
 import {
+  AVOID_GAP,
   BOTTOM,
   BUBBLE_H,
   BUBBLE_W,
   LEFT,
+  MIN_BOTTOM,
   PORTRAIT_PX,
+  bottomFor,
   bubbleRect,
   hitArea,
   hitsPopup,
@@ -63,7 +66,7 @@ describe('advisor popup layout', () => {
     const bubble = bubbleRect();
     const middle = { x: bubble.x + bubble.w / 2, y: bubble.y + bubble.h / 2 };
     expect(middle.x).toBe(330);
-    expect(middle.y).toBe(362);
+    expect(middle.y).toBe(290);
     expect(hitsPopup(middle.x, middle.y)).toBe(true);
     expect(phaserHitTest(hitArea(), middle.x, middle.y)).toBe(true);
   });
@@ -85,6 +88,8 @@ describe('advisor popup layout', () => {
       { x: 876, y: 448 }, // the touch jump button
       { x: 770, y: 448 }, // the touch flip button
       { x: 520, y: 300 }, // empty ground to the right of the popup
+      { x: 80, y: 440 }, // the courier, on the floor
+      { x: 640, y: 400 }, // a sequence gate on the floor
     ];
     for (const point of elsewhere) {
       expect(hitsPopup(point.x, point.y), `${point.x},${point.y}`).toBe(false);
@@ -107,49 +112,64 @@ describe('advisor popup layout', () => {
   });
 });
 
-describe('the advisor popup on the right', () => {
-  it('keeps the bubble next to the portrait, not on top of it', () => {
-    const portrait = portraitRect('right');
-    const bubble = bubbleRect('right');
-    // The bubble ends where the portrait starts, with a gap between them.
-    expect(bubble.x + bubble.w).toBeLessThan(portrait.x);
-    expect(bubble.x + bubble.w).toBeGreaterThanOrEqual(portrait.x - 20);
-    expect(bubble.y + bubble.h).toBe(BOTTOM);
+describe('the advisor popup is lifted clear of the play area', () => {
+  it('sits above the floor, where the courier and the doors are', () => {
+    // The ground of channel 5 is at screen y 448, and the top of a sequence
+    // gate is at 352. The popup has to end above both.
+    expect(BOTTOM).toBeLessThan(352);
+    const box = popupRect();
+    expect(box.y + box.h).toBe(BOTTOM);
+    expect(box.y + box.h).toBeLessThanOrEqual(352);
+  });
+
+  it('stays clear of the HUD rows', () => {
+    // The HUD's second row of readouts ends at about 86, and the portrait is
+    // 128 tall, so the popup cannot come down past 226.
+    expect(MIN_BOTTOM).toBeGreaterThanOrEqual(226);
+    expect(popupRect(MIN_BOTTOM).y).toBeGreaterThanOrEqual(0);
   });
 
   it('keeps the whole popup inside the canvas', () => {
-    const box = popupRect('right');
+    const box = popupRect();
     expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.x + box.w).toBeLessThanOrEqual(GAME.WIDTH);
+    expect(box.y + box.h).toBeLessThanOrEqual(GAME.HEIGHT);
   });
 
-  it('is the mirror image of the left-hand popup', () => {
-    const left = popupRect('left');
-    const right = popupRect('right');
-    expect(right.w).toBe(left.w);
-    expect(right.h).toBe(left.h);
-    // Mirrored about the centre of the screen.
-    expect(left.x).toBe(GAME.WIDTH - (right.x + right.w));
+  it('stays on the left of the screen', () => {
+    // The popup never hops to the right: that is where the level happens.
+    const box = popupRect();
+    expect(box.x).toBe(LEFT);
+    expect(box.x + box.w).toBeLessThan(GAME.WIDTH / 2 + 100);
+  });
+});
+
+describe('the advisor popup lifts out of the way of an NPC caption', () => {
+  it('stays where it is when there is no caption', () => {
+    expect(bottomFor(null)).toBe(BOTTOM);
   });
 
-  it('catches a click in the middle of the bubble', () => {
-    const bubble = bubbleRect('right');
-    const middle = { x: bubble.x + bubble.w / 2, y: bubble.y + bubble.h / 2 };
-    expect(hitsPopup(middle.x, middle.y, 'right')).toBe(true);
-    expect(phaserHitTest(hitArea('right'), middle.x, middle.y)).toBe(true);
+  it('lifts above a caption that is showing', () => {
+    // A caption in channel 5 sits with its top around 318.
+    const bottom = bottomFor({ y: 318, h: 84 });
+    expect(bottom).toBeLessThan(BOTTOM);
+    expect(bottom).toBe(318 - AVOID_GAP);
+    // And the popup no longer overlaps the caption.
+    const box = popupRect(bottom);
+    expect(box.y + box.h).toBeLessThanOrEqual(318);
   });
 
-  it('does not catch a click on the left-hand popup', () => {
-    const left = popupRect('left');
-    const middle = { x: left.x + left.w / 2, y: left.y + left.h / 2 };
-    expect(hitsPopup(middle.x, middle.y, 'right')).toBe(false);
-    expect(phaserHitTest(hitArea('right'), middle.x, middle.y)).toBe(false);
+  it('never lifts into the HUD', () => {
+    // A caption that is right under the HUD cannot be cleared by lifting,
+    // so the popup stays at its highest allowed place instead.
+    const bottom = bottomFor({ y: 90, h: 40 });
+    expect(bottom).toBe(MIN_BOTTOM);
+    expect(popupRect(bottom).y).toBeGreaterThanOrEqual(0);
   });
 
-  it('leaves the right-hand popup clear of the NPC on the left of the level', () => {
-    // The NPC in 3-5 stands at screen x = 160 and its caption runs up to
-    // about x = 275, so the right-hand popup must start past that.
-    const right = popupRect('right');
-    expect(right.x).toBeGreaterThan(275);
+  it('does not lift for a caption that is already clear of it', () => {
+    // A caption low down on the screen is under the popup anyway.
+    expect(bottomFor({ y: 430, h: 40 })).toBe(BOTTOM);
   });
 });

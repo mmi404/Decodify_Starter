@@ -9,9 +9,8 @@ import {
   BUBBLE_W,
   LEFT,
   PORTRAIT_PX,
-  type PopupSide,
+  bottomFor,
   hitArea,
-  popupRect,
 } from '@/ui/advisorLayout';
 
 /**
@@ -25,8 +24,9 @@ import {
  *    the player clicks it;
  *  - it stays clear of the touch buttons, the HUD counters, the par timer
  *    and the level hint toast;
- *  - it hops to the other side of the screen when an NPC caption would
- *    otherwise be hidden behind it.
+ *  - it stays on the left of the screen and sits above the floor, so it never
+ *    covers the courier, the doors or the enemies;
+ *  - it lifts out of the way when an NPC caption is showing.
  *
  * The queue, priority and timing maths live in `src/ai/advisorQueue.ts`
  * (Phaser-free, unit tested). This class only draws what it is told.
@@ -70,8 +70,14 @@ export class AdvisorPopup {
   private animating = false;
   /** Optional hook the scene uses to play a sound when a line goes up. */
   private onShow?: (line: AdvisorLine) => void;
-  /** Which side of the screen the popup is on right now. */
-  private side: PopupSide = 'left';
+  /**
+   * The bottom of the popup on screen.
+   *
+   * The popup is always on the left. It is lifted clear of the floor, so it
+   * never covers the courier, the doors or the enemies, and it is lifted
+   * further when an NPC caption is showing.
+   */
+  private bottom: number = BOTTOM;
   /** The screen area an NPC caption is using, if one is showing. */
   private avoid: { x: number; y: number; w: number; h: number } | null = null;
 
@@ -80,7 +86,7 @@ export class AdvisorPopup {
     this.queue = new AdvisorQueue(() => Date.now());
 
     this.bubble = scene.add.graphics();
-    this.portrait = scene.add.image(LEFT, BOTTOM, TEX.pukuPortrait, 0).setOrigin(0, 1);
+    this.portrait = scene.add.image(LEFT, this.bottom, TEX.pukuPortrait, 0).setOrigin(0, 1);
     this.portrait.setDisplaySize(PORTRAIT_PX, PORTRAIT_PX);
     // A soft rim so the portrait reads against any channel backdrop.
     this.portrait.setTint(0xffffff);
@@ -134,17 +140,11 @@ export class AdvisorPopup {
   /* ------------------------------------------------------------- layout */
 
   private layout(): void {
-    const side = this.side;
-    const bubbleX = side === 'left' ? LEFT + PORTRAIT_PX + BUBBLE_GAP : undefined;
-    const bubbleY = BOTTOM - BUBBLE_H;
+    const bottom = this.bottom;
+    const bubbleX = LEFT + PORTRAIT_PX + BUBBLE_GAP;
+    const bubbleY = bottom - BUBBLE_H;
     const bubbleW = BUBBLE_W;
-
-    // The bubble sits next to the portrait: to its right on the left side of
-    // the screen, to its left on the right side.
-    const x =
-      bubbleX !== undefined
-        ? bubbleX
-        : GAME.WIDTH - LEFT - PORTRAIT_PX - BUBBLE_GAP - bubbleW;
+    const x = bubbleX;
 
     this.bubble.clear();
     // Bubble body.
@@ -153,21 +153,13 @@ export class AdvisorPopup {
     this.bubble.lineStyle(2, 0xffc857, 0.85);
     this.bubble.strokeRoundedRect(x, bubbleY, bubbleW, BUBBLE_H, 16);
     // Tail pointing at Puku: on the near edge of the bubble, next to him.
-    if (side === 'left') {
-      this.bubble.fillStyle(0x0b0716, 0.9);
-      this.bubble.fillTriangle(x + 2, bubbleY + 18, x + 2, bubbleY + 52, x - 14, bubbleY + 40);
-      this.bubble.lineStyle(2, 0xffc857, 0.85);
-      this.bubble.strokeTriangle(x + 2, bubbleY + 18, x + 2, bubbleY + 52, x - 14, bubbleY + 40);
-    } else {
-      const right = x + bubbleW;
-      this.bubble.fillStyle(0x0b0716, 0.9);
-      this.bubble.fillTriangle(right - 2, bubbleY + 18, right - 2, bubbleY + 52, right + 14, bubbleY + 40);
-      this.bubble.lineStyle(2, 0xffc857, 0.85);
-      this.bubble.strokeTriangle(right - 2, bubbleY + 18, right - 2, bubbleY + 52, right + 14, bubbleY + 40);
-    }
+    this.bubble.fillStyle(0x0b0716, 0.9);
+    this.bubble.fillTriangle(x + 2, bubbleY + 18, x + 2, bubbleY + 52, x - 14, bubbleY + 40);
+    this.bubble.lineStyle(2, 0xffc857, 0.85);
+    this.bubble.strokeTriangle(x + 2, bubbleY + 18, x + 2, bubbleY + 52, x - 14, bubbleY + 40);
 
-    this.portrait.setPosition(side === 'left' ? LEFT : GAME.WIDTH - LEFT, BOTTOM);
-    this.portrait.setOrigin(side === 'left' ? 0 : 1, 1);
+    this.portrait.setPosition(LEFT, bottom);
+    this.portrait.setOrigin(0, 1);
 
     this.nameTag.setPosition(x + 14, bubbleY + 2);
     this.badge.setPosition(x + bubbleW - 12, bubbleY + 2);
@@ -178,7 +170,7 @@ export class AdvisorPopup {
 
   /** Rebuilds the click area so it always matches the drawn popup. */
   private applyHitArea(): void {
-    const area = hitArea(this.side);
+    const area = hitArea(this.bottom);
     this.root.setSize(area.w, area.h);
     this.root.setInteractive(
       new Phaser.Geom.Rectangle(area.x, area.y, area.w, area.h),
@@ -189,46 +181,28 @@ export class AdvisorPopup {
   /**
    * Remembers the screen area an NPC caption is using.
    *
-   * The popup reads this when a line goes up: if the caption sits where the
-   * popup wants to be, Puku takes the other side. He keeps that side for the
-   * whole line, so he never hops about while he is speaking.
+   * The popup lifts out of the way of the caption: it stays on the left, but
+   * it moves up until it is clear of the caption. The popup is redrawn
+   * straight away, so there is never a frame where the two overlap.
    */
   setAvoid(rect: { x: number; y: number; w: number; h: number } | null): void {
     this.avoid = rect;
+    this.setBottom(bottomFor(rect));
   }
 
-  /** The side of the screen the popup is on right now. */
-  getSide(): PopupSide {
-    return this.side;
+  /** The bottom of the popup on screen right now. */
+  getBottom(): number {
+    return this.bottom;
   }
 
-  /** Moves the popup to a side and redraws it there. */
-  private setSide(side: PopupSide): void {
-    if (this.side === side) return;
-    this.side = side;
+  /** Lifts or lowers the popup and redraws it. */
+  private setBottom(bottom: number): void {
+    if (this.bottom === bottom) return;
+    this.bottom = bottom;
     this.layout();
-  }
-
-  /**
-   * Picks the side for the line that is going up.
-   *
-   * The popup keeps its Clash of Clans look either way: Puku's portrait in
-   * the corner with the speech bubble next to him. He only swaps sides, and
-   * only while an NPC caption would be hidden behind him.
-   */
-  private chooseSide(): void {
-    const rect = this.avoid;
-    if (!rect) {
-      this.setSide('left');
-      return;
-    }
-    const left = popupRect('left');
-    const covers =
-      rect.x < left.x + left.w &&
-      left.x < rect.x + rect.w &&
-      rect.y < left.y + left.h &&
-      left.y < rect.y + rect.h;
-    this.setSide(covers ? 'right' : 'left');
+    // The portrait hops back to the new baseline, so it never drifts.
+    this.scene.tweens.killTweensOf(this.portrait);
+    this.portrait.y = bottom;
   }
 
   /* -------------------------------------------------------------- show */
@@ -247,9 +221,9 @@ export class AdvisorPopup {
     this.typeAcc = 0;
     this.typed = false;
 
-    // Pick a side before the popup comes up, so Puku never hops about while
-    // he is speaking.
-    this.chooseSide();
+    // Settle the height before the popup comes up, so Puku never hops about
+    // while he is speaking.
+    this.setBottom(bottomFor(this.avoid));
 
     this.portrait.setFrame(PUKU_MOODS.indexOf(line.mood as AdvisorMood));
     this.body.setText('');
@@ -280,12 +254,12 @@ export class AdvisorPopup {
       },
     });
     // A little hop on the portrait itself. The portrait keeps its own
-    // bottom-anchored position (BOTTOM); only the hop is relative to it.
+    // bottom-anchored position; only the hop is relative to it.
     this.scene.tweens.killTweensOf(this.portrait);
-    this.portrait.y = BOTTOM;
+    this.portrait.y = this.bottom;
     this.scene.tweens.add({
       targets: this.portrait,
-      y: { from: BOTTOM + 10, to: BOTTOM },
+      y: { from: this.bottom + 10, to: this.bottom },
       duration: 420,
       ease: 'Back.easeOut',
     });
@@ -376,7 +350,7 @@ export class AdvisorPopup {
       this.root.setVisible(Boolean(this.shown));
       this.root.setAlpha(1);
       this.root.y = 0;
-      this.portrait.y = BOTTOM;
+      this.portrait.y = this.bottom;
       this.animating = false;
     }
   }

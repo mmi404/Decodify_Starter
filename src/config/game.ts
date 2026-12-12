@@ -29,6 +29,10 @@ export const DEPTH = {
   enemies: 20,
   npcs: 25,
   player: 30,
+  /** The blackout: the dark, above the world but below the HUD. */
+  darkness: 35,
+  /** NPC speech captions, above the dark so they stay readable. */
+  caption: 45,
   effects: 40,
   hud: 100,
   overlay: 200,

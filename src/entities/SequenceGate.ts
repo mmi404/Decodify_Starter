@@ -42,6 +42,19 @@ export class SequenceGate extends Phaser.GameObjects.Container {
   /** The panel behind the label, so the arrows are readable in the dark. */
   private panel: Phaser.GameObjects.Graphics;
 
+  /**
+   * A copy of the arrows that sits above the blackout.
+   *
+   * The gate itself is drawn under the dark, so a gate that is far away is
+   * only a shape in the gloom. When the courier walks up to a gate to answer
+   * it, this copy is drawn above the dark instead, so the arrows are always
+   * readable exactly when the courier has to read them.
+   */
+  private readout?: { panel: Phaser.GameObjects.Graphics; label: Phaser.GameObjects.Text };
+
+  /** True when the readable copy is on screen. */
+  private readable = false;
+
   /** Which arrow is lit right now, or -1 when none is. */
   private litIndex = -1;
 
@@ -139,6 +152,8 @@ export class SequenceGate extends Phaser.GameObjects.Container {
     this.litIndex = -1;
     this.label.setText('');
     this.panel.clear();
+    this.readout?.panel.clear();
+    this.readout?.label.setText('');
     const body = this.solid.body as Phaser.Physics.Arcade.StaticBody;
     body.checkCollision.none = true;
     this.solid.setVisible(false);
@@ -182,10 +197,73 @@ export class SequenceGate extends Phaser.GameObjects.Container {
       .join(' ');
     this.label.setText(text);
     this.label.setColor(this.litIndex >= 0 ? '#fff3c4' : '#ffb347');
+    this.drawReadout(text, panelW, panelH);
+  }
+
+  /**
+   * Draws the readable copy of the arrows, above the blackout.
+   *
+   * It is drawn in world space at the middle of the gate, so it sits exactly
+   * where the dim copy underneath it is.
+   */
+  private drawReadout(text: string, panelW: number, panelH: number): void {
+    if (!this.readable) return;
+    const readout = this.readout;
+    if (!readout) return;
+
+    const x = this.center.x;
+    const y = this.center.y;
+
+    readout.panel.clear();
+    readout.panel.fillStyle(0x0d0b10, 0.92);
+    readout.panel.fillRect(x - panelW / 2, y - panelH / 2, panelW, panelH);
+    readout.panel.lineStyle(1, 0xffb347, 0.7);
+    readout.panel.strokeRect(x - panelW / 2, y - panelH / 2, panelW, panelH);
+
+    readout.label.setText(text);
+    readout.label.setColor(this.litIndex >= 0 ? '#fff3c4' : '#ffb347');
+    readout.label.setPosition(x, y);
+  }
+
+  /**
+   * Shows or hides the readable copy of the arrows.
+   *
+   * The scene calls this when the courier is close enough to answer the gate.
+   */
+  setReadable(readable: boolean): void {
+    if (this.readable === readable) return;
+    this.readable = readable;
+
+    if (readable) {
+      if (!this.readout) {
+        const scene = this.scene as GameScene;
+        const panel = scene.add.graphics().setDepth(DEPTH.caption);
+        const label = scene.add
+          .text(this.center.x, this.center.y, '', {
+            fontFamily: GAME.PIXEL,
+            fontSize: '18px',
+            fontStyle: 'bold',
+            color: '#ffb347',
+          })
+          .setOrigin(0.5)
+          .setDepth(DEPTH.caption);
+        this.readout = { panel, label };
+      }
+      this.readout.panel.setVisible(true);
+      this.readout.label.setVisible(true);
+      this.draw();
+      return;
+    }
+
+    this.readout?.panel.setVisible(false);
+    this.readout?.label.setVisible(false);
   }
 
   override destroy(fromScene?: boolean): void {
     this.solid?.destroy();
+    this.readout?.panel.destroy();
+    this.readout?.label.destroy();
+    this.readout = undefined;
     super.destroy(fromScene);
   }
 }
