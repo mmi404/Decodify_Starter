@@ -28,7 +28,7 @@ one channel, and its id says which:
 | :------ | :-------- | :--------------- | :--------- | :----- |
 | 1      | `lcd`     | Green Glass      | `lcd`      | 1-1 … 1-8 (all eight) |
 | 2      | `neon`    | Neon Dusk Strip  | `neon`     | 2-1 … 2-8 (all eight) |
-| 3      | `glitch`  | Chromatic Lag    | `glitch`   | 3-1 |
+| 3      | `glitch`  | Chromatic Lag    | `glitch`   | 3-1 … 3-8 (all eight) |
 | 4      | `vhs`     | VHS Rewind       | `vhs`      | 4-1 |
 | 5      | `blackout`| Signal Blackout  | `blackout` | *(not authored yet)* |
 
@@ -167,6 +167,7 @@ passed through untouched — that is how each type gets its own options.
 | `enemy.jammer`    | —                   | Hovers. Jams the lane flip within five tiles.        |
 | `enemy.charger`   | —                   | Stands still, winds up with a pink halo, then dashes at you. Stomp to defeat. |
 | `enemy.twin`      | `band`              | A Twin Drone: a hovering armoured shell. Solid wall in its armour band, stompable once the lane is flipped. |
+| `enemy.lag`       | —                   | A Lag Drone: flies to where you were a moment ago, not where you are. Stomp to defeat. |
 | `npc.keeper`      | `name`, `lines[]`   | Friendly NPC. Bumps into them to read dialogue.      |
 | `platform.moving` | `dx`, `dy`, `speed` | Glides back and forth. `dx`/`dy` are in tiles.       |
 | `glyph`           | `letter`            | A floating cipher letter.                            |
@@ -174,8 +175,10 @@ passed through untouched — that is how each type gets its own options.
 | `block.band`      | `band`, `w`, `h`    | A lane block: solid in one colour band, a ghost in the other. |
 | `block.dead`      | `w`, `h`            | A Dead Channel Wall: solid, unless the overdrive burns it open. |
 | `block.null`      | `w`, `h`            | A Null Wall: solid in both lanes, and it jams the lane flip within four tiles. |
+| `block.flicker`   | `w`, `h`            | A Data Block: solid, then flickering, then open on a shared beat. Never closes on you. |
 | `item.cell`       | —                   | A Signal Cell. Picking it up starts the overdrive.   |
 | `item.prism`      | —                   | A Prism Shard. Picking it up swaps the lane, and the swap is jam-proof. |
+| `item.echo`       | —                   | An Echo Cache. Picking it up drops a decoy of you that a Lag Drone will chase. |
 | `checkpoint`      | —                   | A relay antenna that saves your run.                 |
 
 Example with options:
@@ -211,6 +214,27 @@ Most objects are centred on their tile. Two useful exceptions:
 - `block.dead` and `block.null` are anchored at their **top-left** tile as
   well, and cover `w` × `h` tiles. `w` and `h` are **tile counts**, not
   pixels: `w: 1, h: 2` is a one-tile-wide, two-tile-tall wall.
+- `block.flicker` is anchored at its **top-left** tile as well, and covers
+  `w` × `h` tiles.
+
+### The walk row
+
+Most objects sit on the row the courier **walks** on, which is the empty tile
+**above** the floor. If the floor is on rows 15 and 16, the walk row is 14 —
+so a coin, a pickup, an enemy or a checkpoint goes at `y: 14`, and
+`playerStart` goes at `y: 13` (the courier falls one tile onto the ground).
+
+Two other rows come up often:
+
+| What | Row | Why |
+| :--- | :--- | :--- |
+| On the floor | 14 | The courier's feet are here. |
+| On a one-tile bump | 13 | A bump is a solid tile of row 14, so the courier stands one row up. |
+| On a one-way ledge at row 12 | 11 | The courier lands on row 11 and can drop through. |
+
+Getting this wrong is easy to miss in the editor and shows up in play as a
+pickup you cannot reach, so the validator warns when an object has no solid
+ground below it.
 
 ### Unknown types do not crash
 
@@ -370,6 +394,102 @@ after the wall the flip is dead.
 
 ---
 
+## The Chromatic Lag mechanics (CH 03)
+
+CH 03 is about a picture that **arrives late and in pieces**. It has three
+mechanics of its own, and all three read as one sentence: *the drone always
+goes to where you were a moment ago — drop an echo and it goes to the echo
+instead.*
+
+### Echo Cache — `item.echo`
+
+A floating cache of picture. Picking it up leaves a **decoy of the courier**
+standing where you were, drawn in the lagging pink and teal and
+semi-transparent. The decoy does not move and cannot be touched. It lasts
+five seconds and then fades away, so a stale echo cannot lure the drone away
+forever.
+
+```json
+{ "type": "item.echo", "x": 18, "y": 14 }
+```
+
+The decoy is dropped **where the courier is**, not where the cache was, so it
+reads as "a copy of you".
+
+### Lag Drone — `enemy.lag`
+
+The drone that follows the **past**. It flies towards where you were 0.6 s
+ago, not where you are, so it is always a little behind you — keep moving and
+it never catches up. Drop an echo and the drone goes to the **decoy** instead.
+It is stompable, like any other drone.
+
+```json
+{ "type": "enemy.lag", "x": 12, "y": 14 }
+```
+
+A drone is a puzzle piece, not a wall: it hovers, so it does not block the
+path, and it can always be outrun. Give the player room to keep moving.
+
+### Data Block — `block.flicker`
+
+A slab of picture that keeps arriving in pieces. On a shared 1.4 s beat it is
+**solid**, then it **flickers** as a warning, then it is **open** for 0.35 s
+and you can walk straight through it.
+
+```json
+{ "type": "block.flicker", "x": 40, "y": 12, "w": 1, "h": 3 }
+```
+
+`w` and `h` are **tile counts**. Every block in a level shares the beat, so
+you can see the whole row open at once and time your run.
+
+Two rules keep it fair, and both are enforced in `src/systems/flicker.ts`:
+
+- it **never closes on you** — while you are touching it, it waits for you to
+  step clear;
+- it **always opens again**, so it can never lock a level away.
+
+A Data Block that is too short to be worth waiting for is not a puzzle. Make
+it a pillar that stands on the floor, tall enough that it cannot simply be
+jumped over, so the only way past is to time the beat.
+
+### The seven new levels
+
+| Level | Name | What it adds |
+| :--- | :--- | :--- |
+| `3-2` | Echo Cache | The Echo Cache. One cache, two antennas, no drone yet. |
+| `3-3` | Delayed Reaction | The Lag Drone. Three drones, three antennas. |
+| `3-4` | Broken Frame | The Data Block. Four pillars, three antennas. |
+| `3-5` | Bait | Cache and drone together: the decoy pulls the drone off you. Two caches, two drones, four antennas. |
+| `3-6` | Stuttered Door | Drone and block together: the door opens on the beat, the drone does not wait. Four blocks, four drones, four antennas. |
+| `3-7` | Hard Mix | A longer mix: two caches, three drones, three blocks, four antennas. |
+| `3-8` | The Long Lag | The finale: three caches, three drones, four blocks, five antennas. |
+
+Each of them also needs three things outside the JSON, exactly as CH 01's and
+CH 02's do:
+
+- a **coaching tip** on its level card, in `src/data/guideTips.ts` — and the
+  tip may only mention mechanics the level really has;
+- a **par time** in `src/data/parTimes.ts`;
+- the level has to be registered in `src/levels/worlds.ts`.
+
+### Designing around the solver
+
+The solvability check is deliberately conservative, so it will not stop you
+authoring a level the courier cannot finish. Two rules keep a level honest:
+
+- **A raised route must be a one-way platform** (`=`), never a solid slab. The
+  courier can drop through a one-way platform; a solid slab is a trap they can
+  climb and never leave.
+- **A bump is one tile tall and at most four wide**, and **a gap in the floor
+  is at most three wide**. A running jump carries about 5.8 tiles and peaks at
+  3.3 tiles.
+
+So the reliable raised route is a one-way platform at row 12: the courier
+lands on row 11 and drops through to row 14.
+
+---
+
 ## Validator
 
 ```bash
@@ -436,6 +556,24 @@ The Neon Dusk mechanics are part of the same search. The checker knows that
 
 Each of those is a rule in `src/solve/rules.ts` and each has a unit test.
 
+The Chromatic Lag mechanics are part of the same search. The checker knows that
+
+- an **Echo Cache** must be reachable. In a level that also holds a Lag Drone
+  the cache is **load-bearing** — it is the only way to draw the drone away —
+  so an unreachable cache is an **error**. A level with caches but no drone may
+  just be handing out a treat, so there an unreachable cache is only a
+  **warning**;
+- a **Lag Drone** must be reachable. It hovers, so it never blocks the path,
+  but a drone nobody can reach is dead weight, and in a level built around
+  baiting it the puzzle has no answer — so an unreachable drone is an **error**;
+- a **Data Block** is **ground but never a wall**. That is the most generous
+  reading: the block is open for part of every beat, so a path over it is a
+  real path. Reporting a level as impossible because of a block that opens
+  every 1.4 seconds would be wrong, and a false accusation is the one failure
+  the solvability check must not have. What the search cannot see is a block
+  that has nowhere to go, so the check asks whether there is ground beside or
+  above it — and reports the block when there is not.
+
 The model is deliberately **conservative**: it only reports a problem when the
 level is *provably* impossible. If the check says a level can be finished, a
 player really can finish it.
@@ -480,18 +618,18 @@ A rule returns a list of problems. An empty list means "fine".
 ## Adding a level
 
 1. Copy the `_template.json` of the channel you are adding to, for example
-   `src/levels/channel3/_template.json` to `src/levels/channel3/3-2.json`.
+   `src/levels/channel5/_template.json` to `src/levels/channel5/5-1.json`.
 2. Edit `id`, `name`, map, legend, and objects.
 3. Open `src/levels/worlds.ts` and add two lines:
 
    ```ts
-   import level32 from './channel3/3-2.json';
+   import level51 from './channel5/5-1.json';
    ```
 
    then add it to the channel's level list:
 
    ```ts
-   3: [level31 as unknown as LevelDef, level32 as unknown as LevelDef],
+   5: [level51 as unknown as LevelDef],
    ```
 
 4. Add a **coaching tip** for the level in `src/data/guideTips.ts`. The tip is

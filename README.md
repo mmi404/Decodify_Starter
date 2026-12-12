@@ -24,7 +24,7 @@ Open the printed URL, press Enter twice, and play. On Windows PowerShell, use `n
 ### The channel guide: 5 channels of 8 slots
 
 The game is built around a **channel guide**: five channels, eight level slots
-each, forty slots in total. Eighteen levels are authored so far; the rest are empty
+each, forty slots in total. Twenty-five levels are authored so far; the rest are empty
 slots that show as **"coming soon"** and are skipped by "next level", so an
 empty slot never breaks progression.
 
@@ -32,7 +32,7 @@ empty slot never breaks progression.
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **CH 01 Green Glass** | `lcd` | Monochrome green handset screen: stepped pixel hills, dot-matrix glass | 1-1 Warm Up, 1-2 Color Bars, 1-3 Ping, 1-4 Charge, 1-5 Charger, 1-6 Dead Wall, 1-7 Relay, 1-8 Blackout | PING | Basic movement, then letters and cipher gates; the Signal Cell, the Charger and the Dead Channel Wall |
 | **CH 02 Neon Dusk Strip** | `neon` | 80s synthwave dusk: striped sun, skyline, palms | 2-1 Night Drive, 2-2 Refraction, 2-3 Shell Game, 2-4 Dead Signal, 2-5 Crossfade, 2-6 Static Split, 2-7 Hard Mix, 2-8 The Strip | TUNE, then STRIP | Lane flip (`C`), mid-air flips, the Static Jammer; the Prism Shard, the Twin Drone and the Null Wall |
-| **CH 03 Chromatic Lag** | `glitch` | Glitchcore: RGB-split mountains, data blocks, jittering scanlines | 3-1 Lag Spike | CODE, then DECODE | Everything together, two gates, three lane bridges |
+| **CH 03 Chromatic Lag** | `glitch` | Glitchcore: RGB-split mountains, data blocks, jittering scanlines | 3-1 Lag Spike, 3-2 Echo Cache, 3-3 Delayed Reaction, 3-4 Broken Frame, 3-5 Bait, 3-6 Stuttered Door, 3-7 Hard Mix, 3-8 The Long Lag | CODE, then DECODE | Everything together, two gates, three lane bridges; then the Echo Cache, the Lag Drone and the Data Block |
 | **CH 04 VHS Rewind** | `vhs` | Vaporwave VHS: teal and magenta grid floor, tracking-noise bands, a PLAY OSD | 4-1 Rewind | TAPE, then REWIND | Two forced lane flips, jammer over spikes, two checkpoints |
 | **CH 05 Signal Blackout** | `blackout` | The tower itself: no signal, no light, only what you remember | *(not authored yet)* | | |
 
@@ -63,16 +63,19 @@ and the unit tests prove that every card sits inside the 960×540 canvas, that
 no card overlaps another, and that no card runs under the Puku booth or the
 pager dots.
 
-### Milestones: 21 data-driven goals
+### Milestones: 24 data-driven goals
 
-Twenty-one achievements in the spirit of Clash of Clans — first signal, channel
+Twenty-four achievements in the spirit of Clash of Clans — first signal, channel
 completed, star totals, coins, stomps, deathless clears and more — each with
 tiers and a progress bar. Three of them are about the Green Glass mechanics:
 **Overdrive** (Signal Cells picked up), **Dodger** (Charger drones stomped) and
 **Signal Breaker** (Dead Channel Walls burned open). Three more are about the
 Neon Dusk mechanics: **Refraction** (Prism Shards picked up), **Shell Game**
 (Twin Drones stomped after their shell opened) and **Dead Zone** (Null Walls
-got through). They are defined in one data file
+got through). And three are about the Chromatic Lag mechanics: **Echo Chamber**
+(Echo Caches picked up), **Delayed Reaction** (Lag Drones stomped) and
+**Broken Frame** (Data Blocks got through while they were open). They are
+defined in one data file
 (`src/milestones/milestones.ts`), the logic is Phaser-free and unit tested, and
 the state lives in the save file. When you earn one, **Puku announces it**
 through the advisor popup.
@@ -84,7 +87,7 @@ its progress bar, what is already earned and what is still to do.
 
 - **Cipher Gates.** Floating letters (`glyph`) spell the word on a gate (`gate.cipher`). The HUD shows the next word with collected letters lit; the gate slides open when the word can be spelled. Letters are not used up, so `CODE` and `DECODE` share letters. The level validator rejects a gate whose word cannot be spelled from the level's letters. Code: `src/systems/cipher.ts`, `src/entities/Glyph.ts`, `src/entities/CipherGate.ts`.
 - **Channel Flip.** Press **`C`** to swap which lane is solid: pink (A) or teal (B) blocks (`block.band`). The other lane becomes a ghost you pass through. A flip is refused with **BLOCKED** if a block would appear inside you, so you can never be crushed or stuck. A band block is **floor in its own band and a pit in the other**, so a gap in the map is a bridge in exactly one lane. Code: `src/systems/channel.ts`, `src/entities/BandBlock.ts`.
-- **Relay antennas (checkpoints).** Touch an antenna (`checkpoint`) and it lights up: SIGNAL SAVED. After a death, or after an arcade CONTINUE, you respawn there with the letters, lane and level time you had when you touched it. Night Drive has one; Lag Spike and Rewind have two each; The Strip has five. Pressing **`R`** (or Pause → Restart) clears the antenna and starts the level from the beginning. Code: `src/entities/Checkpoint.ts`, `src/systems/session.ts`.
+- **Relay antennas (checkpoints).** Touch an antenna (`checkpoint`) and it lights up: SIGNAL SAVED. After a death, or after an arcade CONTINUE, you respawn there with the letters, lane and level time you had when you touched it. Night Drive has one; Lag Spike and Rewind have two each; The Strip has five; The Long Lag has five. Pressing **`R`** (or Pause → Restart) clears the antenna and starts the level from the beginning. Code: `src/entities/Checkpoint.ts`, `src/systems/session.ts`.
 
 ### The Green Glass mechanics (CH 01, levels 1-4 to 1-8)
 
@@ -157,12 +160,54 @@ Puku introduces each of the three the first time the player meets it, in a
 line of its own — *"That twin drone is armoured. Flip the lane to open it!"* —
 and a line is never played on a level that does not have the mechanic.
 
+### The Chromatic Lag mechanics (CH 03, levels 3-2 to 3-8)
+
+CH 03 is about a picture that **arrives late and in pieces**. It gets three
+mechanics of its own, and all three are built around the same one idea: *the
+drone always goes to where you were a moment ago — drop an echo and it goes to
+the echo instead.*
+
+- **Echo Cache** (`item.echo`): a floating cache of picture. Picking it up
+  leaves a **decoy of the courier** standing where you were, drawn in the
+  lagging pink and teal and semi-transparent. The decoy does not move and
+  cannot be touched; it lasts five seconds and then fades away. Its whole
+  purpose is to be bait. Code: `src/entities/EchoCache.ts`,
+  `src/entities/Echo.ts`, `src/systems/lag.ts`.
+- **Lag Drone** (`enemy.lag`): the drone that follows the **past**. It flies
+  towards where you were 0.6 s ago, not where you are, so it is always a
+  little behind you — keep moving and it never catches up. Drop an echo and
+  the drone goes to the **decoy** instead, which is the trick the channel
+  builds on. It is stompable, like any other drone. Code:
+  `src/entities/enemies/LagDrone.ts`, `src/systems/lag.ts`.
+- **Data Block** (`block.flicker`): a slab of picture that keeps arriving in
+  pieces. On a shared 1.4 s beat it is **solid**, then it **flickers** as a
+  warning, then it is **open** for 0.35 s and you can walk straight through
+  it. Every block in a level shares the beat, so you can see the whole row
+  open at once and time your run. Two rules keep it fair: it **never closes
+  on you** — while you are touching it, it waits for you to step clear — and
+  it always opens again, so it can never lock a level away. Code:
+  `src/entities/DataBlock.ts`, `src/systems/flicker.ts`.
+
+The seven new levels build on each other: **3-2 Echo Cache** teaches the
+cache, **3-3 Delayed Reaction** teaches the drone, **3-4 Broken Frame** teaches
+the block, **3-5 Bait** puts the cache and the drone together (the decoy pulls
+the drone off you), **3-6 Stuttered Door** puts the drone at the doorway,
+**3-7 Hard Mix** is the harder mix of all three, and **3-8 The Long Lag** is
+the finale — the longest run on the channel, three caches, three drones, four
+data blocks and five relay antennas. Every one of them has a coaching tip on
+its level card, a par time and a milestone.
+
+Puku introduces each of the three the first time the player meets it, in a
+line of its own — *"That block is scrambled picture. It flickers open."* — and
+a line is never played on a level that does not have the mechanic.
+
 ### New enemies
 
 - **Glitch Walker** (`enemy.glitch`): flickers cyan and pink as a warning, then blinks two tiles forward, but only onto solid floor. Code: `src/entities/enemies/GlitchWalker.ts`, `src/systems/blink.ts`.
 - **Static Jammer** (`enemy.jammer`): a hovering TV-static drone. Within 5 tiles it **jams your `C` flip** (the HUD shows `C JAMMED`). Stomp it, or flip from outside its ring. Code: `src/entities/enemies/StaticJammer.ts`.
 - **Charger** (`enemy.charger`): the dash-drone of the Green Glass channel. Winds up, then dashes. Code: `src/entities/enemies/Charger.ts`.
 - **Twin Drone** (`enemy.twin`): the armoured drone of the Neon Dusk channel. Solid in its armour band, stompable in the other. Code: `src/entities/enemies/TwinDrone.ts`.
+- **Lag Drone** (`enemy.lag`): the drone of the Chromatic Lag channel. Flies to where you were a moment ago, not where you are. Code: `src/entities/enemies/LagDrone.ts`.
 
 ### Arcade shell and polish
 
@@ -201,7 +246,8 @@ Puku comments on your run in an **advisor popup**: a big hand-drawn portrait of 
 On CH 01 they also **introduce each new mechanic** the first time the player
 meets it: the Signal Cell, the Charger and the Dead Channel Wall each get
 their own line, once per level. CH 02 does the same for the Prism Shard, the
-Twin Drone and the Null Wall. A line is never played on a level that does
+Twin Drone and the Null Wall, and CH 03 for the Echo Cache, the Lag Drone and
+the Data Block. A line is never played on a level that does
 not have the mechanic — the game reads what the level really contains and
 drops any line that talks about something that is not there.
 
@@ -246,7 +292,7 @@ Run `npm run check` before submitting. It verifies the Decodify name, scans `src
 | `npm run dev` | Dev server with hot reload (and the AI proxy) |
 | `npm run check` | Identity check, secret scan, `validate`, `typecheck`, `test`, `build` |
 | `npm run build` | Type-check and build static files into `dist/` |
-| `npm test` | Vitest unit tests (cipher, channel, blink and jam maths, DJ validation and limits, audio map, milestones, level-select layout, solvability, levels) |
+| `npm test` | Vitest unit tests (cipher, channel, blink and jam maths, the Chromatic Lag trail, echo and beat rules, DJ validation and limits, audio map, milestones, level-select layout, solvability, levels) |
 | `npm run validate` | Validate every level JSON: the structural check (rows, legend, spawn, gate spelling) **and** the solvability check (can the goal, every letter and every gate actually be reached?) |
 
 ### The solvability check
@@ -282,12 +328,15 @@ src/
   entities/Glyph.ts, CipherGate.ts, BandBlock.ts, Checkpoint.ts
   entities/SignalCell.ts, DeadWall.ts     the Green Glass cell and wall
   entities/PrismShard.ts, NullWall.ts     the Neon Dusk shard and wall
+  entities/EchoCache.ts, Echo.ts, DataBlock.ts   the Chromatic Lag cache, decoy and block
   entities/enemies/GlitchWalker.ts, StaticJammer.ts, Charger.ts
   entities/enemies/TwinDrone.ts           the Neon Dusk armoured drone
+  entities/enemies/LagDrone.ts            the Chromatic Lag drone
   systems/cipher.ts, channel.ts, session.ts, blink.ts
   systems/overdrive.ts, charger.ts, deadwall.ts   the Green Glass rules
   systems/prism.ts, twin.ts, nullwall.ts          the Neon Dusk rules
-  milestones/milestones.ts      the 21 milestone definitions and their logic
+  systems/lag.ts, flicker.ts              the Chromatic Lag rules
+  milestones/milestones.ts      the 24 milestone definitions and their logic
   solve/grid.ts, reach.ts       the solvability check: the level grid, the flood fill
   solve/movement.ts, rules.ts   the jump model, the reachability rules
   solve/solver.ts               the check itself
@@ -320,6 +369,14 @@ Drone (a wall until you flip, then a target), **2-4 Dead Signal** the Null
 Wall (solid in both lanes, and it kills your flip for four tiles around it),
 and **2-5** to **2-8** put the three together — **2-8 The Strip** is the
 finale, all the way down the strip with five drones and four null walls.
+
+**CH 03 Chromatic Lag** is the channel where the picture arrives late.
+**3-2 Echo Cache** drops a copy of you behind, **3-3 Delayed Reaction** sends
+a drone after where you *were*, and **3-4 Broken Frame** puts a wall in the
+way that opens on a shared beat. **3-5 Bait** is where it clicks: drop an
+echo and the drone chases the decoy instead of you. **3-6** to **3-8** put all
+three together, ending with **3-8 The Long Lag**, the longest run on the
+channel.
 
 Try the finale, **CH 04 · 4-1 Rewind**: spell TAPE, then REWIND, and press
 **`C`** to switch lanes for the teal bridge and back for the pink one. Beat
