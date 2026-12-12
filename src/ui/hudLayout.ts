@@ -13,7 +13,8 @@ import { GAME } from '@/config/game';
  * The widest texts the HUD can draw, measured in the browser:
  *
  *   channel title   "CH 05 · SIGNAL BLACKOUT"  179px  (Share Tech Mono 18px)
- *   level name      "STUTTERED DOOR"             158px  (Orbitron 12px)
+ *   level name      "STUTTERED DOOR"             153px  (Orbitron 12px)
+ *   score           "SCORE 99999"               105px  (Share Tech Mono 22px)
  *   timer           "TIME 59:59.9/59:59"        156px  (Share Tech Mono 20px)
  *   rewinds badge   "X REWIND x12"               111px  (Orbitron 10px + padding)
  *   mute text       "MUTED [M]"                  70px  (Share Tech Mono 18px)
@@ -40,15 +41,41 @@ export const ROW2_MID = 74;
 export const COIN_ICON_X = 30;
 /** Left edge of the coin count. */
 export const COINS_X = 48;
-/** Left edge of the score readout. */
-export const SCORE_X = 112;
+/**
+ * Left edge of the score readout.
+ *
+ * The score sits between the coin count and the timer. A five digit score is
+ * 105px wide ("SCORE 99999"), which is the widest it can get, so the lane it
+ * needs runs from here to 209.
+ */
+export const SCORE_X = 104;
 /**
  * Left edge of the timer.
  *
  * The timer sits right after the score so the longest time it can show still
- * clears the centred channel title.
+ * clears the centred channel title, which starts at 390.
  */
-export const TIMER_X = 190;
+export const TIMER_X = 221;
+
+/**
+ * Width of the widest score readout: "SCORE 99999".
+ *
+ * Measured in the browser at Share Tech Mono 22px.
+ */
+export const SCORE_W = 105;
+/**
+ * Width of the widest timer readout: "TIME 59:59.9/59:59".
+ *
+ * Measured in the browser at Share Tech Mono 20px.
+ */
+export const TIMER_W = 156;
+/**
+ * The clear gap two readouts in the top bar have to keep.
+ *
+ * A score of 99999 is 105px wide and ends at 209, so the timer has to start
+ * at 221 to leave the full 12px between them.
+ */
+export const HUD_GAP = 12;
 
 /** Left edge of the "DECODE" label on the second row. */
 export const DECODE_LABEL_X = 16;
@@ -83,7 +110,7 @@ export const OVERDRIVE_BAR_Y = 69;
  * The centred channel title and level name.
  *
  * The widest title is 179px ("CH 05 · SIGNAL BLACKOUT") and the widest level
- * name 158px ("STUTTERED DOOR"). Both are centred on 480, so the block they
+ * name 153px ("STUTTERED DOOR"). Both are centred on 480, so the block they
  * need runs from 390 to 570.
  */
 export const CENTER_X = GAME.WIDTH / 2;
@@ -135,12 +162,12 @@ export function rewindRect(): Rect {
 
 /** The rectangle the timer needs in the top bar. */
 export function timerRect(): Rect {
-  return { x: TIMER_X, y: TOP_BAR_MID - 10, w: 156, h: 20 };
+  return { x: TIMER_X, y: TOP_BAR_MID - 10, w: TIMER_W, h: 20 };
 }
 
 /** The rectangle the score readout needs in the top bar. */
 export function scoreRect(): Rect {
-  return { x: SCORE_X, y: TOP_BAR_MID - 10, w: 70, h: 20 };
+  return { x: SCORE_X, y: TOP_BAR_MID - 10, w: SCORE_W, h: 20 };
 }
 
 /** The rectangle the overdrive label needs on the second row. */

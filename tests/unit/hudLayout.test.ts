@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { GAME } from '../../src/config/game';
 import {
   BAND_RIGHT,
+  COINS_X,
+  HUD_GAP,
   LIVES_RIGHT,
   MAX_SLOTS,
   MUTE_RIGHT,
@@ -12,9 +14,10 @@ import {
   PAUSE_X,
   REWIND_RIGHT,
   REWIND_W,
+  SCORE_W,
   SLOT_STEP,
   SLOT_W,
-  TIMER_X,
+  TIMER_W,
   TOP_BAR_H,
   centerRect,
   overdriveBarRect,
@@ -36,9 +39,31 @@ import {
  */
 describe('the HUD top bar', () => {
   it('keeps the timer clear of the score', () => {
+    // "SCORE 99999" is 105px and "TIME 59:59.9/59:59" is 156px, both
+    // measured in the browser. The timer used to start at 190, which put it
+    // right on top of the score: "SCORE 950" ended at 198.
     const score = scoreRect();
     const timer = timerRect();
-    expect(score.x + score.w).toBeLessThanOrEqual(timer.x);
+    expect(score.w).toBe(SCORE_W);
+    expect(timer.w).toBe(TIMER_W);
+    expect(score.x + score.w).toBeLessThanOrEqual(timer.x - HUD_GAP);
+  });
+
+  it('keeps the score clear of the coin count', () => {
+    const score = scoreRect();
+    // A three digit coin count ends at 90, with the score starting at 104.
+    expect(COINS_X + 42).toBeLessThanOrEqual(score.x - HUD_GAP);
+  });
+
+  it('leaves a clear gap between the widest score and the longest timer', () => {
+    // The bug this fixes: "SCORE 950" ended at 198 and the timer started at
+    // 190, so the two ran into each other. A score of 99999 is 105px wide.
+    const score = scoreRect();
+    const timer = timerRect();
+    const scoreRight = score.x + SCORE_W;
+    const timerLeft = timer.x;
+    expect(timerLeft - scoreRight).toBeGreaterThanOrEqual(12);
+    expect(timerLeft).toBeGreaterThan(scoreRight);
   });
 
   it('keeps the timer clear of the centred channel title', () => {
