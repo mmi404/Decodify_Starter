@@ -271,7 +271,9 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.groups.enemies, this.level.solids);
     this.physics.add.collider(this.groups.enemies, this.level.oneways);
     this.physics.add.collider(this.groups.enemies, this.groups.platforms);
-    this.physics.add.collider(this.groups.enemies, this.groups.enemies);
+    this.physics.add.collider(this.groups.enemies, this.groups.enemies, undefined, (a, b) =>
+      this.enemiesBlockEachOther(this.bodyOwner(a), this.bodyOwner(b)),
+    );
 
     // Cipher gates are solid until opened (an opened gate disables its body).
     this.physics.add.collider(this.player, this.groups.gates);
@@ -383,6 +385,41 @@ export class GameScene extends Phaser.Scene {
         this.completeLevel();
       });
     }
+  }
+
+  /**
+   * Do these two enemies bump into each other?
+   *
+   * The Tracker is the odd one out: its position is decided entirely by its
+   * brain, and its rule is "crawl to the spot where the courier stopped". A
+   * walker that can shove it would break that rule — the Tracker would be
+   * pushed off the spot the courier stopped at and dragged across the level,
+   * and in a level where a pit follows it could be pushed into the pit, where
+   * the courier can no longer reach it to stomp it.
+   *
+   * So the Tracker neither pushes other enemies nor is pushed by them. It
+   * still collides with the world: it rests on the floor like everything
+   * else.
+   */
+  private enemiesBlockEachOther(
+    a: Phaser.GameObjects.GameObject | null,
+    b: Phaser.GameObjects.GameObject | null,
+  ): boolean {
+    const isTracker = (o: Phaser.GameObjects.GameObject | null) => o instanceof Tracker;
+    return !isTracker(a) && !isTracker(b);
+  }
+
+  /** The game object a physics body belongs to, if it has one. */
+  private bodyOwner(body: unknown): Phaser.GameObjects.GameObject | null {
+    // Phaser hands the process callback the game objects themselves for a
+    // group-vs-group collider, and the bodies for a body-vs-body one.
+    const maybe = body as {
+      gameObject?: Phaser.GameObjects.GameObject;
+      parent?: Phaser.GameObjects.GameObject;
+    };
+    if (maybe.gameObject) return maybe.gameObject;
+    if (body instanceof Phaser.GameObjects.GameObject) return body;
+    return maybe.parent ?? null;
   }
 
   private bindKeys(): void {
