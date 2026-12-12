@@ -1,0 +1,385 @@
+import { describe, expect, it } from 'vitest';
+import {
+  RewindBank,
+  REWIND_LANDING_SPEED,
+  resolveRewind,
+  rewindTarget,
+} from '../../src/systems/spool';
+import { REWINDS_PER_SPOOL as SPOOL_REWIND_COUNT } from '../../src/systems/spool';
+import {
+  TrackerBrain,
+  TRACKER_CRAWL_SPEED,
+  TRACKER_DIVE_SPEED,
+  TRACKER_STILL_SPEED,
+  courierIsStill,
+} from '../../src/systems/tracker';
+import { SignalBridge, bridgeOverlaps, courierStandsOn } from '../../src/systems/bridge';
+import { buildGrid, isGroundInBand, isWallInBand } from '../../src/solve/grid';
+import { computeReachability } from '../../src/solve/reach';
+import { modelFor } from '../../src/solve/movement';
+import { levelFacts } from '../../src/ai/levelFacts';
+import { TAPE } from '../../src/data/djLines';
+import { MILESTONES } from '../../src/milestones/milestones';
+
+/**
+ * The three VHS Rewind mechanics.
+ *
+ * The rules of each mechanic live in `src/systems`, away from Phaser, so
+ * they can be tested here in plain Node. These tests are the promise that
+ * each mechanic behaves the way the levels and Puku's lines say it does.
+ */
+
+/* ---------------------------------------------------------- the rewind spool */
+
+describe('the rewind spool', () => {
+  it('starts empty', () => {
+    const bank = new RewindBank();
+    expect(bank.available).toBe(0);
+    expect(bank.armed).toBe(false);
+  });
+
+  it('banks one rewind per spool', () => {
+    const bank = new RewindBank();
+    bank.add();
+    expect(bank.available).toBe(SPOOL_REWIND_COUNT);
+    expect(bank.armed).toBe(true);
+  });
+
+  it('banks several spools at once', () => {
+    const bank = new RewindBank();
+    bank.add();
+    bank.add();
+    bank.add();
+    expect(bank.available).toBe(3);
+  });
+
+  it('never banks a negative or fractional amount', () => {
+    const bank = new RewindBank();
+    bank.add(-4);
+    expect(bank.available).toBe(0);
+    bank.add(2.7);
+    expect(bank.available).toBe(2);
+    bank.add(Number.NaN);
+    expect(bank.available).toBe(2);
+  });
+
+  it('spends a rewind', () => {
+    const bank = new RewindBank();
+    bank.add();
+    expect(bank.spend()).toBe(true);
+    expect(bank.available).toBe(0);
+  });
+
+  it('refuses to spend when it is empty', () => {
+    const bank = new RewindBank();
+    expect(bank.spend()).toBe(false);
+    expect(bank.available).toBe(0);
+  });
+
+  it('empties on reset', () => {
+    const bank = new RewindBank();
+    bank.add();
+    bank.add();
+    bank.reset();
+    expect(bank.available).toBe(0);
+  });
+
+  it('rewinds to the last antenna', () => {
+    expect(rewindTarget({ x: 320, y: 180 }, { x: 10, y: 20 })).toEqual({ x: 320, y: 180 });
+  });
+
+  it('rewinds to the start when there is no antenna yet', () => {
+    expect(rewindTarget(null, { x: 10, y: 20 })).toEqual({ x: 10, y: 20 });
+  });
+
+  it('lands the courier standing still', () => {
+    expect(REWIND_LANDING_SPEED).toBe(0);
+  });
+
+  it('spends a rewind and moves the courier to the antenna', () => {
+    const bank = new RewindBank();
+    bank.add();
+    const outcome = resolveRewind(bank, { x: 320, y: 180 }, { x: 10, y: 20 });
+    expect(outcome.ok).toBe(true);
+    expect(outcome.x).toBe(320);
+    expect(outcome.y).toBe(180);
+    // The rewind was spent.
+    expect(bank.available).toBe(0);
+  });
+
+  it('does nothing when the bank is empty', () => {
+    const bank = new RewindBank();
+    const outcome = resolveRewind(bank, { x: 320, y: 180 }, { x: 10, y: 20 });
+    expect(outcome.ok).toBe(false);
+    expect(outcome.reason).toBe('empty');
+    // The courier stays where they are.
+    expect(outcome.x).toBe(10);
+    expect(outcome.y).toBe(20);
+  });
+});
+
+/* ------------------------------------------------------------- the tracker */
+
+describe('the tracker', () => {
+  it('counts a courier that is drifting as still', () => {
+    expect(courierIsStill(0, 0)).toBe(true);
+    expect(courierIsStill(TRACKER_STILL_SPEED - 1, 0)).toBe(true);
+  });
+
+  it('counts a courier that is moving as moving', () => {
+    expect(courierIsStill(120, 0)).toBe(false);
+    expect(courierIsStill(0, 200)).toBe(false);
+  });
+
+  it('dives when the courier moves', () => {
+    const brain = new TrackerBrain();
+    const result = brain.update({ x: 200, y: 100, vx: 100, vy: 0 }, { x: 0, y: 100 }, 200);
+    expect(result.mode).toBe('dive');
+    expect(result.vx).toBeGreaterThan(0);
+  });
+
+  it('crawls when the courier stands still', () => {
+    const brain = new TrackerBrain();
+    const result = brain.update({ x: 200, y: 100, vx: 0, vy: 0 }, { x: 0, y: 100 }, 200);
+    expect(result.mode).toBe('crawl');
+    expect(result.vx).toBe(TRACKER_CRAWL_SPEED);
+  });
+
+  it('dives faster than it crawls', () => {
+    expect(TRACKER_DIVE_SPEED).toBeGreaterThan(TRACKER_CRAWL_SPEED);
+  });
+
+  it('crawls towards the courier, not away', () => {
+    const brain = new TrackerBrain();
+    const left = brain.update({ x: 0, y: 100, vx: 0, vy: 0 }, { x: 200, y: 100 }, 200);
+    expect(left.vx).toBeLessThan(0);
+    const right = brain.update({ x: 400, y: 100, vx: 0, vy: 0 }, { x: 200, y: 100 }, 200);
+    expect(right.vx).toBeGreaterThan(0);
+  });
+
+  it('stops crawling when it is over the courier', () => {
+    const brain = new TrackerBrain();
+    const result = brain.update({ x: 200, y: 100, vx: 0, vy: 0 }, { x: 200, y: 100 }, 200);
+    expect(result.vx).toBe(0);
+  });
+
+  it('hugs the floor while it crawls', () => {
+    const brain = new TrackerBrain();
+    // The Tracker is above the floor, so it drops onto it.
+    const falling = brain.update({ x: 200, y: 100, vx: 0, vy: 0 }, { x: 0, y: 50 }, 200);
+    expect(falling.vy).toBeGreaterThan(0);
+    // And it never sinks through it.
+    const sunk = brain.update({ x: 200, y: 100, vx: 0, vy: 0 }, { x: 0, y: 260 }, 200);
+    expect(sunk.vy).toBeLessThan(0);
+  });
+
+  it('does not sit exactly on the courier when it dives', () => {
+    const brain = new TrackerBrain();
+    const result = brain.update({ x: 20, y: 0, vx: 100, vy: 0 }, { x: 0, y: 0 }, 200);
+    // Close by, so it slows right down rather than slamming into them.
+    expect(result.vx).toBeLessThan(TRACKER_DIVE_SPEED);
+    expect(result.vx).toBeGreaterThan(0);
+  });
+
+  it('switches mode as the courier changes', () => {
+    const brain = new TrackerBrain();
+    brain.update({ x: 200, y: 100, vx: 100, vy: 0 }, { x: 0, y: 100 }, 200);
+    expect(brain.current).toBe('dive');
+    brain.update({ x: 200, y: 100, vx: 0, vy: 0 }, { x: 0, y: 100 }, 200);
+    expect(brain.current).toBe('crawl');
+  });
+});
+
+/* ---------------------------------------------------------- the signal bridge */
+
+describe('the signal bridge', () => {
+  it('starts in one lane only', () => {
+    const bridge = new SignalBridge('A');
+    expect(bridge.current).toBe('A');
+    expect(bridge.solidIn('A')).toBe(true);
+    expect(bridge.solidIn('B')).toBe(false);
+  });
+
+  it("retunes to the courier's lane", () => {
+    const bridge = new SignalBridge('A');
+    expect(bridge.retuneTo('B')).toBe(true);
+    expect(bridge.current).toBe('B');
+    expect(bridge.solidIn('B')).toBe(true);
+    expect(bridge.solidIn('A')).toBe(false);
+  });
+
+  it('reports when it did not change, so the sound plays once', () => {
+    const bridge = new SignalBridge('A');
+    expect(bridge.retuneTo('A')).toBe(false);
+    expect(bridge.retuneCount).toBe(0);
+    expect(bridge.retuneTo('B')).toBe(true);
+    expect(bridge.retuneCount).toBe(1);
+    expect(bridge.retuneTo('B')).toBe(false);
+    expect(bridge.retuneCount).toBe(1);
+  });
+
+  it('forgets its retunes on reset', () => {
+    const bridge = new SignalBridge('A');
+    bridge.retuneTo('B');
+    bridge.reset('A');
+    expect(bridge.current).toBe('A');
+    expect(bridge.retuneCount).toBe(0);
+  });
+
+  it('overlaps a body that is on it', () => {
+    const bridge = { x: 100, y: 100, w: 32, h: 32 };
+    const body = { x: 110, y: 90, w: 20, h: 20 };
+    expect(bridgeOverlaps(bridge, body)).toBe(true);
+  });
+
+  it('does not overlap a body that is beside it', () => {
+    const bridge = { x: 100, y: 100, w: 32, h: 32 };
+    const body = { x: 140, y: 90, w: 20, h: 20 };
+    expect(bridgeOverlaps(bridge, body)).toBe(false);
+  });
+
+  it('counts a courier standing on it as standing on it', () => {
+    const bridge = { x: 100, y: 100, w: 32, h: 32 };
+    // The courier's feet are on the bridge's top edge.
+    const body = { x: 110, y: 80, w: 20, h: 20 };
+    expect(courierStandsOn(bridge, body)).toBe(true);
+  });
+
+  it('does not count a courier brushing past its side as standing on it', () => {
+    const bridge = { x: 100, y: 100, w: 32, h: 32 };
+    // Same height, but to the side of the bridge.
+    const body = { x: 140, y: 80, w: 20, h: 20 };
+    expect(courierStandsOn(bridge, body)).toBe(false);
+  });
+
+  it('does not count a courier falling past it as standing on it', () => {
+    const bridge = { x: 100, y: 100, w: 32, h: 32 };
+    // The courier is well below the bridge's top edge.
+    const body = { x: 110, y: 200, w: 20, h: 20 };
+    expect(courierStandsOn(bridge, body)).toBe(false);
+  });
+});
+
+/* -------------------------------------------------- the solver knows them */
+
+describe('the solvability check knows the VHS Rewind mechanics', () => {
+  /** A small flat level with a floor and a goal, used as a blank canvas. */
+  function blankLevel(): {
+    id: string;
+    world: number;
+    name: string;
+    playerStart: { x: number; y: number };
+    legend: Record<string, 'solid' | 'oneway' | 'spike' | 'spring'>;
+    map: string[];
+    objects?: Array<Record<string, unknown> & { type: string; x: number; y: number }>;
+  } {
+    return {
+      id: 'test-4',
+      world: 4,
+      name: 'Test',
+      playerStart: { x: 1, y: 8 },
+      legend: { '#': 'solid', '=': 'oneway' },
+      map: [
+        '..........',
+        '..........',
+        '..........',
+        '..........',
+        '..........',
+        '..........',
+        '..........',
+        '..........',
+        '..........',
+        '##########',
+      ],
+      objects: [{ type: 'goal', x: 8, y: 8 }],
+    };
+  }
+
+  it('reads a spool, a tracker and a bridge out of the level', () => {
+    const level = blankLevel();
+    level.objects = [
+      { type: 'goal', x: 8, y: 8 },
+      { type: 'item.spool', x: 3, y: 7 },
+      { type: 'enemy.tracker', x: 5, y: 8 },
+      { type: 'block.bridge', x: 6, y: 8, w: 2, h: 1 },
+    ];
+    const grid = buildGrid(level);
+    expect(grid.spools).toHaveLength(1);
+    expect(grid.trackers).toHaveLength(1);
+    expect(grid.bridges).toHaveLength(1);
+    expect(grid.bridges[0]!.w).toBe(2);
+  });
+
+  it('treats a bridge as a wall in the lane it is not tuned to', () => {
+    const level = blankLevel();
+    level.objects = [
+      { type: 'goal', x: 8, y: 8 },
+      { type: 'block.bridge', x: 5, y: 8, w: 1, h: 1, band: 'A' },
+    ];
+    const grid = buildGrid(level);
+    // A bridge in lane A is solid in lane A...
+    expect(isWallInBand(grid, 5, 8, 'A')).toBe(false);
+    expect(isGroundInBand(grid, 5, 8, 'A')).toBe(true);
+    // ...and a hole in lane B.
+    expect(isWallInBand(grid, 5, 8, 'B')).toBe(true);
+    expect(isGroundInBand(grid, 5, 8, 'B')).toBe(false);
+  });
+
+  it('does not treat a tracker as a wall', () => {
+    const level = blankLevel();
+    level.objects = [
+      { type: 'goal', x: 8, y: 8 },
+      { type: 'enemy.tracker', x: 5, y: 8 },
+    ];
+    const grid = buildGrid(level);
+    expect(isWallInBand(grid, 5, 8, 'A')).toBe(false);
+  });
+
+  it('lets the courier walk over a spool', () => {
+    const level = blankLevel();
+    level.objects = [
+      { type: 'goal', x: 8, y: 8 },
+      { type: 'item.spool', x: 5, y: 7 },
+    ];
+    const grid = buildGrid(level);
+    const model = modelFor(grid.tileSize);
+    const reach = computeReachability(grid, level.playerStart, model);
+    expect(reach.tiles.has('8,8')).toBe(true);
+  });
+
+  it('knows the three mechanics from the level facts', () => {
+    const level = blankLevel();
+    level.objects = [
+      { type: 'goal', x: 8, y: 8 },
+      { type: 'item.spool', x: 3, y: 7 },
+      { type: 'enemy.tracker', x: 5, y: 8 },
+      { type: 'block.bridge', x: 6, y: 8, w: 1, h: 1 },
+    ];
+    const facts = levelFacts(level);
+    expect(facts.mechanics).toContain('rewind spool');
+    expect(facts.mechanics).toContain('tracker');
+    expect(facts.mechanics).toContain('signal bridge');
+  });
+});
+
+/* ------------------------------------------------------- Puku and milestones */
+
+describe('the VHS Rewind lines and milestones', () => {
+  it('has a tape for each new mechanic, all within 60 characters', () => {
+    for (const kind of ['spool_intro', 'tracker_intro', 'bridge_intro'] as const) {
+      const lines = TAPE[kind];
+      expect(lines.length).toBeGreaterThanOrEqual(12);
+      for (const line of lines) {
+        expect(line.length).toBeLessThanOrEqual(60);
+      }
+    }
+  });
+
+  it('has a milestone for each new mechanic', () => {
+    const metrics = MILESTONES.map((milestone) => milestone.metric);
+    expect(metrics).toContain('spoolsCollected');
+    expect(metrics).toContain('rewindsUsed');
+    expect(metrics).toContain('trackersStomped');
+    expect(metrics).toContain('bridgesCrossed');
+  });
+});

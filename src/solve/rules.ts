@@ -400,7 +400,13 @@ registerRule({
  */
 registerRule({
   name: 'passable',
-  appliesTo: ['enemy.walker', 'enemy.glitch', 'enemy.jammer', 'enemy.charger', 'npc.keeper'],
+  appliesTo: [
+    'enemy.walker',
+    'enemy.glitch',
+    'enemy.jammer',
+    'enemy.charger',
+    'npc.keeper',
+  ],
   check() {
     return [];
   },
@@ -593,6 +599,93 @@ registerRule({
         objectIndex: block.index,
         message:
           `the data block at ${block.x},${block.y} cannot be climbed or passed, ` +
+          'so it seals the level off',
+      });
+    }
+    return problems;
+  },
+});
+
+/**
+ * A Rewind Spool must be reachable.
+ *
+ * The spool is the courier's way back to the last antenna. A spool the
+ * courier can never touch is a pickup that is not there, so it is an error
+ * in a level that has one: the level meant to give the player a rewind and
+ * did not.
+ */
+registerRule({
+  name: 'spool',
+  appliesTo: ['item.spool'],
+  check({ grid, reachable, air }) {
+    const problems: ReachProblem[] = [];
+    for (const spool of grid.spools) {
+      const x = Math.floor(spool.x);
+      const y = Math.floor(spool.y);
+      if (canTouch(reachable, air, x, y)) continue;
+      problems.push({
+        rule: 'spool',
+        objectIndex: spool.index,
+        message: `the rewind spool at ${spool.x},${spool.y} cannot be reached`,
+      });
+    }
+    return problems;
+  },
+});
+
+/**
+ * A Tracker must be reachable.
+ *
+ * The Tracker is stompable like any other enemy, so it never blocks the path.
+ * But a Tracker nobody can reach is dead weight, and in a level built around
+ * the Tracker's dive-and-crawl rule it means the puzzle has no answer. So an
+ * unreachable Tracker is an error.
+ */
+registerRule({
+  name: 'tracker',
+  appliesTo: ['enemy.tracker'],
+  check({ grid, reachable, air }) {
+    const problems: ReachProblem[] = [];
+    for (const tracker of grid.trackers) {
+      const x = Math.floor(tracker.x);
+      const y = Math.floor(tracker.y);
+      if (canTouch(reachable, air, x, y)) continue;
+      problems.push({
+        rule: 'tracker',
+        objectIndex: tracker.index,
+        message: `the tracker at ${tracker.x},${tracker.y} cannot be reached`,
+      });
+    }
+    return problems;
+  },
+});
+
+/**
+ * A Signal Bridge must be passable.
+ *
+ * The bridge is solid in one lane and a hole in the other, and the courier
+ * can flip lanes, so the bridge is never a wall for good. What the search
+ * cannot see is a bridge that has nowhere to go: a bridge that is the only
+ * floor under a ledge the courier has to reach, with nothing around it.
+ * The check asks for ground beside or above it, and reports the bridge when
+ * there is not.
+ */
+registerRule({
+  name: 'bridge',
+  appliesTo: ['block.bridge'],
+  check({ grid, reachable, air }) {
+    const problems: ReachProblem[] = [];
+    for (const bridge of grid.bridges) {
+      // The top of the bridge: the courier can land there while it is solid.
+      const overTop = canTouch(reachable, air, bridge.x, bridge.y - 1);
+      // The floor beside it: the courier can walk past it.
+      const alongSide = canTouch(reachable, air, bridge.x + bridge.w, bridge.y + bridge.h);
+      if (overTop || alongSide) continue;
+      problems.push({
+        rule: 'bridge',
+        objectIndex: bridge.index,
+        message:
+          `the signal bridge at ${bridge.x},${bridge.y} cannot be climbed or passed, ` +
           'so it seals the level off',
       });
     }

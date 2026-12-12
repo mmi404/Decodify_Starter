@@ -236,6 +236,51 @@ export interface FlickerBlockSpot {
   h: number;
 }
 
+/**
+ * A Rewind Spool: the pickup that banks a rewind.
+ *
+ * The spool is a gift: it gives the courier a way back to the last antenna.
+ * It never blocks a path, so the only thing the check has to know is where it
+ * is, for the "the spool must be reachable" rule.
+ */
+export interface RewindSpoolSpot {
+  index: number;
+  /** The tile the spool is in. */
+  x: number;
+  y: number;
+}
+
+/**
+ * A Tracker: the enemy that dives while the courier moves.
+ *
+ * The Tracker is stompable like any other enemy, so it never blocks the path.
+ */
+export interface TrackerSpot {
+  index: number;
+  /** The tile the Tracker is in. */
+  x: number;
+  y: number;
+}
+
+/**
+ * A Signal Bridge: a stretch of tape that is solid in one lane only.
+ *
+ * The bridge retunes to the courier's lane when they cross it, so the courier
+ * can always make it solid by being in the right lane. The lane the courier
+ * is in can always be changed (the `C` flip), so a bridge never makes a
+ * level impossible: it is ground in one lane and a hole in the other.
+ */
+export interface SignalBridgeSpot {
+  index: number;
+  /** The top-left corner, in tiles. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** The lane the bridge starts on. */
+  band: Band;
+}
+
 /** The grid plus the objects, ready to reason about. */
 export interface LevelGrid {
   def: LevelDef;
@@ -292,6 +337,14 @@ export interface LevelGrid {
   flickerBlocks: FlickerBlockSpot[];
   /** The Data Block covering `(x, y)`, if any. */
   flickerBlockAt(x: number, y: number): FlickerBlockSpot | undefined;
+  /** The Rewind Spools of the level. */
+  spools: RewindSpoolSpot[];
+  /** The Trackers of the level. */
+  trackers: TrackerSpot[];
+  /** The Signal Bridges of the level. */
+  bridges: SignalBridgeSpot[];
+  /** The Signal Bridge covering `(x, y)`, if any. */
+  bridgeAt(x: number, y: number): SignalBridgeSpot | undefined;
   /** The objects of the level. */
   objects: LevelObject[];
   /** The objects of one type. */
@@ -501,6 +554,47 @@ export function buildGrid(def: LevelDef): LevelGrid {
         x >= block.x && x < block.x + block.w && y >= block.y && y < block.y + block.h,
     );
 
+  // The Rewind Spools, in tiles.
+  const spools: RewindSpoolSpot[] = objects
+    .filter((object) => object.type === 'item.spool')
+    .map((object) => ({
+      index: object.index,
+      x: object.x,
+      y: object.y,
+    }));
+
+  // The Trackers, in tiles.
+  const trackers: TrackerSpot[] = objects
+    .filter((object) => object.type === 'enemy.tracker')
+    .map((object) => ({
+      index: object.index,
+      x: object.x,
+      y: object.y,
+    }));
+
+  // The Signal Bridges, in tiles.
+  const bridges: SignalBridgeSpot[] = objects
+    .filter((object) => object.type === 'block.bridge')
+    .map((object) => {
+      const raw = object.spec;
+      const w = typeof raw.w === 'number' ? raw.w : 1;
+      const h = typeof raw.h === 'number' ? raw.h : 1;
+      return {
+        index: object.index,
+        x: object.x,
+        y: object.y,
+        w,
+        h,
+        band: raw.band === 'B' ? 'B' : 'A',
+      };
+    });
+
+  const bridgeAt = (x: number, y: number): SignalBridgeSpot | undefined =>
+    bridges.find(
+      (bridge) =>
+        x >= bridge.x && x < bridge.x + bridge.w && y >= bridge.y && y < bridge.y + bridge.h,
+    );
+
   const grid: LevelGrid = {
     def,
     width,
@@ -527,6 +621,10 @@ export function buildGrid(def: LevelDef): LevelGrid {
     lagDrones,
     flickerBlocks,
     flickerBlockAt,
+    spools,
+    trackers,
+    bridges,
+    bridgeAt,
     objects,
     objectsOfType: (type) => objects.filter((object) => object.type === type),
     tileSize,
@@ -602,7 +700,12 @@ export function isWallInBand(grid: LevelGrid, x: number, y: number, band: Band):
   // is a real path. Treating it as a wall would make the check accuse levels
   // that a player can finish.
   const block = grid.bandBlockAt(x, y);
-  return block !== undefined && block.band === band;
+  if (block !== undefined && block.band === band) return true;
+  // A Signal Bridge is a wall in the lane it is NOT tuned to, and floor in
+  // the lane it is. The courier can flip lanes at will, so the search tries
+  // both bands and finds the lane where the bridge is solid.
+  const bridge = grid.bridgeAt(x, y);
+  return bridge !== undefined && bridge.band !== band;
 }
 
 /**
@@ -647,6 +750,10 @@ export function isGroundInBand(grid: LevelGrid, x: number, y: number, band: Band
   // A Data Block is ground: the courier stands on it while it is solid, and
   // walks through where it has opened. It is never a wall.
   if (grid.flickerBlockAt(x, y)) return true;
+  // A Signal Bridge is ground in the lane it is tuned to, and a hole in the
+  // other. The courier can flip to the lane where it is solid.
+  const bridge = grid.bridgeAt(x, y);
+  if (bridge !== undefined) return bridge.band === band;
   if (behaviourOf(grid.kindAt(x, y))?.stands === true) return true;
   // A Twin Drone is never ground: its shell is armour, not a ledge, and the
   // player has to flip past it rather than stand on it.

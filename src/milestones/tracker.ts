@@ -33,6 +33,10 @@ const levelRun = {
   echoes: 0,
   lags: 0,
   flickers: 0,
+  spools: 0,
+  rewinds: 0,
+  trackers: 0,
+  bridges: 0,
 };
 
 /**
@@ -85,6 +89,10 @@ function onLevelStarted(): void {
   levelRun.echoes = 0;
   levelRun.lags = 0;
   levelRun.flickers = 0;
+  levelRun.spools = 0;
+  levelRun.rewinds = 0;
+  levelRun.trackers = 0;
+  levelRun.bridges = 0;
 }
 
 function onStomp(payload: { kind?: string }): void {
@@ -95,6 +103,8 @@ function onStomp(payload: { kind?: string }): void {
   if (payload?.kind === 'twin') levelRun.twins += 1;
   // And so does the Lag Drone.
   if (payload?.kind === 'lag') levelRun.lags += 1;
+  // And so does the Tracker.
+  if (payload?.kind === 'tracker') levelRun.trackers += 1;
 }
 
 function onGateOpened(): void {
@@ -128,6 +138,21 @@ function onEchoCollected(): void {
 /** A Data Block opened, and the courier got through it. */
 function onFlickerOpened(): void {
   levelRun.flickers += 1;
+}
+
+/** A Rewind Spool was picked up. */
+function onSpoolCollected(): void {
+  levelRun.spools += 1;
+}
+
+/** A rewind was spent. */
+function onRewindUsed(): void {
+  levelRun.rewinds += 1;
+}
+
+/** A Signal Bridge was crossed and retuned. */
+function onBridgeRetuned(): void {
+  levelRun.bridges += 1;
 }
 
 /**
@@ -164,6 +189,10 @@ function onLevelComplete(payload: {
     echoes: levelRun.echoes,
     lags: levelRun.lags,
     flickers: levelRun.flickers,
+    spools: levelRun.spools,
+    rewinds: levelRun.rewinds,
+    trackers: levelRun.trackers,
+    bridges: levelRun.bridges,
     beatPar,
   });
 
@@ -184,6 +213,9 @@ export function initMilestones(): void {
   bus.on('nullwall:near', () => onNullWallNear());
   bus.on('echo:collected', () => onEchoCollected());
   bus.on('flicker:opened', () => onFlickerOpened());
+  bus.on('spool:collected', () => onSpoolCollected());
+  bus.on('rewind:used', () => onRewindUsed());
+  bus.on('bridge:retuned', () => onBridgeRetuned());
   bus.on('level:complete', (payload) => {
     try {
       onLevelComplete(payload);
@@ -207,4 +239,8 @@ export function resetMilestoneTracker(): void {
   levelRun.echoes = 0;
   levelRun.lags = 0;
   levelRun.flickers = 0;
+  levelRun.spools = 0;
+  levelRun.rewinds = 0;
+  levelRun.trackers = 0;
+  levelRun.bridges = 0;
 }

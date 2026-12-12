@@ -21,6 +21,8 @@ import type { Npc } from '@/entities/Npc';
 import type { NullWall } from '@/entities/NullWall';
 import type { Player } from '@/entities/Player';
 import type { PrismShard } from '@/entities/PrismShard';
+import type { RewindSpool } from '@/entities/RewindSpool';
+import type { SignalBridge } from '@/entities/SignalBridge';
 import type { SignalCell } from '@/entities/SignalCell';
 import type { Spring } from '@/entities/Spring';
 import type { DeadWall } from '@/entities/DeadWall';
@@ -30,6 +32,8 @@ import { TwinDrone } from '@/entities/enemies/TwinDrone';
 import { channel, jamStrength } from '@/systems/channel';
 import { echoField, lagTrail, resetLagState } from '@/systems/lagState';
 import { nullJamStrength } from '@/systems/nullwall';
+import { RewindBank, resolveRewind, REWIND_LANDING_SPEED } from '@/systems/spool';
+import { courierStandsOn } from '@/systems/bridge';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
@@ -65,6 +69,10 @@ export interface WorldGroups {
   echoes: Phaser.Physics.Arcade.Group;
   /** The Data Blocks: blockers that flicker between solid and open. */
   flickerBlocks: Phaser.Physics.Arcade.StaticGroup;
+  /** The Rewind Spools: pickups that bank a rewind. */
+  spools: Phaser.Physics.Arcade.Group;
+  /** The Signal Bridges: blockers that are solid in one lane only. */
+  bridges: Phaser.Physics.Arcade.StaticGroup;
 }
 
 interface GameSceneData {
@@ -83,6 +91,15 @@ export class GameScene extends Phaser.Scene {
   level!: LevelManager;
   player!: Player;
   levelDef!: LevelDef;
+
+  /**
+   * The rewinds the courier is carrying.
+   *
+   * A spool banks one, and pressing `X` spends one to snap back to the last
+   * relay antenna. The bank lives in the scene, so a death and a respawn
+   * start the courier with an empty bank again.
+   */
+  readonly rewinds = new RewindBank();
 
   private finished = false;
   private dying = false;
@@ -119,6 +136,8 @@ export class GameScene extends Phaser.Scene {
     channel.reset();
     // A new attempt starts without an overdrive.
     overdrive.reset();
+    // And without a banked rewind: a spool has to be picked up again.
+    this.rewinds.reset();
     session.enterLevel(def.id);
 
     // Respawn from a relay antenna: restore letters BEFORE the level is built
@@ -157,6 +176,8 @@ export class GameScene extends Phaser.Scene {
       twinShells: this.physics.add.staticGroup(),
       echoes: this.physics.add.group({ allowGravity: false }),
       flickerBlocks: this.physics.add.staticGroup(),
+      spools: this.physics.add.group({ allowGravity: false }),
+      bridges: this.physics.add.staticGroup(),
     };
 
     this.level = new LevelManager(this, def);
@@ -219,6 +240,7 @@ export class GameScene extends Phaser.Scene {
     this.updateOverdrive(time);
     this.updateLag(time);
     this.updateFlickers(time);
+    this.updateBridges();
     if (time - this.lastTileReport > 250) {
       this.lastTileReport = time;
       setPlayerTile(this.player.x / GAME.TILE_SIZE, this.player.y / GAME.TILE_SIZE);
@@ -288,6 +310,24 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.player, this.groups.flickerBlocks);
     this.physics.add.collider(this.groups.enemies, this.groups.flickerBlocks);
 
+    // The Signal Bridge is solid in the lane it is tuned to. It retunes to
+    // the courier's lane when they stand on it, so the bridge always stays
+    // solid behind them.
+    //
+    // While the courier is standing on a bridge it is solid for them whatever
+    // the lane says. The retune happens on the next frame, and the bridge must
+    // not vanish under the courier's feet in between.
+    const bridgeIsSolid = (_mover: unknown, block: unknown) => {
+      const bridge = (block as Phaser.GameObjects.Rectangle).getData('owner') as
+        | SignalBridge
+        | undefined;
+      if (!bridge) return false;
+      if (bridge.solidIn(channel.band)) return true;
+      return courierStandsOn(bridge.rect, this.playerRect());
+    };
+    this.physics.add.collider(this.player, this.groups.bridges, undefined, bridgeIsSolid);
+    this.physics.add.collider(this.groups.enemies, this.groups.bridges, undefined, bridgeIsSolid);
+
     this.physics.add.overlap(this.player, this.groups.coins, (_p, object) => {
       this.handleCoin(object as Coin);
     });
@@ -332,6 +372,11 @@ export class GameScene extends Phaser.Scene {
       this.handleEchoCache(object as EchoCache);
     });
 
+    // The Rewind Spool: picking it up banks a rewind.
+    this.physics.add.overlap(this.player, this.groups.spools, (_p, object) => {
+      this.handleSpool(object as RewindSpool);
+    });
+
     if (this.level.goal) {
       this.physics.add.overlap(this.player, this.level.goal, () => {
         this.completeLevel();
@@ -348,6 +393,7 @@ export class GameScene extends Phaser.Scene {
       this.scene.restart({ levelId: this.levelDef.id });
     });
     this.input.keyboard?.on('keydown-C', () => this.flipChannel());
+    this.input.keyboard?.on('keydown-X', () => this.doRewind());
     this.input.keyboard?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
       this.tuning.toggle();
@@ -611,8 +657,112 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /* ------------------------------------------------------------- state */
+  /* ---------------------------------------------------------- VHS Rewind */
 
+  /**
+   * The Rewind Spool was picked up: bank a rewind.
+   *
+   * Picking it up does nothing on its own. It puts one rewind in the
+   * courier's pocket, and pressing `X` spends it.
+   */
+  private handleSpool(spool: RewindSpool): void {
+    if (!spool.canCollect()) return;
+    spool.collect();
+    this.rewinds.add();
+    bus.emit('rewinds:changed', { count: this.rewinds.available });
+    playSfx('sfx_spool', 0.5);
+    this.burst(spool.x, spool.y, 0xe8e2d0, 10);
+    this.floatText(spool.x, spool.y - 20, 'REWIND READY', '#e8e2d0');
+    bus.emit('spool:collected', { x: spool.x, y: spool.y });
+  }
+
+  /**
+   * Spend a rewind: snap back to the last relay antenna.
+   *
+   * The courier arrives standing still, so a rewind never flings them out of
+   * the antenna. With no spool in the pocket the key does nothing, and the
+   * game says so.
+   */
+  private doRewind(): void {
+    if (this.finished || this.dying || this.player.dead) return;
+
+    const spawn = this.level.tileToWorld(this.levelDef.playerStart.x, this.levelDef.playerStart.y);
+    const cp = session.checkpoint?.levelId === this.levelDef.id ? session.checkpoint : null;
+    const checkpoint = cp ? this.level.tileToWorld(cp.x, cp.y) : null;
+
+    const result = resolveRewind(this.rewinds, checkpoint, spawn);
+    if (!result.ok) {
+      playSfx('sfx_denied', 0.3);
+      this.floatText(this.player.x, this.player.y - 36, 'NO REWIND', '#ff6b6b');
+      bus.emit('rewind:empty', { x: this.player.x, y: this.player.y });
+      return;
+    }
+
+    bus.emit('rewinds:changed', { count: this.rewinds.available });
+    // A rewind is a cut: no inertia, no knockback, no camera lurch.
+    this.player.body.setVelocity(REWIND_LANDING_SPEED, REWIND_LANDING_SPEED);
+    this.player.x = result.x;
+    this.player.y = result.y;
+    this.player.blinkUntil = this.time.now + 500;
+    this.cameras.main.flash(140, 232, 226, 208, false);
+    playSfx('sfx_spool', 0.55);
+    this.burst(result.x, result.y - 16, 0xe8e2d0, 14);
+    this.floatText(result.x, result.y - 44, 'REWIND', '#e8e2d0');
+    bus.emit('rewind:used', { x: result.x, y: result.y });
+  }
+
+  /**
+   * Retune the Signal Bridges the courier is standing on.
+   *
+   * A bridge is solid in one lane. When the courier stands on it, it retunes
+   * to their lane and stays solid behind them: a bridge you set by crossing
+   * it. The retune is instant and audible, so the change is never a surprise.
+   */
+  private updateBridges(): void {
+    const playerRect = this.playerRect();
+    for (const child of this.groups.bridges.getChildren()) {
+      const bridge = (child as Phaser.GameObjects.Rectangle).getData('owner') as
+        | SignalBridge
+        | undefined;
+      if (!bridge) continue;
+      if (!courierStandsOn(bridge.rect, playerRect)) continue;
+      this.retuneBridge(bridge);
+    }
+  }
+
+  /**
+   * Retune the one bridge the courier is standing on, if any.
+   *
+   * Used the moment the courier flips lane: the bridge they are on has to
+   * follow them into the new lane, or they would fall through it.
+   */
+  private retuneBridgeUnderfoot(): void {
+    const playerRect = this.playerRect();
+    for (const child of this.groups.bridges.getChildren()) {
+      const bridge = (child as Phaser.GameObjects.Rectangle).getData('owner') as
+        | SignalBridge
+        | undefined;
+      if (!bridge) continue;
+      if (!courierStandsOn(bridge.rect, playerRect)) continue;
+      this.retuneBridge(bridge);
+    }
+  }
+
+  /**
+   * Retune one bridge to the courier's lane, with the sound and the spark.
+   *
+   * The bridge only ever retunes to the lane the courier is already in, so it
+   * never appears inside them.
+   */
+  private retuneBridge(bridge: SignalBridge): void {
+    if (!bridge.retuneTo(channel.band)) return;
+    const color = BAND_COLOR[channel.band];
+    playSfx('sfx_bridge', 0.45);
+    this.burst(bridge.center.x, bridge.rect.y + 4, color, 8);
+    bus.emit('bridge:retuned', { x: bridge.center.x, y: bridge.center.y, band: channel.band });
+  }
+
+  /* ------------------------------------------------------------- state */
   private killPlayer(cause: DeathCause): void {
     if (this.dying || this.finished) return;
     this.dying = true;
@@ -745,16 +895,26 @@ export class GameScene extends Phaser.Scene {
   }
 
 
-  private flipChannel(): void {
-    if (this.finished || this.dying || this.player.dead) return;
-
+  /**
+   * The courier's body as a plain rectangle.
+   *
+   * The body is trimmed by a pixel on each side so that a courier standing
+   * exactly on a tile edge does not count as overlapping it.
+   */
+  private playerRect(): { x: number; y: number; w: number; h: number } {
     const body = this.player.body;
-    const playerRect = {
+    return {
       x: body.left + 1,
       y: body.top + 1,
       w: Math.max(0, body.width - 2),
       h: Math.max(0, body.height - 2),
     };
+  }
+
+  private flipChannel(): void {
+    if (this.finished || this.dying || this.player.dead) return;
+
+    const playerRect = this.playerRect();
     const blocks = this.groups.bands
       .getChildren()
       .map((child) => child as BandBlock)
@@ -763,6 +923,9 @@ export class GameScene extends Phaser.Scene {
     const result = channel.tryFlip(playerRect, blocks);
     if (result.ok) {
       this.applyBand(false);
+      // A bridge the courier is standing on follows them into the new lane
+      // straight away, so flipping on a bridge never drops them through it.
+      this.retuneBridgeUnderfoot();
       bus.emit('channel:changed', { band: channel.band, jammed: channel.jammed });
       const color = BAND_COLOR[result.band];
       this.cameras.main.flash(80, (color >> 16) & 0xff, (color >> 8) & 0xff, color & 0xff, false);

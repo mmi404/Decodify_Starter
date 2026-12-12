@@ -37,6 +37,14 @@ export interface BestEntry {
   lags?: number;
   /** How many Data Blocks the courier got through in that run. */
   flickers?: number;
+  /** How many Rewind Spools were picked up in that run. */
+  spools?: number;
+  /** How many rewinds were spent in that run. */
+  rewinds?: number;
+  /** How many Trackers were stomped in that run. */
+  trackers?: number;
+  /** How many Signal Bridges were crossed in that run. */
+  bridges?: number;
   /** True when the run beat the par time. */
   beatPar?: boolean;
 }
@@ -255,6 +263,16 @@ export class SaveManager {
     if (twins > 0) next.twins = twins;
     const nulls = Math.max(previous?.nulls ?? 0, entry.nulls ?? 0);
     if (nulls > 0) next.nulls = nulls;
+    const flickers = Math.max(previous?.flickers ?? 0, entry.flickers ?? 0);
+    if (flickers > 0) next.flickers = flickers;
+    const spools = Math.max(previous?.spools ?? 0, entry.spools ?? 0);
+    if (spools > 0) next.spools = spools;
+    const rewinds = Math.max(previous?.rewinds ?? 0, entry.rewinds ?? 0);
+    if (rewinds > 0) next.rewinds = rewinds;
+    const trackers = Math.max(previous?.trackers ?? 0, entry.trackers ?? 0);
+    if (trackers > 0) next.trackers = trackers;
+    const bridges = Math.max(previous?.bridges ?? 0, entry.bridges ?? 0);
+    if (bridges > 0) next.bridges = bridges;
 
     this.data.best[levelId] = next;
     this.persist();

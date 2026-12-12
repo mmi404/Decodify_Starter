@@ -178,6 +178,20 @@ export interface GameEvents {
   'lag:echoed': { x: number; y: number };
   /** A Data Block opened on the beat. */
   'flicker:opened': { x: number; y: number };
+
+  /* ---- VHS Rewind additions (the three new mechanics) ---- */
+  /** The courier picked up a Rewind Spool and banked a rewind. */
+  'spool:collected': { x: number; y: number };
+  /** The courier spent a rewind and snapped back to the antenna. */
+  'rewind:used': { x: number; y: number };
+  /** The courier pressed the rewind key with no spool to spend. */
+  'rewind:empty': { x: number; y: number };
+  /** The Tracker is close to the courier. */
+  'tracker:near': { x: number; y: number };
+  /** A Signal Bridge retuned to the courier's lane. */
+  'bridge:retuned': { x: number; y: number; band: Band };
+  /** How many rewinds the courier has banked. */
+  'rewinds:changed': { count: number };
 }
 
 /** Result handed to the ResultScene. */

@@ -41,6 +41,8 @@ export class HudScene extends Phaser.Scene {
   private wordLabel?: Phaser.GameObjects.Text;
   private wordSlots: Phaser.GameObjects.Text[] = [];
   private bandText?: Phaser.GameObjects.Text;
+  /** The rewinds the courier has banked. Shown only when there is one. */
+  private rewindText?: Phaser.GameObjects.Text;
   /** The overdrive meter: a bar that drains while the cell's charge lasts. */
   private chargeBar?: Phaser.GameObjects.Graphics;
   private chargeLabel?: Phaser.GameObjects.Text;
@@ -117,6 +119,20 @@ export class HudScene extends Phaser.Scene {
       .setDepth(DEPTH.hud);
     this.lastTenths = -1;
     this.lastOverPar = undefined;
+
+    // The rewind counter. It only appears once the courier has banked a
+    // rewind, so the HUD stays clean on the levels without a spool.
+    this.rewindText = this.add
+      .text(340, 28, '', {
+        fontFamily: GAME.PIXEL,
+        fontSize: '10px',
+        color: '#e8e2d0',
+        backgroundColor: '#0b0716cc',
+        padding: { x: 8, y: 5 },
+      })
+      .setOrigin(0, 0.5)
+      .setDepth(DEPTH.hud)
+      .setVisible(false);
 
     this.add
       .text(GAME.WIDTH / 2, 8, `${ch.number} · ${ch.name}`, {
@@ -223,6 +239,7 @@ export class HudScene extends Phaser.Scene {
       bus.on('glyphs:changed', () => this.refreshWord()),
       bus.on('gate:opened', ({ word }) => this.advanceWord(word)),
       bus.on('channel:changed', ({ band, jammed }) => this.refreshBand(band, jammed)),
+      bus.on('rewinds:changed', ({ count }) => this.refreshRewinds(count)),
       bus.on('radio:line', (line) => this.showAdvisor(line)),
       // M stops the speech and sends Puku on his way.
       bus.on('audio:muted', ({ muted }) => {
@@ -377,8 +394,26 @@ export class HudScene extends Phaser.Scene {
     this.buildWordSlots();
   }
 
-  /* -------------------------------------------------------------- band */
+  /* ------------------------------------------------------------ rewinds */
 
+  /**
+   * Show how many rewinds the courier has banked.
+   *
+   * The counter is hidden when the count is zero, so the HUD stays clean on
+   * the levels that have no spool.
+   */
+  private refreshRewinds(count: number): void {
+    const label = this.rewindText;
+    if (!label) return;
+    if (count <= 0) {
+      label.setVisible(false);
+      return;
+    }
+    label.setVisible(true);
+    label.setText(count > 1 ? `X REWIND x${count}` : 'X REWIND');
+  }
+
+  /* -------------------------------------------------------------- band */
   private refreshBand(band: Band, jammed: boolean): void {
     if (!this.bandText) return;
     this.tweens.killTweensOf(this.bandText);

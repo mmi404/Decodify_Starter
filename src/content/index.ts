@@ -13,11 +13,14 @@ import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
 import { NullWall } from '@/entities/NullWall';
 import { PrismShard } from '@/entities/PrismShard';
+import { RewindSpool } from '@/entities/RewindSpool';
+import { SignalBridge } from '@/entities/SignalBridge';
 import { SignalCell } from '@/entities/SignalCell';
 import { Charger } from '@/entities/enemies/Charger';
 import { GlitchWalker } from '@/entities/enemies/GlitchWalker';
 import { LagDrone } from '@/entities/enemies/LagDrone';
 import { StaticJammer } from '@/entities/enemies/StaticJammer';
+import { Tracker } from '@/entities/enemies/Tracker';
 import { TwinDrone } from '@/entities/enemies/TwinDrone';
 import { Walker } from '@/entities/enemies/Walker';
 import { normalizeLetter, normalizeWord } from '@/systems/cipher';
@@ -154,6 +157,21 @@ registerEntity('block.flicker', (scene, spec) => {
   // The loader passes the pixel centre of the (x, y) tile; we want its top-left.
   // The Data Block counts its own tiles, so it takes tiles, not pixels.
   return new DataBlock(scene, spec.x - size / 2, spec.y - size / 2, w, h);
+});
+
+/* ---- VHS Rewind: the Rewind Spool, the Tracker and the Signal Bridge */
+
+registerEntity('item.spool', (scene, spec) => new RewindSpool(scene, spec.x, spec.y));
+
+registerEntity('enemy.tracker', (scene, spec) => new Tracker(scene, spec.x, spec.y));
+
+registerEntity('block.bridge', (scene, spec) => {
+  const size = GAME.TILE_SIZE;
+  const w = clampInt(spec.w, 1, 1, 20);
+  const h = clampInt(spec.h, 1, 1, 20);
+  const band = spec.band === 'B' ? 'B' : 'A';
+  // The loader passes the pixel centre of the (x, y) tile; we want its top-left.
+  return new SignalBridge(scene, spec.x - size / 2, spec.y - size / 2, w * size, h * size, band);
 });
 
 /* ------------------------------------------------- PARTICIPANT ZONE ___ */

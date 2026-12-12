@@ -50,6 +50,14 @@ export interface RunHistory {
       lags?: number;
       /** How many Data Blocks the courier got through in that run. */
       flickers?: number;
+      /** How many Rewind Spools were picked up in that run. */
+      spools?: number;
+      /** How many rewinds were spent in that run. */
+      rewinds?: number;
+      /** How many Trackers were stomped in that run. */
+      trackers?: number;
+      /** How many Signal Bridges were crossed in that run. */
+      bridges?: number;
       /** True when the run beat the par time. */
       beatPar?: boolean;
     }
@@ -87,6 +95,10 @@ export function statsFor(history: RunHistory): MilestoneStats {
     stats.echoesCollected += entry.echoes ?? 0;
     stats.lagDronesStomped += entry.lags ?? 0;
     stats.flickersPassed += entry.flickers ?? 0;
+    stats.spoolsCollected += entry.spools ?? 0;
+    stats.rewindsUsed += entry.rewinds ?? 0;
+    stats.trackersStomped += entry.trackers ?? 0;
+    stats.bridgesCrossed += entry.bridges ?? 0;
     if (entry.noDeath) stats.noDeathClears += 1;
     if (entry.beatPar) stats.parClears += 1;
   }

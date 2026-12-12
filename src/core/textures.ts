@@ -49,6 +49,12 @@ export const TEX = {
   lagDrone: 'lag-drone',
   /** The Data Block: the Chromatic Lag blocker that flickers on a beat. */
   dataBlock: 'data-block',
+  /** The Rewind Spool: the VHS Rewind pickup that banks a rewind. */
+  spool: 'spool',
+  /** The Tracker: the VHS Rewind enemy that dives while you move. */
+  tracker: 'tracker',
+  /** The Signal Bridge: the VHS Rewind blocker that retunes to your lane. */
+  bridge: 'bridge',
 } as const;
 
 /** The advisor portrait is a strip of three moods, side by side. */
@@ -1139,8 +1145,148 @@ function drawDataBlock(ctx: Ctx): void {
   ctx.fillRect(0, 31, 32, 1);
 }
 
-function drawHero(ctx: Ctx): void {  const ink = '#241a12';
-  const skin = '#f7a83c';
+/**
+ * The Rewind Spool: the VHS Rewind pickup.
+ *
+ * Two frames of 32×32: the full spool, and the spool with a loose end of
+ * tape trailing off it — the visual promise that you can go back.
+ */
+function drawSpool(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 64, 32);
+
+  /** The spool body, drawn at `ox`. */
+  const body = (ox: number, loose: boolean): void => {
+    // The tape wound on the spool.
+    ctx.fillStyle = '#241a12';
+    circle(ctx, ox + 16, 16, 11);
+    ctx.fill();
+    ctx.fillStyle = '#8a7f6a';
+    circle(ctx, ox + 16, 16, 9);
+    ctx.fill();
+    // The wound tape: a few rings.
+    ctx.strokeStyle = '#5c5344';
+    ctx.lineWidth = 1.5;
+    for (const r of [8, 5.5, 3]) {
+      ctx.beginPath();
+      ctx.arc(ox + 16, 16, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // The hub.
+    ctx.fillStyle = '#d8d2e8';
+    circle(ctx, ox + 16, 16, 2.6);
+    ctx.fill();
+    // The three spokes.
+    ctx.strokeStyle = '#d8d2e8';
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < 3; i++) {
+      const a = (i * Math.PI * 2) / 3;
+      ctx.beginPath();
+      ctx.moveTo(ox + 16 + Math.cos(a) * 2.5, 16 + Math.sin(a) * 2.5);
+      ctx.lineTo(ox + 16 + Math.cos(a) * 8.5, 16 + Math.sin(a) * 8.5);
+      ctx.stroke();
+    }
+    if (loose) {
+      // A loose end of tape trailing off the spool.
+      ctx.strokeStyle = '#e8e2d0';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(ox + 22, 20);
+      ctx.quadraticCurveTo(ox + 30, 26, ox + 26, 30);
+      ctx.stroke();
+      ctx.strokeStyle = '#ff3d8b';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(ox + 25, 28);
+      ctx.quadraticCurveTo(ox + 27, 30, ox + 26, 30);
+      ctx.stroke();
+    }
+  };
+
+  // Frame 0: the full spool.
+  body(0, false);
+  // Frame 1: the spool with the tape running out of it.
+  body(32, true);
+}
+
+/**
+ * The Tracker: the VHS Rewind enemy.
+ *
+ * Two frames of 32×32: the Tracker on the ground, crawling, and the Tracker
+ * in the air, diving, with its head down and its tape trailing behind.
+ */
+function drawTracker(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 64, 32);
+
+  /** The Tracker body, drawn at `ox`. */
+  const body = (ox: number, diving: boolean): void => {
+    const top = diving ? 2 : 8;
+    // The trailing tape: the head of the tape, dragging behind.
+    ctx.strokeStyle = 'rgba(25, 227, 208, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(ox + 12, top + 12);
+    ctx.quadraticCurveTo(ox + 2, top + 16, ox + 1, top + 26);
+    ctx.stroke();
+    // The body: a tape head that is a squat box with a lens.
+    ctx.fillStyle = '#1d3b44';
+    rounded(ctx, ox + 7, top, 18, 20, 5);
+    ctx.fill();
+    ctx.strokeStyle = '#19e3d0';
+    ctx.lineWidth = 1.5;
+    rounded(ctx, ox + 7, top, 18, 20, 5);
+    ctx.stroke();
+    // The lens: wide open while it dives.
+    ctx.fillStyle = diving ? '#ffd166' : '#8a94a6';
+    circle(ctx, ox + 16, top + 8, diving ? 5 : 3);
+    ctx.fill();
+    ctx.fillStyle = '#241a12';
+    circle(ctx, ox + 16, top + 8, diving ? 2.4 : 1.4);
+    ctx.fill();
+    // The tape reels on its back.
+    ctx.fillStyle = '#0e262d';
+    circle(ctx, ox + 12, top + 16, 3.4);
+    ctx.fill();
+    circle(ctx, ox + 21, top + 16, 3.4);
+    ctx.fill();
+  };
+
+  // Frame 0: crawling along the floor.
+  body(0, false);
+  // Frame 1: diving.
+  body(32, true);
+  // The dive gets a speed streak behind it.
+  ctx.fillStyle = 'rgba(255, 209, 102, 0.35)';
+  ctx.fillRect(32 + 2, 8, 4, 2);
+  ctx.fillRect(32 + 1, 14, 3, 2);
+}
+
+/**
+ * The Signal Bridge: the VHS Rewind blocker.
+ *
+ * A 32×32 tile that repeats: a run of tape stretched over a frame, with the
+ * sprocket holes down the edge. So a row of them reads as one long bridge.
+ */
+function drawBridge(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  // The tape surface.
+  ctx.fillStyle = '#2a3f46';
+  ctx.fillRect(0, 6, 32, 22);
+  // The bright top edge: the surface the courier stands on.
+  ctx.fillStyle = '#e8e2d0';
+  ctx.fillRect(0, 4, 32, 4);
+  // The tape seam down the middle.
+  ctx.fillStyle = 'rgba(11, 7, 22, 0.4)';
+  ctx.fillRect(0, 15, 32, 2);
+  // The sprocket holes down the bottom edge.
+  ctx.fillStyle = '#12262c';
+  for (let x = 3; x < 32; x += 8) ctx.fillRect(x, 23, 4, 4);
+  // The frame at the ends.
+  ctx.fillStyle = '#19e3d0';
+  ctx.fillRect(0, 4, 1, 24);
+  ctx.fillRect(31, 4, 1, 24);
+}
+
+function drawHero(ctx: Ctx): void {  const ink = '#241a12';  const skin = '#f7a83c';
   const skinDark = '#d9842a';
   const jacket = '#2B1B4F';
   const cap = '#19E3D0';
@@ -1305,6 +1451,9 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.echo, 64, 32, drawEcho);
   makeCanvas(scene, TEX.lagDrone, 64, 32, drawLagDrone);
   makeCanvas(scene, TEX.dataBlock, 32, 32, drawDataBlock);
+  makeCanvas(scene, TEX.spool, 64, 32, drawSpool);
+  makeCanvas(scene, TEX.tracker, 64, 32, drawTracker);
+  makeCanvas(scene, TEX.bridge, 32, 32, drawBridge);
   makeCanvas(scene, TEX.particle, 8, 8, (ctx) => {
     circle(ctx, 4, 4, 4);
     ctx.fillStyle = '#ffffff';
@@ -1325,6 +1474,8 @@ export function createGameTextures(scene: Phaser.Scene): void {
   addStripFrames(scene, TEX.twin, 2, 32);
   addStripFrames(scene, TEX.echo, 2, 32);
   addStripFrames(scene, TEX.lagDrone, 2, 32);
+  addStripFrames(scene, TEX.spool, 2, 32);
+  addStripFrames(scene, TEX.tracker, 2, 32);
 }
 
 function addStripFrames(scene: Phaser.Scene, key: string, count: number, size: number): void {

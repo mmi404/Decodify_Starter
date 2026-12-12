@@ -42,7 +42,13 @@ export type TapeKind =
   /** The Lag Drone: the drone that flies to where the courier was. */
   | 'lag_intro'
   /** The Data Block: the blocker that flickers between solid and open. */
-  | 'flicker_intro';
+  | 'flicker_intro'
+  /** The Rewind Spool: the pickup that banks a rewind. */
+  | 'spool_intro'
+  /** The Tracker: the enemy that dives while the courier moves. */
+  | 'tracker_intro'
+  /** The Signal Bridge: the blocker that is solid in one lane only. */
+  | 'bridge_intro';
 
 /** Placeholder replaced by the decoded word in `gate_word` lines. */
 export const WORD_TOKEN = '{WORD}';
@@ -397,5 +403,47 @@ export const TAPE: Record<TapeKind, string[]> = {
     'Flickering block. Wait for the warning, then dash.',
     'The data block opens for a moment. Use that moment.',
     'One beat, one opening. That is your window, courier.',
+  ],
+  spool_intro: [
+    'That tape spool banks a rewind. Take it!',
+    'Rewind spool! One spool, one trip back, courier.',
+    'Grab the spool and press X to rewind to the antenna.',
+    'A spool in your pocket is a do-over waiting to happen.',
+    'That spool is a second chance. Pick it up.',
+    'Hold a spool, then press X when it all goes wrong.',
+    'Spool on the board. It rewinds you to the last relay.',
+    'One spool buys one rewind. Do not waste it.',
+    'That spool runs the tape backwards. Grab it.',
+    'Rewind spool ahead. It is your safety net, courier.',
+    'The spool is small, the shortcut is huge. Take it.',
+    'Press X with a spool to snap back to the antenna.',
+  ],
+  tracker_intro: [
+    'That tracker dives when you move. Keep running!',
+    'Tracker! It flies at you while you are moving.',
+    'Do not stand still near the tracker. It dives.',
+    'Stop moving and the tracker crawls. That is its chance.',
+    'The tracker follows the picture, so it follows you.',
+    'Move and it dives. Freeze and it crawls. Choose well.',
+    'That thing is the head of the tape. It dives.',
+    'Keep moving past the tracker. Standing still is the trap.',
+    'Tracker ahead. It lunges at a moving courier.',
+    'The tracker crawls when you stand still. Rare, but rude.',
+    'That tracker is fast in the air. Slow on the floor.',
+    'Do not line up a jump next to the tracker. Just run.',
+  ],
+  bridge_intro: [
+    'That bridge is only there in one colour!',
+    'Signal bridge! It is solid in one lane only.',
+    'The bridge shows its colour. Cross it to set it.',
+    'Cross the bridge and it retunes to your lane.',
+    'That stretch of tape is a bridge. Pick your colour.',
+    'Bridge ahead. Floor in one lane, nothing in the other.',
+    'The bridge follows your lane. Cross it and it holds.',
+    'That bridge is tape, not stone. One colour only.',
+    'Set the lane before the bridge. Then cross.',
+    'A bridge in the wrong colour is a hole. Watch the tint.',
+    'The bridge retunes when you cross it. Nice trick.',
+    'Signal bridge. Solid in your lane, gone in the other.',
   ],
 };

@@ -45,7 +45,13 @@ export type Mechanic =
   /** The Chromatic Lag drone that flies to where the courier was. */
   | 'lag drone'
   /** The Chromatic Lag blocker that flickers between solid and open. */
-  | 'data block';
+  | 'data block'
+  /** The VHS Rewind pickup that banks a rewind. */
+  | 'rewind spool'
+  /** The VHS Rewind enemy that dives while the courier moves. */
+  | 'tracker'
+  /** The VHS Rewind blocker that is solid in one lane only. */
+  | 'signal bridge';
 
 export interface LevelFacts {
   /** The level id, e.g. `1-1`. */
@@ -150,6 +156,25 @@ const MECHANIC_PATTERNS: Array<{ mechanic: Mechanic; pattern: RegExp }> = [
     mechanic: 'data block',
     pattern: /\bdata\s+blocks?\b|\bflicker(?:s|ing)?\s+(?:blocks?|walls?|slabs?)\b|\bscrambled\s+(?:picture|data)\b/i,
   },
+  {
+    mechanic: 'rewind spool',
+    // "spool" is the pickup's name. "rewind" on its own is also the name of
+    // the act, so it wants "spool" or "tape" next to it.
+    pattern:
+      /\brewind\s+spools?\b|\bspools?\b|\bbank(?:s|ed|ing)?\s+a\s+rewind\b|\btape\s+spools?\b/i,
+  },
+  {
+    mechanic: 'tracker',
+    // "tracker" is the enemy's name. "tracking" on its own is a VHS word for
+    // the picture wobble, so it wants "drone" or "enemy" nearby.
+    pattern:
+      /\btrackers?\b|\btracking\s+(?:drone|enemy|head)\b|\bdives?\s+at\s+you\b|\bcrawls?\s+(?:along|on)\s+the\s+floor\b/i,
+  },
+  {
+    mechanic: 'signal bridge',
+    pattern:
+      /\bsignal\s+bridges?\b|\bbridges?\b(?=.*\b(?:lane|colour|color|tape)\b)|\bonly\s+there\s+in\s+one\s+(?:lane|colour)\b/i,
+  },
 ];
 
 /** Tile kinds that put a mechanic in the level. */
@@ -200,6 +225,9 @@ export function levelFacts(level: LevelDef | undefined): LevelFacts {
     if (object.type === 'item.echo') mechanics.add('echo cache');
     if (object.type === 'enemy.lag') mechanics.add('lag drone');
     if (object.type === 'block.flicker') mechanics.add('data block');
+    if (object.type === 'item.spool') mechanics.add('rewind spool');
+    if (object.type === 'enemy.tracker') mechanics.add('tracker');
+    if (object.type === 'block.bridge') mechanics.add('signal bridge');
     if (object.type.startsWith('enemy.')) mechanics.add('enemies');
     if (object.type.startsWith('npc.')) mechanics.add('npcs');
   }

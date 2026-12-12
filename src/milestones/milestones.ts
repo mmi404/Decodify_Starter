@@ -51,7 +51,15 @@ export type MilestoneMetric =
   /** Lag Drones stomped. */
   | 'lagDronesStomped'
   /** Data Blocks the courier got through while they were open. */
-  | 'flickersPassed';
+  | 'flickersPassed'
+  /** Rewind Spools picked up. */
+  | 'spoolsCollected'
+  /** Rewinds spent to snap back to an antenna. */
+  | 'rewindsUsed'
+  /** Trackers stomped. */
+  | 'trackersStomped'
+  /** Signal Bridges crossed and retuned. */
+  | 'bridgesCrossed';
 
 /** One tier of a milestone. */
 export interface MilestoneTier {
@@ -365,6 +373,54 @@ export const MILESTONES: Milestone[] = [
       { at: 10, name: 'Full Frame', blurb: 'Ten. The picture arrives exactly when you want it.' },
     ],
   },
+  {
+    id: 'spool-tower',
+    name: 'Spool Tower',
+    description: 'Pick up Rewind Spools.',
+    metric: 'spoolsCollected',
+    icon: '📼',
+    tiers: [
+      { at: 1, name: 'First Rewind', blurb: 'One spool. The tape is yours to run backwards.' },
+      { at: 5, name: 'Spool Tower', blurb: 'Five spools. You always have a way back.' },
+      { at: 12, name: 'Full Reel', blurb: 'Twelve. The whole channel is on tape.' },
+    ],
+  },
+  {
+    id: 'rewind-runner',
+    name: 'Rewind Runner',
+    description: 'Spend rewinds to snap back to an antenna.',
+    metric: 'rewindsUsed',
+    icon: '⏪',
+    tiers: [
+      { at: 1, name: 'Second Take', blurb: 'One rewind. You went back and did it better.' },
+      { at: 5, name: 'Rewind Runner', blurb: 'Five rewinds. The picture never stays wrong.' },
+      { at: 15, name: 'Back and Forth', blurb: 'Fifteen. You and the antenna know each other well.' },
+    ],
+  },
+  {
+    id: 'tracking-lost',
+    name: 'Tracking Lost',
+    description: 'Stomp Trackers.',
+    metric: 'trackersStomped',
+    icon: '🛼',
+    tiers: [
+      { at: 1, name: 'Off Track', blurb: 'One Tracker down. It never saw you stop.' },
+      { at: 5, name: 'Tracking Lost', blurb: 'Five. They always find an empty room.' },
+      { at: 15, name: 'Static Free', blurb: 'Fifteen. The tape never catches you.' },
+    ],
+  },
+  {
+    id: 'retuned',
+    name: 'Retuned',
+    description: 'Cross Signal Bridges.',
+    metric: 'bridgesCrossed',
+    icon: '🌉',
+    tiers: [
+      { at: 1, name: 'First Retune', blurb: 'One bridge. You set the lane by crossing it.' },
+      { at: 4, name: 'Retuned', blurb: 'Four bridges. Every one of them in your colour.' },
+      { at: 10, name: 'Tracking Lock', blurb: 'Ten. The signal never drifts here.' },
+    ],
+  },
 ];
 
 /** The stats a milestone is measured against. */
@@ -405,6 +461,14 @@ export interface MilestoneStats {
   lagDronesStomped: number;
   /** Data Blocks the courier got through across all clears. */
   flickersPassed: number;
+  /** Rewind Spools picked up across all clears. */
+  spoolsCollected: number;
+  /** Rewinds spent across all clears. */
+  rewindsUsed: number;
+  /** Trackers stomped across all clears. */
+  trackersStomped: number;
+  /** Signal Bridges crossed across all clears. */
+  bridgesCrossed: number;
 }
 
 /** An empty stats object: nothing earned yet. */
@@ -428,6 +492,10 @@ export function emptyStats(): MilestoneStats {
     echoesCollected: 0,
     lagDronesStomped: 0,
     flickersPassed: 0,
+    spoolsCollected: 0,
+    rewindsUsed: 0,
+    trackersStomped: 0,
+    bridgesCrossed: 0,
   };
 }
 

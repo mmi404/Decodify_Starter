@@ -33,6 +33,10 @@ export const SFX_KEYS = [
   'sfx_echo',
   'sfx_lag',
   'sfx_flicker',
+  // VHS Rewind: the Rewind Spool, the Tracker and the Signal Bridge.
+  'sfx_spool',
+  'sfx_tracker',
+  'sfx_bridge',
   'jingle_clear',
   'jingle_over',
 ] as const;
@@ -76,6 +80,9 @@ export const WAV_ONLY_KEYS: readonly string[] = [
   'sfx_echo',
   'sfx_lag',
   'sfx_flicker',
+  'sfx_spool',
+  'sfx_tracker',
+  'sfx_bridge',
 ];
 
 /**

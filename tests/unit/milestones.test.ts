@@ -157,6 +157,10 @@ describe('milestone progress', () => {
       echoesCollected: 12,
       lagDronesStomped: 15,
       flickersPassed: 10,
+      spoolsCollected: 12,
+      rewindsUsed: 15,
+      trackersStomped: 15,
+      bridgesCrossed: 10,
     };
     expect(completedMilestoneCount(stats)).toBe(MILESTONE_COUNT);
   });
