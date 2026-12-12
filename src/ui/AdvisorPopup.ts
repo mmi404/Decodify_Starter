@@ -1,6 +1,12 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
-import { AdvisorQueue, type AdvisorLine, type AdvisorMood } from '@/ai/advisorQueue';
+import {
+  AdvisorQueue,
+  DEFAULT_QUEUE_OPTIONS,
+  type AdvisorLine,
+  type AdvisorMood,
+  type AdvisorQueueOptions,
+} from '@/ai/advisorQueue';
 import { PUKU_MOODS, PUKU_PORTRAIT_SIZE, TEX } from '@/core/textures';
 import {
   BOTTOM,
@@ -10,6 +16,7 @@ import {
   LEFT,
   PORTRAIT_PX,
   bottomFor,
+  bubbleRect,
   hitArea,
 } from '@/ui/advisorLayout';
 
@@ -40,6 +47,14 @@ const READ_PAD_MS = 900;
 export interface AdvisorPopupOptions {
   /** Called when a line is shown, so the scene can play a sound. */
   onShow?: (line: AdvisorLine) => void;
+  /**
+   * Overrides the queue timings.
+   *
+   * The popup leaves by itself once a line had its read time. A test that
+   * wants to check what a *click* does has to keep the self-dismissal out of
+   * the way, so it can pass a long `minReadMs`.
+   */
+  queue?: Partial<AdvisorQueueOptions>;
 }
 
 export class AdvisorPopup {
@@ -83,7 +98,10 @@ export class AdvisorPopup {
 
   constructor(scene: Phaser.Scene, options: AdvisorPopupOptions = {}) {
     this.scene = scene;
-    this.queue = new AdvisorQueue(() => Date.now());
+    this.queue = new AdvisorQueue(() => Date.now(), {
+      ...DEFAULT_QUEUE_OPTIONS,
+      ...options.queue,
+    });
 
     this.bubble = scene.add.graphics();
     this.portrait = scene.add.image(LEFT, this.bottom, TEX.pukuPortrait, 0).setOrigin(0, 1);
@@ -133,6 +151,7 @@ export class AdvisorPopup {
     // Clicking or tapping the popup sends Puku on his way. The hit area is
     // the popup's own box, so a click anywhere else on screen is ignored.
     this.applyHitArea();
+    this.root.on('pointerdown', () => this.dismiss());
 
     this.onShow = options.onShow;
   }
@@ -172,10 +191,15 @@ export class AdvisorPopup {
   private applyHitArea(): void {
     const area = hitArea(this.bottom);
     this.root.setSize(area.w, area.h);
-    this.root.setInteractive(
-      new Phaser.Geom.Rectangle(area.x, area.y, area.w, area.h),
-      Phaser.Geom.Rectangle.Contains,
-    );
+    const rect = new Phaser.Geom.Rectangle(area.x, area.y, area.w, area.h);
+    if (this.root.input) {
+      // `setInteractive` keeps the first hit area on an object that already
+      // has input, so the area is moved by hand when the popup lifts.
+      this.root.input.hitArea = rect;
+      this.root.input.cursor = 'pointer';
+      return;
+    }
+    this.root.setInteractive(rect, Phaser.Geom.Rectangle.Contains);
   }
 
   /**
@@ -193,6 +217,16 @@ export class AdvisorPopup {
   /** The bottom of the popup on screen right now. */
   getBottom(): number {
     return this.bottom;
+  }
+
+  /**
+   * Where the speech bubble is on screen, in game pixels.
+   *
+   * The bubble is a Graphics object, which has no bounds of its own, so the
+   * box is worked out from the layout instead.
+   */
+  getBubbleRect(): { x: number; y: number; w: number; h: number } {
+    return bubbleRect(this.bottom);
   }
 
   /** Lifts or lowers the popup and redraws it. */
@@ -358,6 +392,11 @@ export class AdvisorPopup {
   /** True when a line is on screen. */
   get isShowing(): boolean {
     return this.shown !== undefined;
+  }
+
+  /** True once the typewriter has typed the whole line out. */
+  get isTyped(): boolean {
+    return this.typed;
   }
 
   /** Removes the popup from the scene. */

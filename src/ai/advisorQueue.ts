@@ -70,7 +70,7 @@ export const DEFAULT_QUEUE_OPTIONS: AdvisorQueueOptions = {
  * when the line only joins the queue.
  */
 export class AdvisorQueue {
-  private readonly options: AdvisorQueueOptions;
+  private options: AdvisorQueueOptions;
   /** Lines waiting for their turn, oldest first. */
   private waiting: { line: AdvisorLine; queuedAt: number }[] = [];
   /** The line on screen, if any. */
@@ -89,6 +89,26 @@ export class AdvisorQueue {
   ) {
     this.clock = now;
     this.options = options;
+  }
+
+  /**
+   * The timings this queue runs on.
+   *
+   * A copy, so a caller cannot change the queue by holding on to it.
+   */
+  get timings(): AdvisorQueueOptions {
+    return { ...this.options };
+  }
+
+  /**
+   * Changes the timings.
+   *
+   * A test that wants to tell a *click* apart from the popup's own
+   * self-dismissal needs to keep the self-dismissal out of the way, so it can
+   * stretch `minReadMs` for the length of the test.
+   */
+  setTimings(timings: Partial<AdvisorQueueOptions>): void {
+    this.options = { ...this.options, ...timings };
   }
 
   /** The line on screen right now, if any. */
