@@ -222,6 +222,62 @@ const TIPS: Record<string, GuideTip> = {
       'Jammer over spikes. Two relays. Bring the signal home.',
     ],
   },
+  '4-2': {
+    headline: 'Take Two',
+    lines: [
+      'A tape spool banks a rewind. Pick it up.',
+      'Press X to snap back to the last antenna.',
+      'The letter is on the ledge. Go back for it.',
+    ],
+  },
+  '4-3': {
+    headline: 'Tracking Noise',
+    lines: [
+      'The tracker dives while you run.',
+      'Stop moving and it crawls along the floor.',
+      'Only a crawling tracker can be stomped.',
+    ],
+  },
+  '4-4': {
+    headline: 'One Colour',
+    lines: [
+      'That tape is only there on one colour.',
+      'Press C until the bridge matches your lane.',
+      'Stand on it and it retunes to follow you.',
+    ],
+  },
+  '4-5': {
+    headline: 'Second Run',
+    lines: [
+      'Run to the spool, then stop for the tracker.',
+      'Stomp it while it crawls, then press X.',
+      'Two spools on this run. Use them both.',
+    ],
+  },
+  '4-6': {
+    headline: 'Dropout',
+    lines: [
+      'Three bridges, each on a different lane.',
+      'Flip for the bridge, stop for the tracker.',
+      'Bank the spool before the last stretch.',
+    ],
+  },
+  '4-7': {
+    headline: 'Head Switch',
+    lines: [
+      'Four bridges, four lanes, and trackers.',
+      'The letter you need is behind you.',
+      'Press X and snap back for it.',
+    ],
+  },
+  '4-8': {
+    headline: 'Rewind',
+    lines: [
+      'The finale: five bridges, five lanes.',
+      'REWIND is the word. Take it back to the start.',
+      'The longest run on the channel. Take your time.',
+    ],
+  },
 };
 
 const LOCKED_LINES = [

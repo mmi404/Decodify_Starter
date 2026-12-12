@@ -210,6 +210,9 @@ export function levelFacts(level: LevelDef | undefined): LevelFacts {
   const objects = level?.objects ?? [];
   for (const object of objects) {
     if (object.type === BAND_OBJECT) mechanics.add('lane switching');
+    // A Signal Bridge is solid in one lane only, so a level with one asks
+    // the courier to flip lanes to match it.
+    if (object.type === 'block.bridge') mechanics.add('lane switching');
     if (object.type === 'glyph') mechanics.add('cipher letters');
     if (object.type === 'gate.cipher') mechanics.add('cipher gates');
     if (object.type === 'enemy.jammer') mechanics.add('static jammer');

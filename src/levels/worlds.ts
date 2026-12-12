@@ -23,6 +23,13 @@ import level36 from './channel3/3-6.json';
 import level37 from './channel3/3-7.json';
 import level38 from './channel3/3-8.json';
 import level41 from './channel4/4-1.json';
+import level42 from './channel4/4-2.json';
+import level43 from './channel4/4-3.json';
+import level44 from './channel4/4-4.json';
+import level45 from './channel4/4-5.json';
+import level46 from './channel4/4-6.json';
+import level47 from './channel4/4-7.json';
+import level48 from './channel4/4-8.json';
 import { CHANNEL_LIST, SLOTS_PER_CHANNEL, type Channel } from '@/channels/channels';
 import type { LevelDef } from '@/types';
 
@@ -96,8 +103,18 @@ const CHANNEL_LEVELS: Record<number, LevelDef[]> = {
     level37 as unknown as LevelDef,
     level38 as unknown as LevelDef,
   ],
-  // CH 04 VHS Rewind.
-  4: [level41 as unknown as LevelDef],
+  // CH 04 VHS Rewind: the rewind tutorial, then the levels that introduce the
+  // Rewind Spool, the Tracker and the Signal Bridge.
+  4: [
+    level41 as unknown as LevelDef,
+    level42 as unknown as LevelDef,
+    level43 as unknown as LevelDef,
+    level44 as unknown as LevelDef,
+    level45 as unknown as LevelDef,
+    level46 as unknown as LevelDef,
+    level47 as unknown as LevelDef,
+    level48 as unknown as LevelDef,
+  ],
   // CH 05 Signal Blackout: not authored yet. Its slots are all empty.
   5: [],
 };
