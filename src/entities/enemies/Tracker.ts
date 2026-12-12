@@ -96,29 +96,30 @@ export class Tracker extends Enemy {
   }
 
   /**
-   * The floor the Tracker crawls on.
+   * The height the Tracker crawls at: the floor it hugs, in pixels.
    *
-   * While it is diving the Tracker flies, so its own bottom is the floor it
-   * will land on. While it is crawling it hugs the ground it is standing on:
-   * the level's solid grid is queried a little below the Tracker, and the
-   * first solid tile found becomes the floor. When nothing is found the
-   * Tracker keeps its own height, so it never sinks out of the level.
+   * The level's solid grid is queried a little below the Tracker, and the
+   * first solid tile found becomes the floor. The Tracker is a 24×22 body, so
+   * its centre sits half a body above that floor — that is what keeps it low
+   * enough for the courier to land on it.
+   *
+   * When nothing is found the Tracker keeps its own height, so it never sinks
+   * out of the level.
    */
   private groundY(): number {
     const scene = this.scene as GameScene;
     const level = scene.level;
-    if (!level) return this.body.bottom;
+    if (!level) return this.y;
 
     const size = level.tileSize;
     const footY = this.body.bottom + 4;
-    const column = Math.floor(this.x / size);
     // Look down a few tiles for the first solid ground.
     for (let row = Math.floor(footY / size); row < Math.floor(footY / size) + 4; row++) {
       if (!level.isSolidAt(this.x, row * size + size / 2)) continue;
-      // The floor is the top of that tile.
-      return row * size;
+      // The floor is the top of that tile. The Tracker sits on it.
+      return row * size - this.body.height / 2;
     }
-    return this.body.bottom;
+    return this.y;
   }
 
   /** React to a new mode: the sound and the tell. */

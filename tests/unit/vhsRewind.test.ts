@@ -126,12 +126,18 @@ describe('the tracker', () => {
     expect(courierIsStill(TRACKER_STILL_SPEED - 1, 0)).toBe(true);
   });
 
-  it('counts a courier that is moving as moving', () => {
+  it('counts a courier that is running as moving', () => {
     expect(courierIsStill(120, 0)).toBe(false);
-    expect(courierIsStill(0, 200)).toBe(false);
+    expect(courierIsStill(-120, 0)).toBe(false);
   });
 
-  it('dives when the courier moves', () => {
+  it('does not count a courier jumping straight up as running', () => {
+    // Jumping is not running, so the Tracker keeps crawling while the
+    // courier is in the air. That is the window to land on it.
+    expect(courierIsStill(0, 200)).toBe(true);
+  });
+
+  it('dives when the courier runs', () => {
     const brain = new TrackerBrain();
     const result = brain.update({ x: 200, y: 100, vx: 100, vy: 0 }, { x: 0, y: 100 }, 200);
     expect(result.mode).toBe('dive');
@@ -143,6 +149,21 @@ describe('the tracker', () => {
     const result = brain.update({ x: 200, y: 100, vx: 0, vy: 0 }, { x: 0, y: 100 }, 200);
     expect(result.mode).toBe('crawl');
     expect(result.vx).toBe(TRACKER_CRAWL_SPEED);
+  });
+
+  it('keeps crawling while the courier jumps straight up', () => {
+    // Jumping is not running, so the Tracker stays low and can be stomped.
+    const brain = new TrackerBrain();
+    const result = brain.update({ x: 200, y: 100, vx: 0, vy: 400 }, { x: 0, y: 100 }, 200);
+    expect(result.mode).toBe('crawl');
+  });
+
+  it('aims above the courier when it dives', () => {
+    const brain = new TrackerBrain();
+    // The Tracker is level with the courier and to the side. A dive has to
+    // lift it, so it climbs rather than charging straight in.
+    const result = brain.update({ x: 200, y: 100, vx: 100, vy: 0 }, { x: 0, y: 100 }, 200);
+    expect(result.vy).toBeLessThan(0);
   });
 
   it('dives faster than it crawls', () => {

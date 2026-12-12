@@ -2,16 +2,21 @@
  * The VHS Rewind: the Tracker.
  *
  * A Tracker is the head of a tape that follows the picture. It has one clear
- * rule, and it is the opposite of the Lag Drone:
+ * rule:
  *
- *  - while the courier **moves**, the Tracker **dives** at them: it flies,
+ *  - while the courier **runs**, the Tracker **dives** at them: it flies,
  *    fast, straight at wherever they are going
- *  - while the courier **stands still**, the Tracker **crawls**: it drops to
- *    the floor and trundles along it, slow, looking for the last place they
+ *  - while the courier **stops**, the Tracker **crawls**: it drops to the
+ *    floor and trundles along it, slow, looking for the last place they
  *    stood
  *
- * So the way past it is to keep moving — and the danger is exactly the
- * moment you stop to line up a jump.
+ * So the way to deal with one is to **stop and stomp it**: a crawling Tracker
+ * is low and slow, and only a crawling Tracker can be stomped. A diving one
+ * is up at head height, where the courier cannot land on it.
+ *
+ * Only the courier's *horizontal* speed matters. Jumping straight up is not
+ * running, so the Tracker keeps crawling while the courier is in the air —
+ * which is exactly the window the courier needs to land on it.
  *
  * The rules live here, away from Phaser, so they can be unit tested in plain
  * Node and so the solvability check can reason about them.
@@ -24,10 +29,19 @@ export const TRACKER_DIVE_SPEED = 132;
 export const TRACKER_CRAWL_SPEED = 34;
 
 /**
+ * How fast the Tracker drops onto the floor when it starts crawling.
+ *
+ * It comes down quickly so that stopping really does bring it low, and the
+ * courier can read the change at once.
+ */
+export const TRACKER_DESCEND_SPEED = 120;
+
+/**
  * How still the courier has to be before the Tracker gives up and crawls.
  *
- * Below this speed the courier counts as standing still. It is a small number
- * because a courier who is barely drifting is already an easy target.
+ * Below this horizontal speed the courier counts as standing still. It is a
+ * small number because a courier who is barely drifting is already an easy
+ * target.
  */
 export const TRACKER_STILL_SPEED = 14;
 
@@ -46,13 +60,23 @@ export const TRACKER_DIVE_RADIUS = 26;
 export const TRACKER_CATCH_RADIUS = 30;
 
 /**
+ * How far above the courier a diving Tracker aims, in pixels.
+ *
+ * It puts the Tracker at head height, where the courier cannot land on it.
+ * A crawling Tracker is on the floor instead, and can be stomped.
+ */
+export const TRACKER_DIVE_HEIGHT = 18;
+
+/**
  * Is the courier standing still?
  *
- * `vx` and `vy` are the courier's velocity in pixels per second.
+ * `vx` and `vy` are the courier's velocity in pixels per second. Only the
+ * horizontal speed counts: jumping straight up is not running, so the Tracker
+ * keeps crawling while the courier is in the air.
  */
 export function courierIsStill(vx: number, vy: number): boolean {
   if (!Number.isFinite(vx) || !Number.isFinite(vy)) return true;
-  return Math.hypot(vx, vy) < TRACKER_STILL_SPEED;
+  return Math.abs(vx) < TRACKER_STILL_SPEED;
 }
 
 /** What the Tracker is doing right now. */
@@ -94,7 +118,10 @@ export class TrackerBrain {
 
     if (mode === 'dive') {
       const dx = courier.x - self.x;
-      const dy = courier.y - self.y;
+      // The Tracker aims a little above the courier, so a diving Tracker is
+      // up at head height where the courier cannot land on it. Only a
+      // crawling Tracker can be stomped.
+      const dy = courier.y - TRACKER_DIVE_HEIGHT - self.y;
       const distance = Math.hypot(dx, dy);
       if (distance < 1) return { mode, vx: 0, vy: 0 };
       // The Tracker closes in but does not sit exactly on the courier: it
@@ -105,10 +132,12 @@ export class TrackerBrain {
 
     // Crawling: walk along the floor towards the courier's column.
     const dx = courier.x - self.x;
-    if (Math.abs(dx) < 2) return { mode, vx: 0, vy: 0 };
-    const vx = Math.sign(dx) * TRACKER_CRAWL_SPEED;
-    // Keep hugging the floor: drop onto it, but never sink through it.
-    const vy = Math.max(-TRACKER_CRAWL_SPEED, Math.min(TRACKER_CRAWL_SPEED, groundY - self.y));
+    const vx = Math.abs(dx) < 2 ? 0 : Math.sign(dx) * TRACKER_CRAWL_SPEED;
+    // Keep hugging the floor: drop onto it quickly, but never sink through it.
+    const vy = Math.max(
+      -TRACKER_DESCEND_SPEED,
+      Math.min(TRACKER_DESCEND_SPEED, groundY - self.y),
+    );
     return { mode, vx, vy };
   }
 }
