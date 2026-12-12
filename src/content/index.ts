@@ -7,6 +7,7 @@ import { Coin } from '@/entities/Coin';
 import { DeadWall } from '@/entities/DeadWall';
 import { DataBlock } from '@/entities/DataBlock';
 import { EchoCache } from '@/entities/EchoCache';
+import { Flare } from '@/entities/Flare';
 import { Glyph } from '@/entities/Glyph';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
@@ -14,6 +15,7 @@ import { Npc } from '@/entities/Npc';
 import { NullWall } from '@/entities/NullWall';
 import { PrismShard } from '@/entities/PrismShard';
 import { RewindSpool } from '@/entities/RewindSpool';
+import { SequenceGate } from '@/entities/SequenceGate';
 import { SignalBridge } from '@/entities/SignalBridge';
 import { SignalCell } from '@/entities/SignalCell';
 import { Charger } from '@/entities/enemies/Charger';
@@ -22,8 +24,10 @@ import { LagDrone } from '@/entities/enemies/LagDrone';
 import { StaticJammer } from '@/entities/enemies/StaticJammer';
 import { Tracker } from '@/entities/enemies/Tracker';
 import { TwinDrone } from '@/entities/enemies/TwinDrone';
+import { Umbra } from '@/entities/enemies/Umbra';
 import { Walker } from '@/entities/enemies/Walker';
 import { normalizeLetter, normalizeWord } from '@/systems/cipher';
+import { parseSequence } from '@/systems/sequenceGate';
 import { session } from '@/systems/session';
 
 /**
@@ -173,6 +177,22 @@ registerEntity('block.bridge', (scene, spec) => {
   // The loader passes the pixel centre of the (x, y) tile; we want its top-left.
   // The Signal Bridge counts its own tiles, so it takes tiles, not pixels.
   return new SignalBridge(scene, spec.x - size / 2, spec.y - size / 2, w, h, band);
+});
+
+/* ---- Signal Blackout: the Flare, the Umbra and the Sequence Gate */
+
+registerEntity('item.flare', (scene, spec) => new Flare(scene, spec.x, spec.y));
+
+registerEntity('enemy.umbra', (scene, spec) => new Umbra(scene, spec.x, spec.y));
+
+registerEntity('block.sequence', (scene, spec) => {
+  const size = GAME.TILE_SIZE;
+  const w = clampInt(spec.w, 1, 1, 20);
+  const h = clampInt(spec.h, 1, 1, 20);
+  // The loader passes the pixel centre of the (x, y) tile; we want its top-left.
+  // The Sequence Gate counts its own tiles, so it takes tiles, not pixels.
+  const sequence = parseSequence(typeof spec.sequence === 'string' ? spec.sequence : undefined);
+  return new SequenceGate(scene, spec.x - size / 2, spec.y - size / 2, w, h, sequence);
 });
 
 /* ------------------------------------------------- PARTICIPANT ZONE ___ */

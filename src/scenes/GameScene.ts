@@ -15,6 +15,7 @@ import type { DataBlock } from '@/entities/DataBlock';
 import { Echo } from '@/entities/Echo';
 import type { EchoCache } from '@/entities/EchoCache';
 import type { Enemy } from '@/entities/Enemy';
+import type { Flare } from '@/entities/Flare';
 import type { Glyph } from '@/entities/Glyph';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
@@ -22,6 +23,7 @@ import type { NullWall } from '@/entities/NullWall';
 import type { Player } from '@/entities/Player';
 import type { PrismShard } from '@/entities/PrismShard';
 import type { RewindSpool } from '@/entities/RewindSpool';
+import type { SequenceGate } from '@/entities/SequenceGate';
 import type { SignalBridge } from '@/entities/SignalBridge';
 import type { SignalCell } from '@/entities/SignalCell';
 import type { Spring } from '@/entities/Spring';
@@ -30,11 +32,14 @@ import { getLevel, nextLevel } from '@/levels/worlds';
 import { StaticJammer, JAM_RADIUS } from '@/entities/enemies/StaticJammer';
 import { TwinDrone } from '@/entities/enemies/TwinDrone';
 import { Tracker } from '@/entities/enemies/Tracker';
+import { Umbra } from '@/entities/enemies/Umbra';
 import { channel, jamStrength } from '@/systems/channel';
 import { echoField, lagTrail, resetLagState } from '@/systems/lagState';
 import { nullJamStrength } from '@/systems/nullwall';
 import { RewindBank, resolveRewind, REWIND_LANDING_SPEED } from '@/systems/spool';
 import { courierStandsOn, courierStandsOnSolidBridge } from '@/systems/bridge';
+import { Flare as FlareRule, lightRadius, type FlareReading } from '@/systems/flare';
+import { gateInputFromKey, type GateInput } from '@/systems/sequenceGate';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
@@ -74,6 +79,10 @@ export interface WorldGroups {
   spools: Phaser.Physics.Arcade.Group;
   /** The Signal Bridges: blockers that are solid in one lane only. */
   bridges: Phaser.Physics.Arcade.StaticGroup;
+  /** The Flares: pickups that light the dark for a few seconds. */
+  flares: Phaser.Physics.Arcade.Group;
+  /** The Sequence Gates: blockers that open when you repeat their arrows. */
+  sequenceGates: Phaser.Physics.Arcade.StaticGroup;
 }
 
 interface GameSceneData {
@@ -101,6 +110,22 @@ export class GameScene extends Phaser.Scene {
    * start the courier with an empty bank again.
    */
   readonly rewinds = new RewindBank();
+
+  /**
+   * The Flare the courier is carrying.
+   *
+   * The tower is dark, so the courier always has a small glow of their own.
+   * A Flare widens it for a few seconds. The rule lives in `src/systems/flare.ts`.
+   */
+  readonly flare = new FlareRule();
+
+  /**
+   * The light the courier is carrying, drawn as a soft circle.
+   *
+   * It is a graphics object that lives in the world, so it scrolls with the
+   * camera and sits under the entities.
+   */
+  private lightGlow?: Phaser.GameObjects.Graphics;
 
   private finished = false;
   private dying = false;
@@ -139,6 +164,8 @@ export class GameScene extends Phaser.Scene {
     overdrive.reset();
     // And without a banked rewind: a spool has to be picked up again.
     this.rewinds.reset();
+    // And without a lit Flare: the tower starts dark.
+    this.flare.reset();
     session.enterLevel(def.id);
 
     // Respawn from a relay antenna: restore letters BEFORE the level is built
@@ -179,6 +206,8 @@ export class GameScene extends Phaser.Scene {
       flickerBlocks: this.physics.add.staticGroup(),
       spools: this.physics.add.group({ allowGravity: false }),
       bridges: this.physics.add.staticGroup(),
+      flares: this.physics.add.group({ allowGravity: false }),
+      sequenceGates: this.physics.add.staticGroup(),
     };
 
     this.level = new LevelManager(this, def);
@@ -242,6 +271,8 @@ export class GameScene extends Phaser.Scene {
     this.updateLag(time);
     this.updateFlickers(time);
     this.updateBridges();
+    this.updateFlare(delta);
+    this.updateSequenceGates(delta);
     if (time - this.lastTileReport > 250) {
       this.lastTileReport = time;
       setPlayerTile(this.player.x / GAME.TILE_SIZE, this.player.y / GAME.TILE_SIZE);
@@ -380,6 +411,15 @@ export class GameScene extends Phaser.Scene {
       this.handleSpool(object as RewindSpool);
     });
 
+    // The Flare: picking it up lights the tower for a few seconds.
+    this.physics.add.overlap(this.player, this.groups.flares, (_p, object) => {
+      this.handleFlare(object as Flare);
+    });
+
+    // The Sequence Gate is a wall until the courier repeats its arrows.
+    this.physics.add.collider(this.player, this.groups.sequenceGates);
+    this.physics.add.collider(this.groups.enemies, this.groups.sequenceGates);
+
     if (this.level.goal) {
       this.physics.add.overlap(this.player, this.level.goal, () => {
         this.completeLevel();
@@ -432,6 +472,14 @@ export class GameScene extends Phaser.Scene {
     });
     this.input.keyboard?.on('keydown-C', () => this.flipChannel());
     this.input.keyboard?.on('keydown-X', () => this.doRewind());
+    // The Sequence Gate's arrows: the number keys 1 to 4. They are not the
+    // arrow keys, because the arrow keys are how the courier moves.
+    for (const code of ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Numpad1', 'Numpad2', 'Numpad3', 'Numpad4']) {
+      this.input.keyboard?.on(`keydown-${code}`, () => {
+        const gateInput = gateInputFromKey(code);
+        if (gateInput) this.pressSequenceGates(gateInput);
+      });
+    }
     this.input.keyboard?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
       this.tuning.toggle();
@@ -506,6 +554,11 @@ export class GameScene extends Phaser.Scene {
     // it is to jump on it, so touching it never costs a life. Only a diving
     // Tracker hurts.
     if (enemy instanceof Tracker && enemy.harmless) return;
+
+    // An Umbra in the dark is harmless: it is not there as far as the courier
+    // is concerned. Only a *lit* Umbra hurts, and it was on screen when it
+    // touched them.
+    if (enemy instanceof Umbra && enemy.harmless) return;
 
     // The overdrive's shield eats one hit before it breaks.
     if (overdrive.absorbHit()) {
@@ -809,6 +862,111 @@ export class GameScene extends Phaser.Scene {
     playSfx('sfx_bridge', 0.45);
     this.burst(bridge.center.x, bridge.rect.y + 4, color, 8);
     bus.emit('bridge:retuned', { x: bridge.center.x, y: bridge.center.y, band: channel.band });
+  }
+
+  /* ------------------------------------------------------ Signal Blackout */
+
+  /**
+   * How the Flare is doing right now.
+   *
+   * The scene asks for this every frame, and so does the Umbra: the light
+   * decides whether an Umbra is visible at all.
+   */
+  flareReading(): FlareReading {
+    return this.flare.reading();
+  }
+
+  /**
+   * Burn the Flare down and draw the light.
+   *
+   * The courier always has a small glow, so the level is never unreadable.
+   * A burning Flare widens it, and the light fades out over the Flare's last
+   * second rather than snapping off.
+   */
+  private updateFlare(delta: number): void {
+    const reading = this.flare.update(delta);
+    const radius = lightRadius(reading);
+
+    if (!this.lightGlow) {
+      this.lightGlow = this.add.graphics().setDepth(DEPTH.background + 1);
+    }
+    const g = this.lightGlow;
+    g.clear();
+
+    // The courier's own glow: dim, but always there.
+    const own = 0.5;
+    const bright = reading.state === 'spent' ? own : reading.brightness;
+    const x = this.player.x;
+    const y = this.player.y;
+
+    // A stack of translucent discs reads as a soft pool of light, and it is
+    // cheap: no texture, no shader.
+    for (let i = 0; i < 5; i++) {
+      const t = (i + 1) / 5;
+      g.fillStyle(0xffb347, 0.09 * bright * (1 - t * 0.55));
+      g.fillCircle(x, y, radius * t);
+    }
+    // A brighter core, so the courier themselves are never lost in the dark.
+    g.fillStyle(0xffe0a3, 0.14 * bright);
+    g.fillCircle(x, y, 26);
+  }
+
+  /**
+   * The Flare was picked up: light the tower.
+   *
+   * One Flare burns for a fixed while and then it is gone. The courier
+   * chooses when to spend it, so the darkness is a resource they manage, not
+   * a timer that runs out on them.
+   */
+  private handleFlare(flare: Flare): void {
+    if (!flare.canCollect()) return;
+    flare.collect();
+    this.flare.ignite();
+    playSfx('sfx_flare', 0.55);
+    this.burst(flare.x, flare.y, 0xffb347, 16);
+    this.floatText(flare.x, flare.y - 20, 'LIGHT', '#ffb347');
+    this.cameras.main.flash(160, 255, 200, 120, false);
+    bus.emit('flare:collected', { x: flare.x, y: flare.y });
+  }
+
+  /**
+   * Feed the Sequence Gates the arrows the courier pressed.
+   *
+   * The gate is a dead broadcast door: it shows a short sequence of arrows,
+   * and the courier has to press the same arrows in the same order. The
+   * arrows are the same keys the courier moves with, so nothing new has to
+   * be learned — the courier just has to look at the gate.
+   */
+  private pressSequenceGates(input: GateInput): void {
+    let any = false;
+    for (const child of this.groups.sequenceGates.getChildren()) {
+      const gate = (child as Phaser.GameObjects.Rectangle).getData('owner') as
+        | SequenceGate
+        | undefined;
+      if (!gate || gate.isOpen) continue;
+      const result = gate.press(input);
+      any = true;
+      if (result === 'open') {
+        playSfx('sfx_sequence', 0.5);
+        this.burst(gate.center.x, gate.center.y, 0xffb347, 14);
+        this.floatText(gate.center.x, gate.center.y - 30, 'OPEN', '#ffb347');
+        bus.emit('sequence:opened', { x: gate.center.x, y: gate.center.y });
+      } else if (result === 'reset') {
+        playSfx('sfx_denied', 0.3);
+      }
+    }
+    if (any) playSfx('sfx_sequence', 0.25);
+  }
+
+  /** Let the lit arrow on each Sequence Gate fade out. */
+  private updateSequenceGates(delta: number): void {
+    for (const child of this.groups.sequenceGates.getChildren()) {
+      const gate = (child as Phaser.GameObjects.Rectangle).getData('owner') as
+        | SequenceGate
+        | undefined;
+      if (!gate) continue;
+      gate.tick(delta);
+    }
   }
 
   /* ------------------------------------------------------------- state */

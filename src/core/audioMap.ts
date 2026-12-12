@@ -37,6 +37,10 @@ export const SFX_KEYS = [
   'sfx_spool',
   'sfx_tracker',
   'sfx_bridge',
+  // Signal Blackout: the Flare, the Umbra and the Sequence Gate.
+  'sfx_flare',
+  'sfx_umbra',
+  'sfx_sequence',
   'jingle_clear',
   'jingle_over',
 ] as const;
@@ -83,6 +87,9 @@ export const WAV_ONLY_KEYS: readonly string[] = [
   'sfx_spool',
   'sfx_tracker',
   'sfx_bridge',
+  'sfx_flare',
+  'sfx_umbra',
+  'sfx_sequence',
 ];
 
 /**

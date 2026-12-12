@@ -199,6 +199,14 @@ export interface GameEvents {
   'bridge:retuned': { x: number; y: number; band: Band };
   /** How many rewinds the courier has banked. */
   'rewinds:changed': { count: number };
+
+  /* ---- Signal Blackout additions (the three new mechanics) ---- */
+  /** The courier picked up a Flare and the tower lit up. */
+  'flare:collected': { x: number; y: number };
+  /** An Umbra came out of the dark into the courier's light. */
+  'umbra:near': { x: number; y: number };
+  /** A Sequence Gate was opened by repeating its arrows. */
+  'sequence:opened': { x: number; y: number };
 }
 
 /** Result handed to the ResultScene. */

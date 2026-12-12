@@ -55,6 +55,12 @@ export const TEX = {
   tracker: 'tracker',
   /** The Signal Bridge: the VHS Rewind blocker that retunes to your lane. */
   bridge: 'bridge',
+  /** The Flare: the Signal Blackout pickup that lights the dark. */
+  flare: 'flare',
+  /** The Umbra: the Signal Blackout enemy you only see in the light. */
+  umbra: 'umbra',
+  /** The Sequence Gate: the Signal Blackout blocker that opens on a sequence. */
+  sequenceGate: 'sequence-gate',
 } as const;
 
 /** The advisor portrait is a strip of three moods, side by side. */
@@ -1286,8 +1292,139 @@ function drawBridge(ctx: Ctx): void {
   ctx.fillRect(31, 4, 1, 24);
 }
 
-function drawHero(ctx: Ctx): void {  const ink = '#241a12';  const skin = '#f7a83c';
-  const skinDark = '#d9842a';
+/**
+ * The Flare: the Signal Blackout pickup.
+ *
+ * Two frames of 32×32: the flare cartridge burning bright, and the same
+ * cartridge burning low as it fades out. It is the only warm thing in the
+ * tower, so it reads as light even on a black screen.
+ */
+function drawFlare(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 64, 32);
+
+  /** The cartridge, drawn at `ox`. */
+  const body = (ox: number, low: boolean): void => {
+    // The glow behind it: warm, and bigger when it is burning bright.
+    const glow = ctx.createRadialGradient(ox + 16, 16, 1, ox + 16, 16, low ? 10 : 15);
+    glow.addColorStop(0, low ? 'rgba(255, 179, 71, 0.55)' : 'rgba(255, 220, 150, 0.95)');
+    glow.addColorStop(1, 'rgba(255, 179, 71, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(ox, 0, 32, 32);
+
+    // The cartridge body: a squat metal can.
+    ctx.fillStyle = '#2b2119';
+    rounded(ctx, ox + 9, 12, 14, 16, 3);
+    ctx.fill();
+    ctx.strokeStyle = '#6b5a44';
+    ctx.lineWidth = 1;
+    rounded(ctx, ox + 9, 12, 14, 16, 3);
+    ctx.stroke();
+
+    // The cap on top.
+    ctx.fillStyle = '#8a7f6a';
+    ctx.fillRect(ox + 12, 9, 8, 4);
+
+    // The burning element: the bright core, with a flame licking above it.
+    ctx.fillStyle = low ? '#c07a2a' : '#ffd166';
+    ctx.fillRect(ox + 12, 13, 8, 4);
+    ctx.fillStyle = low ? '#e8a34a' : '#fff3c4';
+    ctx.fillRect(ox + 14, 13, 4, 2);
+    if (!low) {
+      // The flame.
+      ctx.fillStyle = '#ffb347';
+      ctx.beginPath();
+      ctx.moveTo(ox + 16, 0);
+      ctx.quadraticCurveTo(ox + 21, 6, ox + 16, 10);
+      ctx.quadraticCurveTo(ox + 11, 6, ox + 16, 0);
+      ctx.fill();
+    }
+  };
+
+  // Frame 0: burning bright.
+  body(0, false);
+  // Frame 1: fading low.
+  body(32, true);
+}
+
+/**
+ * The Umbra: the Signal Blackout enemy.
+ *
+ * Two frames of 32×32: a shapeless shadow with two cold eyes, and the same
+ * shadow with its eyes open wide. It is drawn in near-black on purpose — the
+ * courier only ever sees it when the light is on them.
+ */
+function drawUmbra(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 64, 32);
+
+  /** The Umbra body, drawn at `ox`. */
+  const body = (ox: number, awake: boolean): void => {
+    // A wobbly blob of shadow.
+    ctx.fillStyle = '#0b0a10';
+    ctx.beginPath();
+    ctx.moveTo(ox + 16, 3);
+    ctx.quadraticCurveTo(ox + 27, 6, ox + 26, 17);
+    ctx.quadraticCurveTo(ox + 25, 28, ox + 16, 29);
+    ctx.quadraticCurveTo(ox + 7, 28, ox + 6, 17);
+    ctx.quadraticCurveTo(ox + 5, 6, ox + 16, 3);
+    ctx.fill();
+
+    // A soft edge, so it reads as smoke rather than a cut-out.
+    ctx.strokeStyle = 'rgba(90, 70, 130, 0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // The eyes. Cold when they are closed, hot when the thing is awake.
+    const eye = awake ? '#ff6b6b' : '#4a4060';
+    ctx.fillStyle = eye;
+    circle(ctx, ox + 12, 13, awake ? 2.6 : 1.4);
+    ctx.fill();
+    circle(ctx, ox + 20, 13, awake ? 2.6 : 1.4);
+    ctx.fill();
+
+    // A rim of light along the top of the head, so the shape is readable
+    // even in near-black.
+    ctx.strokeStyle = awake ? 'rgba(255, 107, 107, 0.5)' : 'rgba(120, 100, 160, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(ox + 8, 9);
+    ctx.quadraticCurveTo(ox + 16, 2, ox + 24, 9);
+    ctx.stroke();
+  };
+
+  // Frame 0: dormant, eyes closed.
+  body(0, false);
+  // Frame 1: awake, eyes open.
+  body(32, true);
+}
+
+/**
+ * The Sequence Gate: the Signal Blackout blocker.
+ *
+ * A 32×32 tile that repeats: a dead broadcast door with a dark screen and a
+ * row of amber lamps down the side. The lamps are where the arrows appear,
+ * so a run of them reads as one wide gate.
+ */
+function drawSequenceGate(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  // The door frame.
+  ctx.fillStyle = '#1a1512';
+  ctx.fillRect(0, 0, 32, 32);
+  // The dead screen.
+  ctx.fillStyle = '#0d0b10';
+  ctx.fillRect(3, 4, 26, 24);
+  // Static on the screen: a few faint scanlines.
+  ctx.fillStyle = 'rgba(255, 179, 71, 0.08)';
+  for (let y = 6; y < 28; y += 4) ctx.fillRect(3, y, 26, 1);
+  // The amber lamps down the left edge.
+  ctx.fillStyle = '#ffb347';
+  for (let y = 5; y < 28; y += 6) ctx.fillRect(0, y, 3, 3);
+  // The frame edge.
+  ctx.strokeStyle = '#4a3d2e';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(0.5, 0.5, 31, 31);
+}
+
+function drawHero(ctx: Ctx): void {  const ink = '#241a12';  const skin = '#f7a83c';  const skinDark = '#d9842a';
   const jacket = '#2B1B4F';
   const cap = '#19E3D0';
   const badge = '#FFC857';
@@ -1454,6 +1591,9 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.spool, 64, 32, drawSpool);
   makeCanvas(scene, TEX.tracker, 64, 32, drawTracker);
   makeCanvas(scene, TEX.bridge, 32, 32, drawBridge);
+  makeCanvas(scene, TEX.flare, 64, 32, drawFlare);
+  makeCanvas(scene, TEX.umbra, 64, 32, drawUmbra);
+  makeCanvas(scene, TEX.sequenceGate, 32, 32, drawSequenceGate);
   makeCanvas(scene, TEX.particle, 8, 8, (ctx) => {
     circle(ctx, 4, 4, 4);
     ctx.fillStyle = '#ffffff';
@@ -1476,6 +1616,8 @@ export function createGameTextures(scene: Phaser.Scene): void {
   addStripFrames(scene, TEX.lagDrone, 2, 32);
   addStripFrames(scene, TEX.spool, 2, 32);
   addStripFrames(scene, TEX.tracker, 2, 32);
+  addStripFrames(scene, TEX.flare, 2, 32);
+  addStripFrames(scene, TEX.umbra, 2, 32);
 }
 
 function addStripFrames(scene: Phaser.Scene, key: string, count: number, size: number): void {
