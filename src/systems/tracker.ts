@@ -14,8 +14,14 @@
  * is low and slow, and only a crawling Tracker can be stomped. A diving one
  * is up at head height, where the courier cannot land on it.
  *
+ * A dive is a lunge, not a chase. The Tracker throws itself at the courier
+ * once and then gives up and drops back to the floor, so a courier who keeps
+ * running is never hunted down. There is always a way out.
+ *
  * A crawling Tracker keeps its distance: it stops a short way short of the
- * courier and waits there, so stopping to deal with one is safe.
+ * courier and waits there, so stopping to deal with one is safe. It crawls to
+ * the spot the courier stopped at, not after the courier, so it never trundles
+ * down the level in front of them.
  *
  * The Tracker only reacts to a courier that is in shot, and it only *wakes
  * up* on a courier that stops. Far away it sits on the floor, and a moving
@@ -32,6 +38,19 @@
 
 /** How fast the Tracker dives, in pixels per second. */
 export const TRACKER_DIVE_SPEED = 132;
+
+/**
+ * How long a dive lasts, in milliseconds.
+ *
+ * A dive is a lunge, not a chase: the Tracker throws itself at the courier
+ * once and then gives up. If it kept diving for as long as the courier kept
+ * running there would be no way out — the courier would have to stop, which
+ * is exactly what the Tracker wants them to do. With a lunge the courier can
+ * simply run on, and the Tracker drops back to the floor.
+ *
+ * It is long enough to be a real threat and short enough to be dodged.
+ */
+export const TRACKER_DIVE_TIME = 900;
 
 /** How fast the Tracker crawls along the floor, in pixels per second. */
 export const TRACKER_CRAWL_SPEED = 34;
@@ -177,6 +196,15 @@ export class TrackerBrain {
    */
   private markedX = 0;
 
+  /**
+   * How long the current dive has been going, in milliseconds.
+   *
+   * A dive is a lunge: after `TRACKER_DIVE_TIME` the Tracker gives up and
+   * drops back to the floor, so a courier who keeps running is never hunted
+   * down. It resets whenever the Tracker is not diving.
+   */
+  private diveFor = 0;
+
   /** The mode the Tracker is in right now. */
   get current(): TrackerMode {
     return this.mode;
@@ -223,7 +251,17 @@ export class TrackerBrain {
       this.stillFor = 0;
     }
 
-    const mode: TrackerMode = !this.awake || still ? 'crawl' : 'dive';
+    // A dive is a lunge: it lasts a short while and then gives up, so a
+    // courier who keeps running is never hunted down. Once the lunge is over
+    // the Tracker has to see the courier stop again before it dives.
+    if (!this.awake || still) {
+      this.diveFor = 0;
+    } else if (this.diveFor < TRACKER_DIVE_TIME) {
+      this.diveFor += delta;
+    }
+
+    const diving = this.awake && !still && this.diveFor < TRACKER_DIVE_TIME;
+    const mode: TrackerMode = diving ? 'dive' : 'crawl';
     this.mode = mode;
 
     if (!this.awake) {

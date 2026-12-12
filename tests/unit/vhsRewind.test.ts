@@ -12,6 +12,7 @@ import {
   TRACKER_CRAWL_SPEED,
   TRACKER_DIVE_RADIUS,
   TRACKER_DIVE_SPEED,
+  TRACKER_DIVE_TIME,
   TRACKER_SENSE_RADIUS,
   TRACKER_STILL_SPEED,
   TRACKER_WAKE_DELAY,
@@ -188,6 +189,34 @@ describe('the tracker', () => {
 
   it('dives faster than it crawls', () => {
     expect(TRACKER_DIVE_SPEED).toBeGreaterThan(TRACKER_CRAWL_SPEED);
+  });
+
+  it('gives up the dive and goes back to crawling', () => {
+    // A dive is a lunge, not a chase. If it kept diving for as long as the
+    // courier kept running there would be no way out.
+    const brain = awakeBrain();
+    // The courier runs for longer than one lunge.
+    let mode = 'crawl';
+    for (let i = 0; i < 60; i++) {
+      mode = brain.update({ x: 90, y: 100, vx: 100, vy: 0 }, { x: 0, y: 100 }, 200, 50).mode;
+    }
+    expect(mode).toBe('crawl');
+  });
+
+  it('dives again once the courier stops and runs off', () => {
+    // After the lunge the Tracker has to see the courier stop again before
+    // it will spring another one.
+    const brain = awakeBrain();
+    for (let i = 0; i < 60; i++) {
+      brain.update({ x: 90, y: 100, vx: 100, vy: 0 }, { x: 0, y: 100 }, 200, 50);
+    }
+    // The courier stops for a moment.
+    for (let i = 0; i < 40; i++) {
+      brain.update({ x: 90, y: 100, vx: 0, vy: 0 }, { x: 0, y: 100 }, 200, 50);
+    }
+    // And runs again.
+    const result = brain.update({ x: 90, y: 100, vx: 100, vy: 0 }, { x: 0, y: 100 }, 200);
+    expect(result.mode).toBe('dive');
   });
 
   it('crawls towards the courier, not away', () => {
