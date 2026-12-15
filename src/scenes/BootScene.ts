@@ -104,6 +104,10 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
+    // A scene keeps its fields between runs, so a visit to the guide and back
+    // would otherwise leave the erase armed and the next single R press wipes
+    // the save.
+    this.resetArmed = false;
     this.events.once('shutdown', () => {
       this.resetArmEvent?.remove(false);
       this.resetArmEvent = undefined;
