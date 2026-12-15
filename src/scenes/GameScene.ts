@@ -288,7 +288,7 @@ export class GameScene extends Phaser.Scene {
     gameState.tick(delta);
 
     this.player.update(time, delta);
-    this.updateOverdrive(time);
+    this.updateOverdrive();
     this.updateLag(time);
     this.updateFlickers(time);
     this.updateBridges();
@@ -626,7 +626,7 @@ export class GameScene extends Phaser.Scene {
   /** The Signal Cell was picked up: start (or refresh) the overdrive. */
   private handleCell(cell: SignalCell): void {
     if (!cell.collect()) return;
-    overdrive.start(this.time.now);
+    overdrive.start(gameState.levelTimeMs);
     playSfx('sfx_cell', 0.55);
     this.burst(cell.x, cell.y, 0x9dff5c, 12);
     this.floatText(cell.x, cell.y - 18, 'OVERDRIVE', '#9dff5c');
@@ -713,8 +713,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Count the overdrive down and let the walls finish burning open. */
-  private updateOverdrive(time: number): void {
-    if (overdrive.tick(time)) {
+  private updateOverdrive(): void {
+    // The charge is counted on the level clock, which stops while the game is
+    // paused, so a pause never costs any of the ten seconds.
+    if (overdrive.tick(gameState.levelTimeMs)) {
       playSfx('sfx_denied', 0.25);
       this.floatText(this.player.x, this.player.y - 40, 'OVERDRIVE OFF', '#9a6cff');
     }

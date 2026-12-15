@@ -318,19 +318,20 @@ export class HudScene extends Phaser.Scene {
       this.lastMuted = muted;
       this.refreshMute();
     }
-    this.refreshCharge(time);
+    this.refreshCharge();
   }
 
   /**
    * Draw the overdrive meter.
    *
    * The bar is hidden unless a Signal Cell is currently charged, so the HUD
-   * stays clean on levels without one.
+   * stays clean on levels without one. It reads the level clock, the same one
+   * the charge is counted on, so it holds still while the game is paused.
    */
-  private refreshCharge(time: number): void {
+  private refreshCharge(): void {
     const bar = this.chargeBar;
     if (!bar) return;
-    const charge = overdrive.charge(time);
+    const charge = overdrive.charge(gameState.levelTimeMs);
     const on = overdrive.active && charge > 0;
     bar.clear();
     if (!on) {

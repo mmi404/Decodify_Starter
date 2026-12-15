@@ -25,7 +25,14 @@ export const OVERDRIVE_JUMP = 1.15;
  * a fresh shield; `tick` counts the charge down.
  */
 export class OverdriveState {
-  /** When the overdrive runs out (scene time in ms), or 0 when it is off. */
+  /**
+   * When the overdrive runs out, in ms on the level clock, or 0 when it is off.
+   *
+   * The level clock (`gameState.levelTimeMs`) is the time the level has
+   * actually been played. The frame timestamp must not be used: the game
+   * scene is not stepped while it is paused, but that clock runs on, so a
+   * charge measured on it is spent in the pause menu.
+   */
   private endsAt = 0;
 
   /** True while the courier still wears the shield. */
