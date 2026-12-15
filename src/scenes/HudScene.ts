@@ -58,6 +58,8 @@ export class HudScene extends Phaser.Scene {
   private livesText!: Phaser.GameObjects.Text;
   private muteText!: Phaser.GameObjects.Text;
   private toast!: Phaser.GameObjects.Text;
+  /** The timer that fades the current toast out, once its time is up. */
+  private toastFade?: Phaser.Time.TimerEvent;
   private wordLabel?: Phaser.GameObjects.Text;
   private wordSlots: Phaser.GameObjects.Text[] = [];
   private bandText?: Phaser.GameObjects.Text;
@@ -478,6 +480,10 @@ export class HudScene extends Phaser.Scene {
 
   private showToast(text: string): void {
     this.tweens.killTweensOf(this.toast);
+    // The fade of the message this one replaces is still due. Drop it, or it
+    // takes the new message down when the old one would have gone.
+    this.toastFade?.remove(false);
+    this.toastFade = undefined;
     this.toast.setText(text).setAlpha(0);
 
     this.tweens.add({
@@ -485,7 +491,8 @@ export class HudScene extends Phaser.Scene {
       alpha: 1,
       duration: 180,
       onComplete: () => {
-        this.time.delayedCall(4200, () => {
+        this.toastFade = this.time.delayedCall(4200, () => {
+          this.toastFade = undefined;
           this.tweens.add({ targets: this.toast, alpha: 0, duration: 400 });
         });
       },
