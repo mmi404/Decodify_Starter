@@ -79,6 +79,10 @@ export class PauseScene extends Phaser.Scene {
   private resume(): void {
     this.scene.resume(SCENES.GAME);
     this.scene.stop();
+    // A jump key pressed while the game was paused (SPACE resumes, and the
+    // touch jump button is still live under the overlay) must not fire the
+    // moment play starts again.
+    input.clearTransient();
   }
 
   private restart(): void {

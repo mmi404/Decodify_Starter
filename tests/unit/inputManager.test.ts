@@ -132,4 +132,19 @@ describe('the InputManager key listener', () => {
 
     vi.unstubAllGlobals();
   });
+
+  it('drops a queued jump when the game comes back from pause', async () => {
+    // The key listener is on the window, so a jump key pressed while the game
+    // is paused (SPACE resumes) is still queued. Resuming clears it, or the
+    // courier jumps on the first frame of play.
+    const fakeWindow = installFakeWindow();
+    vi.resetModules();
+    const { input } = await import('@/systems/InputManager');
+
+    dispatch(fakeWindow, 'keydown', fakeKeyEvent('Space'));
+    input.clearTransient();
+    expect(input.consumeJump()).toBe(false);
+
+    vi.unstubAllGlobals();
+  });
 });
