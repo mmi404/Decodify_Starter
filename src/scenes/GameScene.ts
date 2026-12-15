@@ -142,6 +142,8 @@ export class GameScene extends Phaser.Scene {
   private lastJamReported = 0;
   /** True once the player has been warned about a Null Wall's jam. */
   private nullWarned = false;
+  /** The Null Walls whose jam radius the courier is inside right now. */
+  private nullInside = new Set<NullWall>();
   private tuning?: TuningPanel;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
@@ -169,6 +171,7 @@ export class GameScene extends Phaser.Scene {
     this.hitStopping = false;
     this.lastJamReported = 0;
     this.nullWarned = false;
+    this.nullInside.clear();
     this.platformPrev.clear();
     channel.reset();
     // A new attempt starts without an overdrive.
@@ -1150,12 +1153,21 @@ export class GameScene extends Phaser.Scene {
     for (const child of this.groups.nullWalls.getChildren()) {
       const wall = (child as Phaser.GameObjects.Rectangle).getData('owner') as NullWall | undefined;
       if (!wall) continue;
-      if (!wall.jamsAt(this.player.x, this.player.y)) continue;
+      if (!wall.jamsAt(this.player.x, this.player.y)) {
+        this.nullInside.delete(wall);
+        continue;
+      }
       const nearestX = Math.max(wall.rect.x, Math.min(this.player.x, wall.rect.x + wall.rect.w));
       const nearestY = Math.max(wall.rect.y, Math.min(this.player.y, wall.rect.y + wall.rect.h));
       const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, nearestX, nearestY);
       strongest = Math.max(strongest, nullJamStrength(dist, wall.jamRadius));
-      this.handleNullWall(wall);
+      // Only the moment the courier comes into the radius counts, not every
+      // frame they spend inside it: the milestone counts walls met, and a
+      // wall met once must not count hundreds of times.
+      if (!this.nullInside.has(wall)) {
+        this.nullInside.add(wall);
+        this.handleNullWall(wall);
+      }
     }
 
     const jammed = strongest > 0;
