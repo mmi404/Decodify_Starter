@@ -109,6 +109,64 @@ describe('SaveManager', () => {
 
     expect(save.bestFor('1-1')).toEqual({ coins: 5, score: 80, timeMs: 5500 });
   });
+
+  it('keeps the counters of the run that set them, for every counter', () => {
+    const save = new SaveManager(memoryStorage());
+    save.recordBest('3-2', {
+      coins: 1,
+      score: 10,
+      stomps: 1,
+      gates: 2,
+      cells: 3,
+      walls: 4,
+      chargers: 5,
+      prisms: 6,
+      twins: 7,
+      nulls: 8,
+      echoes: 9,
+      lags: 10,
+      flickers: 11,
+      spools: 12,
+      rewinds: 13,
+      trackers: 14,
+      bridges: 15,
+      flares: 16,
+      umbras: 17,
+      sequences: 18,
+    });
+
+    expect(save.bestFor('3-2')).toEqual({
+      coins: 1,
+      score: 10,
+      stomps: 1,
+      gates: 2,
+      cells: 3,
+      walls: 4,
+      chargers: 5,
+      prisms: 6,
+      twins: 7,
+      nulls: 8,
+      echoes: 9,
+      lags: 10,
+      flickers: 11,
+      spools: 12,
+      rewinds: 13,
+      trackers: 14,
+      bridges: 15,
+      flares: 16,
+      umbras: 17,
+      sequences: 18,
+    });
+  });
+
+  it('keeps Echo Caches and Lag Drones from the best run', () => {
+    const save = new SaveManager(memoryStorage());
+    save.recordBest('3-2', { coins: 1, score: 10, echoes: 2, lags: 3 });
+    save.recordBest('3-2', { coins: 0, score: 10 });
+
+    expect(save.bestFor('3-2')?.echoes).toBe(2);
+    expect(save.bestFor('3-2')?.lags).toBe(3);
+  });
 });
 
 describe('migrating an old save to the channel layout', () => {

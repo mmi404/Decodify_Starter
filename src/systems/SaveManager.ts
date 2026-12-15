@@ -269,6 +269,10 @@ export class SaveManager {
     if (twins > 0) next.twins = twins;
     const nulls = Math.max(previous?.nulls ?? 0, entry.nulls ?? 0);
     if (nulls > 0) next.nulls = nulls;
+    const echoes = Math.max(previous?.echoes ?? 0, entry.echoes ?? 0);
+    if (echoes > 0) next.echoes = echoes;
+    const lags = Math.max(previous?.lags ?? 0, entry.lags ?? 0);
+    if (lags > 0) next.lags = lags;
     const flickers = Math.max(previous?.flickers ?? 0, entry.flickers ?? 0);
     if (flickers > 0) next.flickers = flickers;
     const spools = Math.max(previous?.spools ?? 0, entry.spools ?? 0);
