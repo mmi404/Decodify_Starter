@@ -109,8 +109,11 @@ const MUSIC_BY_THEME: Record<string, MusicKey> = {
   lcd: 'music_lcd',
   neon: 'music_neon',
   glitch: 'music_glitch',
-  // No dedicated loop yet: VHS reuses the neon track.
+  // No dedicated loop yet: VHS reuses the neon track and the blackout, the
+  // darkest loop there is, the dusk one. Without an entry a theme falls back
+  // to the menu tune, which is what every 5-x level used to play.
   vhs: 'music_neon',
+  blackout: 'music_dusk',
 };
 
 /** Level music for a theme: every playable level has its own loop; menus use music_menu. */

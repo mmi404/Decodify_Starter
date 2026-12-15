@@ -8,6 +8,7 @@ import {
   audioFormats,
   musicForTheme,
 } from '../../src/core/audioMap';
+import { allLevels } from '../../src/levels/worlds';
 
 describe('audio map', () => {
   it('gives every level theme its own music, separate from the menu loop', () => {
@@ -17,15 +18,24 @@ describe('audio map', () => {
     expect(musicForTheme('meadow')).toBe('music_meadow');
     expect(musicForTheme('dusk')).toBe('music_dusk');
     // Themes allowed to reuse another theme's loop (no dedicated file yet).
-    const SHARED_OK = new Set(['vhs']);
+    const SHARED_OK = new Set(['vhs', 'blackout']);
     expect(musicForTheme('vhs')).toBe('music_neon');
-    const levelThemes = ['meadow', 'dusk', 'lcd', 'neon', 'glitch', 'vhs'];
+    expect(musicForTheme('blackout')).toBe('music_dusk');
+    const levelThemes = ['meadow', 'dusk', 'lcd', 'neon', 'glitch', 'vhs', 'blackout'];
     const unique = levelThemes.filter((t) => !SHARED_OK.has(t));
     const tracks = unique.map((t) => musicForTheme(t));
     expect(new Set(tracks).size).toBe(unique.length);
     expect(levelThemes.map((t) => musicForTheme(t))).not.toContain('music_menu');
     expect(musicForTheme(undefined)).toBe('music_menu');
     expect(MUSIC_KEYS).toContain(musicForTheme('anything'));
+  });
+
+  it('never plays the menu loop in a level', () => {
+    // A theme without an entry falls back to the menu tune, so every theme
+    // the authored levels use has to have one.
+    for (const level of allLevels()) {
+      expect(musicForTheme(level.theme), level.id).not.toBe('music_menu');
+    }
   });
 
   it('has a file in public/audio for every key', () => {
