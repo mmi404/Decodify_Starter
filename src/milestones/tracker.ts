@@ -79,8 +79,22 @@ function announce(earned: EarnedMilestone): void {
   });
 }
 
-/** Reset the per-level counters. Call when a level starts. */
-function onLevelStarted(): void {
+/** The level the counters belong to. */
+let countedLevelId = '';
+
+/**
+ * Start counting for a level.
+ *
+ * A death restarts the scene and sends `level:started` again. What the
+ * courier did before the fall still happened in this level — the clock and
+ * the letters are kept across the respawn too — so the counters are kept. A
+ * new level has a new id, and a restart from the beginning clears the
+ * deaths: both start from zero.
+ */
+function onLevelStarted(payload: { levelId: string }): void {
+  if (payload.levelId === countedLevelId && session.deaths > 0) return;
+  countedLevelId = payload.levelId;
+
   levelRun.stomps = 0;
   levelRun.gates = 0;
   levelRun.cells = 0;
@@ -225,7 +239,7 @@ export function initMilestones(): void {
   if (started) return;
   started = true;
 
-  bus.on('level:started', () => onLevelStarted());
+  bus.on('level:started', (payload) => onLevelStarted(payload));
   bus.on('enemy:stomped', (payload) => onStomp(payload));
   bus.on('gate:opened', () => onGateOpened());
   bus.on('cell:collected', () => onCellCollected());
@@ -254,6 +268,7 @@ export function initMilestones(): void {
 /** Test hook: forget that the tracker was started. */
 export function resetMilestoneTracker(): void {
   started = false;
+  countedLevelId = '';
   levelRun.stomps = 0;
   levelRun.gates = 0;
   levelRun.prisms = 0;
