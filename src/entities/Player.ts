@@ -79,7 +79,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.dead) return;
 
     const dt = Math.min(delta, 40) / 1000;
-    const onGround = this.body.blocked.down;
+    // A body that is rising has already left the ground, even though this
+    // frame's step still found it standing there (the frame of a jump or of
+    // a spring launch). Counting that frame as ground would let a jump
+    // pressed at the pad replace the spring's push with a hop.
+    const onGround = this.body.blocked.down && this.body.velocity.y >= 0;
 
     // The Signal Cell's overdrive: a faster run and a higher jump for a while.
     const boosted = overdrive.active;
@@ -192,8 +196,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   springBounce(): void {
     this.body.setVelocityY(-TUNING.springVelocity);
     // The spring's push is fixed: letting go of the jump key must not cut it
-    // short, so there is no cut left to do for this launch.
+    // short, and a jump pressed at the pad must not replace it with a hop.
     this.jumpCutDone = true;
+    this.coyote = 0;
+    this.buffer = 0;
   }
 
   /**
