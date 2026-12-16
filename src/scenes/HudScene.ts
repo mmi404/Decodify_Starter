@@ -500,8 +500,10 @@ export class HudScene extends Phaser.Scene {
   }
 
   private pauseGame(): void {
-    if (this.scene.isPaused(SCENES.GAME)) return;
-    this.scene.pause(SCENES.GAME);
-    this.scene.launch(SCENES.PAUSE, { levelId: this.levelId });
+    // The game scene decides whether it can be paused (it cannot while the
+    // courier is dying or the run is over), so the button only asks. Pausing
+    // from here would let "Restart level" cancel a game over that is on its
+    // way.
+    bus.emit('input:pause', {});
   }
 }

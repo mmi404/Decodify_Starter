@@ -148,6 +148,8 @@ export interface GameEvents {
   'audio:muted': { muted: boolean };
   /** Touch button asked for a channel flip (same as pressing C). */
   'input:flip': Record<string, never>;
+  /** The HUD's pause button was pressed (same as pressing ESC or P). */
+  'input:pause': Record<string, never>;
   /**
    * An NPC caption appeared and wants the screen to itself.
    *

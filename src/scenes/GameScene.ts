@@ -139,6 +139,8 @@ export class GameScene extends Phaser.Scene {
 
   private finished = false;
   private dying = false;
+  /** True from the moment the last life is gone until the game-over screen. */
+  private over = false;
   private lastTileReport = 0;
   private lastJamReported = 0;
   /** True once the player has been warned about a Null Wall's jam. */
@@ -169,6 +171,7 @@ export class GameScene extends Phaser.Scene {
     this.levelDef = def;
     this.finished = false;
     this.dying = false;
+    this.over = false;
     this.hitStopping = false;
     this.lastJamReported = 0;
     this.nullWarned = false;
@@ -268,10 +271,12 @@ export class GameScene extends Phaser.Scene {
     this.bindKeys();
 
     const offFlip = bus.on('input:flip', () => this.flipChannel());
+    const offPause = bus.on('input:pause', () => this.pauseGame());
     this.cameras.main.fadeIn(220, 0, 0, 0);
 
     this.events.once('shutdown', () => {
       offFlip();
+      offPause();
       // The physics plugin may already have released its world here.
       this.physics.world?.resume();
       this.scene.stop(SCENES.HUD);
@@ -490,7 +495,10 @@ export class GameScene extends Phaser.Scene {
   private bindKeys(): void {
     onKeyPress(this, ['keydown-ESC', 'keydown-P'], () => this.pauseGame());
     onKeyPress(this, 'keydown-R', () => {
-      if (this.finished) return;
+      // Once the last life is gone the run is over and the game-over screen is
+      // on its way: restarting the scene here would cancel it and leave the
+      // player playing with no hearts.
+      if (this.finished || this.over) return;
       session.restartLevel();
       this.scene.restart({ levelId: this.levelDef.id });
     });
@@ -611,6 +619,8 @@ export class GameScene extends Phaser.Scene {
     const alive = gameState.loseLife();
     const deaths = session.recordDeath();
     bus.emit('player:died', { levelId: this.levelDef.id, cause: 'enemy', deaths });
+    // `gameOver` sets `over` at once, so no key can restart or pause the
+    // scene while the game-over screen is on its way.
     if (!alive) this.gameOver();
   }
 
@@ -1049,6 +1059,7 @@ export class GameScene extends Phaser.Scene {
 
     this.player.kill();
     const alive = gameState.loseLife();
+    if (!alive) this.over = true;
     const deaths = session.recordDeath();
     bus.emit('player:died', { levelId: this.levelDef.id, cause, deaths });
     this.cameras.main.shake(140, 0.009);
@@ -1061,6 +1072,9 @@ export class GameScene extends Phaser.Scene {
 
   private gameOver(): void {
     if (this.finished) return;
+    // Nothing may restart or pause the scene between here and the game-over
+    // screen: the queued hand-over is cancelled by either.
+    this.over = true;
     this.time.delayedCall(120, () => this.finishRun('gameover'));
   }
 
@@ -1134,7 +1148,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private pauseGame(): void {
-    if (this.finished || this.dying) return;
+    // `isPaused` matters for the HUD's button: the pause overlay does not
+    // swallow clicks, so a second click would launch a second pause menu.
+    if (this.finished || this.dying || this.over || this.scene.isPaused()) return;
     this.scene.pause();
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });
   }
