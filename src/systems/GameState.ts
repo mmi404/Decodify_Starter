@@ -13,6 +13,8 @@ class GameState {
   score = 0;
   /** Coins collected in the current level (saved as the level best). */
   levelCoins = 0;
+  /** Points earned in the current level (saved as the level best). */
+  levelScore = 0;
   currentLevelId = '';
 
   startRun(levelId: string): void {
@@ -27,6 +29,7 @@ class GameState {
   startLevel(levelId: string): void {
     this.currentLevelId = levelId;
     this.levelCoins = 0;
+    this.levelScore = 0;
     this.levelTimeMs = 0;
   }
 
@@ -39,6 +42,7 @@ class GameState {
 
   addScore(points: number): void {
     this.score += points;
+    this.levelScore += points;
     bus.emit('score:changed', { score: this.score });
   }
 
@@ -54,6 +58,7 @@ class GameState {
     this.coins = 0;
     this.score = 0;
     this.levelCoins = 0;
+    this.levelScore = 0;
     this.currentLevelId = '';
     this.levelTimeMs = 0;
     this.credits = 3;

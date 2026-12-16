@@ -1073,7 +1073,7 @@ export class GameScene extends Phaser.Scene {
 
     save.recordBest(this.levelDef.id, {
       coins: gameState.levelCoins,
-      score: gameState.score,
+      score: gameState.levelScore,
       timeMs: gameState.levelTimeMs,
     });
 
@@ -1083,7 +1083,7 @@ export class GameScene extends Phaser.Scene {
     bus.emit('level:complete', {
       levelId: this.levelDef.id,
       coins: gameState.levelCoins,
-      score: gameState.score,
+      score: gameState.levelScore,
       lives: gameState.lives,
       timeMs: gameState.levelTimeMs,
     });
@@ -1121,10 +1121,11 @@ export class GameScene extends Phaser.Scene {
     const result: RunResult = {
       outcome,
       levelId: this.levelDef.id,
-      // The coins of *this* level, not the run total: the result screen puts
-      // them next to "best on this level", which is also a per-level count.
+      // The coins and points of *this* level, not the run totals: the result
+      // screen puts them next to "best on this level", which is also a
+      // per-level count.
       coins: gameState.levelCoins,
-      score: gameState.score,
+      score: gameState.levelScore,
       lives: outcome === 'gameover' ? 0 : gameState.lives,
     };
 

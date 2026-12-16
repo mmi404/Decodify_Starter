@@ -58,4 +58,28 @@ describe('GameState coin counters', () => {
     // The run count is what the HUD shows, and it carries across levels.
     expect(gameState.coins).toBe(3);
   });
+
+  it('counts points in the level and in the run', () => {
+    gameState.reset();
+    gameState.startRun('1-1');
+
+    gameState.addScore(50);
+
+    expect(gameState.levelScore).toBe(50);
+    expect(gameState.score).toBe(50);
+  });
+
+  it('startLevel resets the level points but keeps the run score', () => {
+    gameState.reset();
+    gameState.startRun('1-1');
+    gameState.addScore(50);
+
+    gameState.startLevel('1-2');
+    gameState.addScore(20);
+
+    // The level best is per level, so the points of the first level must not
+    // end up in the second level's best.
+    expect(gameState.levelScore).toBe(20);
+    expect(gameState.score).toBe(70);
+  });
 });
