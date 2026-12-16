@@ -8,6 +8,7 @@ import {
   saveTuningOverrides,
 } from '@/config/physics';
 import { bus } from '@/core/EventBus';
+import { oncePerKeyEvent } from '@/ui/keyPress';
 
 /**
  * Live physics tuning panel. Toggle with `~`.
@@ -68,7 +69,7 @@ export class TuningPanel {
     this.container.destroy();
   }
 
-  private onKey = (event: KeyboardEvent): void => {
+  private onKey = oncePerKeyEvent((event: KeyboardEvent): void => {
     if (!this.open) return;
 
     if (event.code === 'BracketLeft') {
@@ -92,7 +93,7 @@ export class TuningPanel {
       this.refresh();
       bus.emit('tuning:changed', { key: 'all', value: 0 });
     }
-  };
+  });
 
   private refresh(): void {
     const lines = ['TUNING PANEL   ~ to close', ''];

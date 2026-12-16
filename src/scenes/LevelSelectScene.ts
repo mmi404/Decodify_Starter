@@ -20,7 +20,7 @@ import {
 } from '@/systems/guideMemory';
 import { session } from '@/systems/session';
 import { addCrtOverlay } from '@/ui/crt';
-import { onKeyPress } from '@/ui/keyPress';
+import { MENU_SETTLE_MS, isSettling, onKeyPress } from '@/ui/keyPress';
 import {
   CONFIRM_KEY_EVENTS,
   DOWN_KEY_EVENTS,
@@ -140,12 +140,16 @@ export class LevelSelectScene extends Phaser.Scene {
     // no card to select at all.
     this.select(Math.max(0, Math.min(this.selected, this.cards.length - 1)));
 
+    // A direction key held from the game is not a choice made here: `onKeys`
+    // ignores its repeats until it has been released (see `menuKeys.ts`).
     onKeys(this, LEFT_KEY_EVENTS, () => this.move(-1));
     onKeys(this, RIGHT_KEY_EVENTS, () => this.move(1));
     onKeys(this, UP_KEY_EVENTS, () => this.changeChannel(-1));
     onKeys(this, DOWN_KEY_EVENTS, () => this.changeChannel(1));
-    onKeyPress(this, CONFIRM_KEY_EVENTS, () => this.startSelected());
-    onKeyPress(this, 'keydown-G', () => this.openMilestones());
+    // The guide has only just opened. A second tap on the title (or a click
+    // that came with it) must not start a level before the player has seen it.
+    onKeyPress(this, CONFIRM_KEY_EVENTS, () => this.startSelected(), MENU_SETTLE_MS);
+    onKeyPress(this, 'keydown-G', () => this.openMilestones(), MENU_SETTLE_MS);
     onKeyPress(this, 'keydown-U', () => {
       if (this.starting) return;
       const ids = channelGuide().flatMap((entry) =>
@@ -154,12 +158,12 @@ export class LevelSelectScene extends Phaser.Scene {
       save.unlockAll(ids);
       // Restart where the player is: the guide is still on the same channel.
       this.scene.restart({ restore: true });
-    });
+    }, MENU_SETTLE_MS);
     onKeyPress(this, 'keydown-ESC', () => {
       if (this.starting) return;
       playSfx('sfx_back', 0.4);
       this.scene.start(SCENES.TITLE);
-    });
+    }, MENU_SETTLE_MS);
     onKeyPress(this, 'keydown', (event) => {
       if (this.starting) return;
       const match = /^Digit([1-8])$/.exec(event.code);
@@ -169,7 +173,7 @@ export class LevelSelectScene extends Phaser.Scene {
         this.select(index);
         this.startSelected();
       }
-    });
+    }, MENU_SETTLE_MS);
     this.cameras.main.fadeIn(220, 0, 0, 0);
   }
 
@@ -383,7 +387,9 @@ export class LevelSelectScene extends Phaser.Scene {
       if (!this.starting) this.select(cardIndex);
     });
     container.on('pointerdown', () => {
-      if (this.starting) return;
+      // Same as the keys: the click that opened the guide (and a second click
+      // of a double click on the title) is not a choice yet.
+      if (this.starting || isSettling(this)) return;
       this.select(cardIndex);
       this.startSelected();
     });

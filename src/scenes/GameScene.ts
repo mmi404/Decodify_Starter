@@ -141,6 +141,8 @@ export class GameScene extends Phaser.Scene {
   private dying = false;
   /** True from the moment the last life is gone until the game-over screen. */
   private over = false;
+  /** True from the moment a pause has been asked for until play starts again. */
+  private pausing = false;
   private lastTileReport = 0;
   private lastJamReported = 0;
   /** True once the player has been warned about a Null Wall's jam. */
@@ -172,6 +174,7 @@ export class GameScene extends Phaser.Scene {
     this.finished = false;
     this.dying = false;
     this.over = false;
+    this.pausing = false;
     this.hitStopping = false;
     this.lastJamReported = 0;
     this.nullWarned = false;
@@ -277,6 +280,7 @@ export class GameScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       offFlip();
       offPause();
+      this.pausing = false;
       // The physics plugin may already have released its world here.
       this.physics.world?.resume();
       this.scene.stop(SCENES.HUD);
@@ -289,6 +293,10 @@ export class GameScene extends Phaser.Scene {
 
   override update(time: number, delta: number): void {
     if (!this.level || !this.player) return;
+
+    // The game is running, so any pause that was asked for has happened and
+    // the next one may be asked for.
+    this.pausing = false;
 
     // Live-tunable gravity.
     this.physics.world.gravity.y = TUNING.gravity;
@@ -1150,7 +1158,11 @@ export class GameScene extends Phaser.Scene {
   private pauseGame(): void {
     // `isPaused` matters for the HUD's button: the pause overlay does not
     // swallow clicks, so a second click would launch a second pause menu.
-    if (this.finished || this.dying || this.over || this.scene.isPaused()) return;
+    // `pausing` covers the frame in between: a pause asked for is only
+    // carried out on the next frame, so a second key press (or click) that
+    // arrives before then would queue a second pause and a second menu.
+    if (this.finished || this.dying || this.over || this.pausing || this.scene.isPaused()) return;
+    this.pausing = true;
     this.scene.pause();
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });
   }

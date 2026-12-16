@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { oncePerKeyEvent } from './keyPress';
 
 /**
  * The key bindings every menu shares.
@@ -24,13 +25,25 @@ export const CONFIRM_KEY_EVENTS = ['keydown-ENTER', 'keydown-SPACE'] as const;
  *
  * Phaser only ever fires `keydown-LEFT` for the arrow key, so a menu that
  * wants `A` to move left has to ask for it separately.
+ *
+ * Auto-repeats are wanted here: holding an arrow keeps walking through a
+ * menu. A key that was already down when the screen opened is another thing:
+ * the player is holding it for the screen they came from (the courier was
+ * running right when the guide opened), so its repeats are ignored until the
+ * key has been released and pressed again.
  */
-export function onKeys(
-  scene: Phaser.Scene,
-  events: readonly string[],
-  handler: () => void,
-): void {
+export function onKeys(scene: Phaser.Scene, events: readonly string[], handler: () => void): void {
   const keyboard = scene.input.keyboard;
   if (!keyboard) return;
-  for (const event of events) keyboard.on(event, handler);
+  const pressedHere = new Set<string>();
+  for (const event of events) {
+    keyboard.on(
+      event,
+      oncePerKeyEvent((native) => {
+        if (native.repeat && !pressedHere.has(native.code)) return;
+        pressedHere.add(native.code);
+        handler();
+      }),
+    );
+  }
 }

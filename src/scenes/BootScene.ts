@@ -99,6 +99,8 @@ export class TitleScene extends Phaser.Scene {
   private resetArmed = false;
   private resetArmEvent?: Phaser.Time.TimerEvent;
   private footer!: Phaser.GameObjects.Text;
+  /** True once the guide has been asked for, until this screen comes back. */
+  private leaving = false;
 
   constructor() {
     super(SCENES.TITLE);
@@ -109,6 +111,7 @@ export class TitleScene extends Phaser.Scene {
     // would otherwise leave the erase armed and the next single R press wipes
     // the save.
     this.resetArmed = false;
+    this.leaving = false;
     this.events.once('shutdown', () => {
       this.resetArmEvent?.remove(false);
       this.resetArmEvent = undefined;
@@ -221,6 +224,10 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private play(): void {
+    // A key and a click (or ENTER and SPACE) can both land before the screen
+    // changes. Asking twice would start the guide twice.
+    if (this.leaving) return;
+    this.leaving = true;
     // From the title the guide always opens on CH 01, whatever the save
     // holds: an old save can have a level unlocked on any channel.
     this.scene.start(SCENES.LEVEL_SELECT, { restore: false });

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { MENU_SETTLE_MS } from '../../src/ui/keyPress';
 
 /**
  * Browser checks for the Puku advisor popup.
@@ -37,9 +38,30 @@ async function bootToLevelSelect(page: Page): Promise<void> {
     .toContain('LevelSelect');
 }
 
+/**
+ * Waits until a screen that has just appeared is ready to take a key press.
+ *
+ * A new screen ignores keys for its first half second (`MENU_SETTLE_MS`): a
+ * second tap on the title must not start a level from the guide. The test
+ * waits for the scene's own clock to pass that moment, so one press is still
+ * one press.
+ */
+async function waitForKeys(page: Page, key: string): Promise<void> {
+  await page.waitForFunction(
+    ([sceneKey, settleMs]) => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      const scene = game?.scene.getScene(sceneKey);
+      return Boolean(scene) && game.scene.isActive(sceneKey) && scene.time.now - scene.time.startTime >= settleMs;
+    },
+    [key, MENU_SETTLE_MS] as const,
+    { timeout: 30_000, polling: 'raf' },
+  );
+}
+
 /** Waits until the game and its HUD are running. */
 async function bootToLevel(page: Page): Promise<void> {
   await bootToLevelSelect(page);
+  await waitForKeys(page, 'LevelSelect');
   await page.keyboard.press('Enter');
   await expect
     .poll(() => activeScenes(page), { timeout: 30_000 })

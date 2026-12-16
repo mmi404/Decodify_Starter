@@ -9,7 +9,7 @@ import { save } from '@/systems/SaveManager';
 import { session } from '@/systems/session';
 import { Button } from '@/ui/Button';
 import { addCrtOverlay } from '@/ui/crt';
-import { onKeyPress } from '@/ui/keyPress';
+import { MENU_SETTLE_MS, onKeyPress } from '@/ui/keyPress';
 import { CONFIRM_KEY_EVENTS } from '@/ui/menuKeys';
 import { formatTime } from '@/utils/time';
 import type { RunResult } from '@/types';
@@ -235,12 +235,14 @@ export class ResultScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
+    // The player is still pressing keys for the level they just finished:
+    // the card has to be on screen for a moment before a press can act on it.
     onKeyPress(this, CONFIRM_KEY_EVENTS, () => {
       if (nextId) this.startNext(nextId);
       else this.toSelect();
-    });
-    onKeyPress(this, 'keydown-ESC', () => this.toSelect());
-    onKeyPress(this, 'keydown-R', () => this.retry());
+    }, MENU_SETTLE_MS);
+    onKeyPress(this, 'keydown-ESC', () => this.toSelect(), MENU_SETTLE_MS);
+    onKeyPress(this, 'keydown-R', () => this.retry(), MENU_SETTLE_MS);
   }
 
   private createGameOver(data: RunResult): void {
@@ -295,9 +297,11 @@ export class ResultScene extends Phaser.Scene {
       callback: () => this.onCountdownTick(),
     });
 
-    onKeyPress(this, CONFIRM_KEY_EVENTS, () => this.tryContinue(data.levelId));
-    onKeyPress(this, 'keydown-R', () => this.tryContinue(data.levelId));
-    onKeyPress(this, 'keydown-ESC', () => this.giveUp());
+    // A continue credit must be a choice: SPACE still being mashed to jump
+    // when the last life went must not spend one.
+    onKeyPress(this, CONFIRM_KEY_EVENTS, () => this.tryContinue(data.levelId), MENU_SETTLE_MS);
+    onKeyPress(this, 'keydown-R', () => this.tryContinue(data.levelId), MENU_SETTLE_MS);
+    onKeyPress(this, 'keydown-ESC', () => this.giveUp(), MENU_SETTLE_MS);
   }
 
   private onCountdownTick(): void {

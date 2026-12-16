@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { Button } from '@/ui/Button';
-import { onKeyPress } from '@/ui/keyPress';
+import { MENU_SETTLE_MS, onKeyPress } from '@/ui/keyPress';
 import { input } from '@/systems/InputManager';
 import { session } from '@/systems/session';
 
@@ -69,9 +69,11 @@ export class PauseScene extends Phaser.Scene {
       .setDepth(DEPTH.overlay);
     if (controls.width > GAME.WIDTH - 40) controls.setScale((GAME.WIDTH - 40) / controls.width);
 
-    onKeyPress(this, ['keydown-ESC', 'keydown-P', 'keydown-SPACE'], () => this.resume());
-    onKeyPress(this, 'keydown-R', () => this.restart());
-    onKeyPress(this, 'keydown-Q', () => this.quit());
+    // The menu has only just opened: the ESC that paused the game (pressed
+    // twice) or a SPACE still mashed for a jump must not close it again.
+    onKeyPress(this, ['keydown-ESC', 'keydown-P', 'keydown-SPACE'], () => this.resume(), MENU_SETTLE_MS);
+    onKeyPress(this, 'keydown-R', () => this.restart(), MENU_SETTLE_MS);
+    onKeyPress(this, 'keydown-Q', () => this.quit(), MENU_SETTLE_MS);
   }
 
   private resume(): void {
