@@ -9,7 +9,8 @@ import { save } from '@/systems/SaveManager';
 import { session } from '@/systems/session';
 import { Button } from '@/ui/Button';
 import { addCrtOverlay } from '@/ui/crt';
-import { CONFIRM_KEY_EVENTS, onKeys } from '@/ui/menuKeys';
+import { onKeyPress } from '@/ui/keyPress';
+import { CONFIRM_KEY_EVENTS } from '@/ui/menuKeys';
 import { formatTime } from '@/utils/time';
 import type { RunResult } from '@/types';
 
@@ -234,12 +235,12 @@ export class ResultScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
-    onKeys(this, CONFIRM_KEY_EVENTS, () => {
+    onKeyPress(this, CONFIRM_KEY_EVENTS, () => {
       if (nextId) this.startNext(nextId);
       else this.toSelect();
     });
-    this.input.keyboard?.on('keydown-ESC', () => this.toSelect());
-    this.input.keyboard?.on('keydown-R', () => this.retry());
+    onKeyPress(this, 'keydown-ESC', () => this.toSelect());
+    onKeyPress(this, 'keydown-R', () => this.retry());
   }
 
   private createGameOver(data: RunResult): void {
@@ -294,9 +295,9 @@ export class ResultScene extends Phaser.Scene {
       callback: () => this.onCountdownTick(),
     });
 
-    onKeys(this, CONFIRM_KEY_EVENTS, () => this.tryContinue(data.levelId));
-    this.input.keyboard?.on('keydown-R', () => this.tryContinue(data.levelId));
-    this.input.keyboard?.on('keydown-ESC', () => this.giveUp());
+    onKeyPress(this, CONFIRM_KEY_EVENTS, () => this.tryContinue(data.levelId));
+    onKeyPress(this, 'keydown-R', () => this.tryContinue(data.levelId));
+    onKeyPress(this, 'keydown-ESC', () => this.giveUp());
   }
 
   private onCountdownTick(): void {

@@ -7,6 +7,7 @@ import { MILESTONES } from '@/milestones/milestones';
 import { earnedMap, earnedTierCount, statsFor, totalTierCount } from '@/milestones/progress';
 import { save } from '@/systems/SaveManager';
 import { addCrtOverlay } from '@/ui/crt';
+import { onKeyPress } from '@/ui/keyPress';
 import {
   CONFIRM_KEY_EVENTS,
   DOWN_KEY_EVENTS,
@@ -106,11 +107,11 @@ export class MilestonesScene extends Phaser.Scene {
     onKeys(this, DOWN_KEY_EVENTS, () => this.scrollBy(1));
     // The milestones page is only reachable from the guide, so going back
     // returns to the channel the player was looking at.
-    this.input.keyboard?.on('keydown-ESC', () => {
+    onKeyPress(this, 'keydown-ESC', () => {
       playSfx('sfx_back', 0.4);
       this.scene.start(SCENES.LEVEL_SELECT, { restore: true });
     });
-    onKeys(this, CONFIRM_KEY_EVENTS, () => {
+    onKeyPress(this, CONFIRM_KEY_EVENTS, () => {
       playSfx('sfx_back', 0.4);
       this.scene.start(SCENES.LEVEL_SELECT, { restore: true });
     });

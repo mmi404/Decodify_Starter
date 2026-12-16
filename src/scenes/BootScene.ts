@@ -13,6 +13,7 @@ import { PLAYER_SPEC } from '@/content/player';
 import { initMilestones } from '@/milestones/tracker';
 import { save } from '@/systems/SaveManager';
 import { addCrtOverlay } from '@/ui/crt';
+import { onKeyPress } from '@/ui/keyPress';
 
 /**
  * Boot: build the generated art and restore tuning, then move on.
@@ -213,10 +214,9 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(1, 0)
       .setDepth(1000);
 
-    this.input.keyboard?.on('keydown-ENTER', () => this.play());
-    this.input.keyboard?.on('keydown-SPACE', () => this.play());
+    onKeyPress(this, ['keydown-ENTER', 'keydown-SPACE'], () => this.play());
     this.input.once('pointerdown', () => this.play());
-    this.input.keyboard?.on('keydown-R', () => this.resetProgress());
+    onKeyPress(this, 'keydown-R', () => this.resetProgress());
     this.cameras.main.fadeIn(220, 0, 0, 0);
   }
 

@@ -49,6 +49,7 @@ import { prismFlip } from '@/systems/prism';
 import { save } from '@/systems/SaveManager';
 import { session } from '@/systems/session';
 import { TuningPanel } from '@/ui/TuningPanel';
+import { onKeyPress } from '@/ui/keyPress';
 import type { DeathCause, LevelDef, RunResult } from '@/types';
 
 export interface WorldGroups {
@@ -487,15 +488,14 @@ export class GameScene extends Phaser.Scene {
   }
 
   private bindKeys(): void {
-    this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
-    this.input.keyboard?.on('keydown-P', () => this.pauseGame());
-    this.input.keyboard?.on('keydown-R', () => {
+    onKeyPress(this, ['keydown-ESC', 'keydown-P'], () => this.pauseGame());
+    onKeyPress(this, 'keydown-R', () => {
       if (this.finished) return;
       session.restartLevel();
       this.scene.restart({ levelId: this.levelDef.id });
     });
-    this.input.keyboard?.on('keydown-C', () => this.flipChannel());
-    this.input.keyboard?.on('keydown-X', () => this.doRewind());
+    onKeyPress(this, 'keydown-C', () => this.flipChannel());
+    onKeyPress(this, 'keydown-X', () => this.doRewind());
     // The Sequence Gate's arrows: the number keys 1 to 4. They are not the
     // arrow keys, because the arrow keys are how the courier moves.
     //
@@ -512,12 +512,12 @@ export class GameScene extends Phaser.Scene {
       ['NUMPAD_THREE', Phaser.Input.Keyboard.KeyCodes.NUMPAD_THREE],
       ['NUMPAD_FOUR', Phaser.Input.Keyboard.KeyCodes.NUMPAD_FOUR],
     ] as const) {
-      this.input.keyboard?.on(`keydown-${name}`, () => {
+      onKeyPress(this, `keydown-${name}`, () => {
         const gateInput = gateInputFromKey(code);
         if (gateInput) this.pressSequenceGates(gateInput);
       });
     }
-    this.input.keyboard?.on('keydown-BACKTICK', () => {
+    onKeyPress(this, 'keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
       this.tuning.toggle();
     });

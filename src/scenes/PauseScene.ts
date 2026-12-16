@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { Button } from '@/ui/Button';
+import { onKeyPress } from '@/ui/keyPress';
 import { input } from '@/systems/InputManager';
 import { session } from '@/systems/session';
 
@@ -68,12 +69,9 @@ export class PauseScene extends Phaser.Scene {
       .setDepth(DEPTH.overlay);
     if (controls.width > GAME.WIDTH - 40) controls.setScale((GAME.WIDTH - 40) / controls.width);
 
-    this.input.keyboard?.on('keydown-ESC', () => this.resume());
-    this.input.keyboard?.on('keydown-P', () => this.resume());
-    this.input.keyboard?.on('keydown-R', () => this.restart());
-    this.input.keyboard?.on('keydown-Q', () => this.quit());
-    // Space resumes, like it does everywhere else in the game.
-    this.input.keyboard?.on('keydown-SPACE', () => this.resume());
+    onKeyPress(this, ['keydown-ESC', 'keydown-P', 'keydown-SPACE'], () => this.resume());
+    onKeyPress(this, 'keydown-R', () => this.restart());
+    onKeyPress(this, 'keydown-Q', () => this.quit());
   }
 
   private resume(): void {

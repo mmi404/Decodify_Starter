@@ -20,6 +20,7 @@ import {
 } from '@/systems/guideMemory';
 import { session } from '@/systems/session';
 import { addCrtOverlay } from '@/ui/crt';
+import { onKeyPress } from '@/ui/keyPress';
 import {
   CONFIRM_KEY_EVENTS,
   DOWN_KEY_EVENTS,
@@ -143,9 +144,9 @@ export class LevelSelectScene extends Phaser.Scene {
     onKeys(this, RIGHT_KEY_EVENTS, () => this.move(1));
     onKeys(this, UP_KEY_EVENTS, () => this.changeChannel(-1));
     onKeys(this, DOWN_KEY_EVENTS, () => this.changeChannel(1));
-    onKeys(this, CONFIRM_KEY_EVENTS, () => this.startSelected());
-    this.input.keyboard?.on('keydown-G', () => this.openMilestones());
-    this.input.keyboard?.on('keydown-U', () => {
+    onKeyPress(this, CONFIRM_KEY_EVENTS, () => this.startSelected());
+    onKeyPress(this, 'keydown-G', () => this.openMilestones());
+    onKeyPress(this, 'keydown-U', () => {
       if (this.starting) return;
       const ids = channelGuide().flatMap((entry) =>
         entry.slots.flatMap((slot) => (slot.level ? [slot.level.id] : [])),
@@ -154,12 +155,12 @@ export class LevelSelectScene extends Phaser.Scene {
       // Restart where the player is: the guide is still on the same channel.
       this.scene.restart({ restore: true });
     });
-    this.input.keyboard?.on('keydown-ESC', () => {
+    onKeyPress(this, 'keydown-ESC', () => {
       if (this.starting) return;
       playSfx('sfx_back', 0.4);
       this.scene.start(SCENES.TITLE);
     });
-    this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
+    onKeyPress(this, 'keydown', (event) => {
       if (this.starting) return;
       const match = /^Digit([1-8])$/.exec(event.code);
       if (!match) return;
