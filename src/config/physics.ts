@@ -48,6 +48,18 @@ export const TUNING = {
   knockbackY: 300,
 };
 
+/**
+ * The vertical speed limit a body gets this frame.
+ *
+ * Phaser clamps the vertical speed in *both* directions, so the terminal
+ * fall speed also clipped every launch that was faster than it: the spring's
+ * push of 1000 px/s was cut to 900 on the next frame. Rising is never held
+ * below the spring's push; falling still stops at the terminal speed.
+ */
+export function maxVerticalSpeed(vy: number): number {
+  return vy < 0 ? Math.max(TUNING.maxFall, TUNING.springVelocity) : TUNING.maxFall;
+}
+
 export type TuningKey = keyof typeof TUNING;
 
 export interface TuningMeta {
