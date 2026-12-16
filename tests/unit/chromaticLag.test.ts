@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { EchoField, LAG_MS, LagBrain, LagTrail, ECHO_LIFE_MS } from '../../src/systems/lag';
 import {
   FlickerBrain,
+  FlickerPass,
   FLICKER_OPEN_MS,
   FLICKER_PERIOD_MS,
   FLICKER_SOLID_MS,
@@ -246,6 +247,78 @@ describe('the data block', () => {
     const brain = new FlickerBrain();
     expect(brain.update(FLICKER_SOLID_MS + 10, false)).toBe('warn');
     expect(brain.solid).toBe(true);
+  });
+});
+
+/* --------------------------------------------- getting through a data block */
+
+describe('getting through a data block', () => {
+  /** A pillar one tile wide and three tall, standing on the floor. */
+  const pillar = { x: 1280, y: 384, w: 32, h: 96 };
+
+  it('does not count a courier who is not at the block', () => {
+    const pass = new FlickerPass(pillar);
+    expect(pass.update(100, false, true)).toBe(false);
+    expect(pass.update(900, false, true)).toBe(false);
+  });
+
+  it('does not count a courier waiting beside the block for the beat', () => {
+    const pass = new FlickerPass(pillar);
+    // Standing against the solid block, then against the open one.
+    expect(pass.update(1272, true, false)).toBe(false);
+    expect(pass.update(1272, true, true)).toBe(false);
+    expect(pass.update(1272, true, true)).toBe(false);
+  });
+
+  it('counts the courier who walks through the open block', () => {
+    const pass = new FlickerPass(pillar);
+    pass.update(1272, false, true);
+    expect(pass.update(1288, true, true)).toBe(false);
+    // The middle of the courier (x = 1296) crosses the middle of the block.
+    expect(pass.update(1304, true, true)).toBe(true);
+  });
+
+  it('counts it only once, however long the courier stays in the block', () => {
+    const pass = new FlickerPass(pillar);
+    pass.update(1272, false, true);
+    pass.update(1288, true, true);
+    expect(pass.update(1304, true, true)).toBe(true);
+    expect(pass.update(1308, true, true)).toBe(false);
+    expect(pass.update(1320, false, true)).toBe(false);
+    expect(pass.update(1340, false, true)).toBe(false);
+  });
+
+  it('does not count a courier who steps in and backs out again', () => {
+    const pass = new FlickerPass(pillar);
+    pass.update(1272, false, true);
+    expect(pass.update(1288, true, true)).toBe(false);
+    expect(pass.update(1272, false, true)).toBe(false);
+  });
+
+  it('does not count a courier who jumps on the spot inside the block', () => {
+    const pass = new FlickerPass(pillar);
+    pass.update(1272, false, true);
+    pass.update(1288, true, true);
+    // The block holds open while the courier is in it, and the courier
+    // leaves the ground and lands again without going anywhere.
+    expect(pass.update(1288, true, true)).toBe(false);
+    expect(pass.update(1288, false, true)).toBe(false);
+    expect(pass.update(1288, true, true)).toBe(false);
+  });
+
+  it('does not count a courier who walks through while the block is closed', () => {
+    const pass = new FlickerPass(pillar);
+    pass.update(1272, false, false);
+    expect(pass.update(1288, true, false)).toBe(false);
+    expect(pass.update(1304, true, false)).toBe(false);
+    expect(pass.update(1320, false, false)).toBe(false);
+  });
+
+  it('counts a courier who goes back through the other way', () => {
+    const pass = new FlickerPass(pillar);
+    pass.update(1320, false, true);
+    expect(pass.update(1304, true, true)).toBe(false);
+    expect(pass.update(1288, true, true)).toBe(true);
   });
 });
 

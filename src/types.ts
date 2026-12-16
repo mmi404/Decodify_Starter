@@ -185,6 +185,8 @@ export interface GameEvents {
   'lag:echoed': { x: number; y: number };
   /** A Data Block opened on the beat. */
   'flicker:opened': { x: number; y: number };
+  /** The courier got through a Data Block while it was open. */
+  'flicker:passed': { x: number; y: number };
 
   /* ---- VHS Rewind additions (the three new mechanics) ---- */
   /** The courier picked up a Rewind Spool and banked a rewind. */

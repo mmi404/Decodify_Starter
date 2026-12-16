@@ -774,10 +774,13 @@ export class GameScene extends Phaser.Scene {
    * Advance every Data Block on the beat.
    *
    * A block that would go solid while the courier is touching it stays open
-   * until they step clear, so it can never close on them.
+   * until they step clear, so it can never close on them. The block is also
+   * told where the middle of the courier is, so it can tell a courier who got
+   * through it from one who only stood against it.
    */
   private updateFlickers(time: number): void {
     const body = this.player.body;
+    const cx = body.center.x;
     for (const child of this.groups.flickerBlocks.getChildren()) {
       const block = (child as Phaser.GameObjects.Rectangle).getData('owner') as
         | DataBlock
@@ -788,7 +791,7 @@ export class GameScene extends Phaser.Scene {
         body.left < block.rect.x + block.rect.w &&
         body.bottom > block.rect.y &&
         body.top < block.rect.y + block.rect.h;
-      block.tick(time, touching);
+      block.tick(time, cx, touching);
     }
   }
 

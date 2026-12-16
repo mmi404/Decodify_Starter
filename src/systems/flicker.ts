@@ -132,6 +132,58 @@ export class FlickerBrain {
 }
 
 /**
+ * Notices when the courier really gets through a Data Block.
+ *
+ * A block counts once, and only when the courier reached it while it was open
+ * and carried on across its middle: standing beside a block, waiting for the
+ * beat, or stepping in and back out the way you came never counts.
+ *
+ * A block is a pillar the courier walks *through*, so only the sideways
+ * crossing counts. A courier who jumps while standing in an open block has
+ * not gone anywhere.
+ *
+ * It is fed the middle of the courier's body every frame, and whether the
+ * courier's body is touching the block. The side the courier came in from is
+ * where their middle was on the frame before they reached the block.
+ */
+export class FlickerPass {
+  /** True while the courier is touching the block and the block is open. */
+  private inside = false;
+  /** True once the courier has been through this block. */
+  private done = false;
+  /** Where the courier's middle was last frame. */
+  private lastX = 0;
+  /** Which side of the block's middle the courier came in from. */
+  private fromX = 0;
+
+  constructor(private readonly rect: { x: number; y: number; w: number; h: number }) {}
+
+  /**
+   * Feed the middle of the courier's body for one frame.
+   *
+   * Returns true on the frame the courier crosses the middle of the open
+   * block for the first time.
+   */
+  update(cx: number, touching: boolean, open: boolean): boolean {
+    const inside = touching && open;
+    const middleX = this.rect.x + this.rect.w / 2;
+    let passed = false;
+
+    if (inside && !this.inside) {
+      this.fromX = Math.sign(this.lastX - middleX);
+    }
+    if (inside && !this.done && this.fromX !== 0 && Math.sign(cx - middleX) === -this.fromX) {
+      this.done = true;
+      passed = true;
+    }
+
+    this.inside = inside;
+    this.lastX = cx;
+    return passed;
+  }
+}
+
+/**
  * The solver's view of a Data Block.
  *
  * The check treats a Data Block as **ground but never a wall**. That is the

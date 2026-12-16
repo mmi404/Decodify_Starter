@@ -143,8 +143,8 @@ function onEchoCollected(): void {
   levelRun.echoes += 1;
 }
 
-/** A Data Block opened, and the courier got through it. */
-function onFlickerOpened(): void {
+/** The courier got through a Data Block while it was open. */
+function onFlickerPassed(): void {
   levelRun.flickers += 1;
 }
 
@@ -233,7 +233,7 @@ export function initMilestones(): void {
   bus.on('prism:collected', () => onPrismCollected());
   bus.on('nullwall:near', () => onNullWallNear());
   bus.on('echo:collected', () => onEchoCollected());
-  bus.on('flicker:opened', () => onFlickerOpened());
+  bus.on('flicker:passed', () => onFlickerPassed());
   bus.on('spool:collected', () => onSpoolCollected());
   bus.on('rewind:used', () => onRewindUsed());
   bus.on('bridge:retuned', () => onBridgeRetuned());

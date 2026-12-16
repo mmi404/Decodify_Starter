@@ -3,7 +3,7 @@ import { DEPTH, GAME } from '@/config/game';
 import { TEX } from '@/core/textures';
 import { playSfx } from '@/core/sfx';
 import { bus } from '@/core/EventBus';
-import { FlickerBrain, warnProgress, type FlickerState } from '@/systems/flicker';
+import { FlickerBrain, FlickerPass, warnProgress, type FlickerState } from '@/systems/flicker';
 import type { GameScene } from '@/scenes/GameScene';
 
 /**
@@ -35,6 +35,9 @@ export class DataBlock extends Phaser.GameObjects.Container {
   /** The brain that follows the shared beat. */
   readonly brain = new FlickerBrain();
 
+  /** Notices when the courier really gets through the block. */
+  private readonly pass: FlickerPass;
+
   /** The state the block was in last frame, so the sound plays once. */
   private lastState: FlickerState = 'solid';
 
@@ -50,6 +53,7 @@ export class DataBlock extends Phaser.GameObjects.Container {
     const height = h * size;
     super(scene, left + width / 2, top + height / 2);
     this.rect = { x: left, y: top, w: width, h: height };
+    this.pass = new FlickerPass(this.rect);
 
     scene.add.existing(this);
     this.setDepth(DEPTH.platforms);
@@ -85,9 +89,10 @@ export class DataBlock extends Phaser.GameObjects.Container {
    *
    * `touching` says whether the courier is standing on or against the block.
    * The block holds open while they are touching it, so it never closes on
-   * them.
+   * them. `cx` is the middle of the courier's body, and is what tells a
+   * courier who got through the block from one who only stood by it.
    */
-  tick(now: number, touching: boolean): void {
+  tick(now: number, cx: number, touching: boolean): void {
     const state = this.brain.update(now, touching);
     const body = this.solid.body as Phaser.Physics.Arcade.StaticBody;
     body.enable = state !== 'open';
@@ -97,10 +102,14 @@ export class DataBlock extends Phaser.GameObjects.Container {
       this.lastState = state;
     }
 
+    if (this.pass.update(cx, touching, state === 'open')) {
+      bus.emit('flicker:passed', { x: this.center.x, y: this.center.y });
+    }
+
     this.drawGlow(now, state);
   }
 
-  /** React to a new state: the sound and the "about to open" hint. */
+  /** React to a new state: the sound of the block opening. */
   private onStateChange(state: FlickerState): void {
     if (state === 'open') {
       playSfx('sfx_flicker', 0.35);
