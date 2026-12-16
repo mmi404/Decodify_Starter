@@ -149,5 +149,13 @@ describe('validateLevel: Signal Lost objects', () => {
     const floating = validateLevel(level({ objects: [{ type: 'goal', x: 3, y: 2 }, { type: 'checkpoint', x: 2, y: 1 }] }));
     expect(floating.errors).toEqual([]);
     expect(floating.warnings.join(' ')).toContain('no solid ground');
+
+    const onSpikes = validateLevel(
+      level({
+        map: ['#####', '#.^.#', '#####', '#####'],
+        objects: [{ type: 'goal', x: 1, y: 1 }, { type: 'checkpoint', x: 2, y: 1 }],
+      }),
+    );
+    expect(onSpikes.errors.join(' ')).toContain('spike tile');
   });
 });

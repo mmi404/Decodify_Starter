@@ -160,6 +160,10 @@ export function validateLevel(raw: unknown, source = '<level>'): ValidationResul
         const here = kindForChar(level as LevelDef, rows[cy]?.[cx] ?? '.');
         if (here === 'solid') {
           fail(`${where} is inside a solid tile`);
+        } else if (here === 'spike') {
+          // A respawn puts the player back on this tile, where the spikes
+          // would kill them at once.
+          fail(`${where} stands on a spike tile: a respawn there kills the player at once`);
         } else {
           const below = kindForChar(level as LevelDef, rows[cy + 1]?.[cx] ?? '.');
           if (below !== 'solid' && below !== 'oneway') {
