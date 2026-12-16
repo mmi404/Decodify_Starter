@@ -158,4 +158,16 @@ describe('validateLevel: Signal Lost objects', () => {
     );
     expect(onSpikes.errors.join(' ')).toContain('spike tile');
   });
+
+  it('rejects an enemy inside a solid tile', () => {
+    const inside = validateLevel(
+      level({ objects: [{ type: 'goal', x: 3, y: 2 }, { type: 'enemy.tracker', x: 0, y: 1 }] }),
+    );
+    expect(inside.errors.join(' ')).toContain('inside a solid tile');
+
+    const ok = validateLevel(
+      level({ objects: [{ type: 'goal', x: 3, y: 2 }, { type: 'enemy.tracker', x: 2, y: 2 }] }),
+    );
+    expect(ok.errors).toEqual([]);
+  });
 });

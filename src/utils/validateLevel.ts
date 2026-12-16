@@ -154,6 +154,15 @@ export function validateLevel(raw: unknown, source = '<level>'): ValidationResul
         if (object.h !== undefined && !isIntIn(object.h, 1, 8)) {
           fail(`${where} \`h\` must be an integer from 1 to 8`);
         }
+      } else if (object.type.startsWith('enemy.')) {
+        const ex = Math.floor(object.x);
+        const ey = Math.floor(object.y);
+        if (kindForChar(level as LevelDef, rows[ey]?.[ex] ?? '.') === 'solid') {
+          // An enemy placed in a wall does not stay where the level put it:
+          // it is pushed out of the tile, so what the player sees is not
+          // what the level says is there.
+          fail(`${where} is inside a solid tile`);
+        }
       } else if (object.type === 'checkpoint') {
         const cx = Math.floor(object.x);
         const cy = Math.floor(object.y);
