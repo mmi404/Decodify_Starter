@@ -29,6 +29,9 @@ export class LagDrone extends Enemy {
   /** The state the drone was in last frame, so the sound plays once. */
   private hunting = true;
 
+  /** Whether the drone was already sitting on its target last frame. */
+  private onTarget = false;
+
   constructor(scene: GameScene, x: number, y: number) {
     super(scene, x, y, TEX.lagDrone, 0);
     this.kind = 'lag';
@@ -70,11 +73,15 @@ export class LagDrone extends Enemy {
     const velocity = this.brain.velocity(target, { x: this.x, y: this.y });
     this.body.setVelocity(velocity.x, velocity.y);
 
-    // The drone arrived: its eye flares and it says something.
-    if (this.arrived(target)) {
+    // The drone arrived: its eye flares and it says something. Only the
+    // moment of arriving counts: a drone that sits on its target for a
+    // second would otherwise say it again on every frame.
+    const arrived = this.arrived(target);
+    if (arrived && !this.onTarget) {
       playSfx('sfx_lag', 0.25);
       bus.emit('lag:near', { x: this.x, y: this.y });
     }
+    this.onTarget = arrived;
   }
 
   /** True when the drone is on top of its target. */
