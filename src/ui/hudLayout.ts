@@ -206,3 +206,15 @@ export function slotsRight(count: number): number {
 export function overlaps(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
+
+/**
+ * True when a level's objects ask for the lane readout on the second row.
+ *
+ * Band blocks are solid in one lane, and so is a Signal Bridge, so a level
+ * with either one tells the player which lane they are in. The readout used
+ * to be drawn for band blocks only, which left the bridge levels without it
+ * although their hint says to press C to match the bridge to the lane.
+ */
+export function showsLane(objects: readonly { type: string }[]): boolean {
+  return objects.some((o) => o.type === 'block.band' || o.type === 'block.bridge');
+}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GAME } from '../../src/config/game';
+import { allLevels } from '../../src/levels/worlds';
 import {
   BAND_RIGHT,
   COINS_X,
@@ -24,6 +25,7 @@ import {
   overdriveLabelRect,
   rewindRect,
   scoreRect,
+  showsLane,
   slotX,
   slotsRight,
   timerRect,
@@ -147,5 +149,33 @@ describe('the HUD second row', () => {
 
   it('puts no slots at all when there is no word', () => {
     expect(slotsRight(0)).toBe(86);
+  });
+});
+
+describe('the lane readout', () => {
+  it('is drawn for band blocks', () => {
+    expect(showsLane([{ type: 'block.band' }])).toBe(true);
+  });
+
+  it('is drawn for a Signal Bridge', () => {
+    // A bridge is solid in one lane, and the bridge levels tell the player to
+    // press C to match the bridge to their lane. Without the readout they
+    // cannot see which lane they are in.
+    expect(showsLane([{ type: 'block.bridge' }])).toBe(true);
+  });
+
+  it('is not drawn for a level without lanes', () => {
+    expect(showsLane([{ type: 'coin' }, { type: 'enemy.walker' }])).toBe(false);
+    expect(showsLane([])).toBe(false);
+  });
+
+  it('is drawn on every shipped level that has something solid in one lane', () => {
+    const withLanes = allLevels().filter((level) =>
+      (level.objects ?? []).some((o) => o.type === 'block.band' || o.type === 'block.bridge'),
+    );
+    expect(withLanes.length).toBeGreaterThan(0);
+    for (const level of withLanes) {
+      expect(showsLane(level.objects ?? []), level.id).toBe(true);
+    }
   });
 });

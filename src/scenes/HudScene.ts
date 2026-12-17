@@ -31,6 +31,7 @@ import {
   SCORE_X,
   TIMER_X,
   TOP_BAR_MID,
+  showsLane,
   slotX,
 } from '@/ui/hudLayout';
 import { parFor } from '@/data/parTimes';
@@ -93,7 +94,7 @@ export class HudScene extends Phaser.Scene {
     const ch = CHANNELS[themeName] ?? CHANNELS.meadow;
     const theme = resolveTheme(themeName);
 
-    // Collect gate words (left to right) and whether the level uses bands.
+    // Collect gate words (left to right) and whether the level uses lanes.
     const objects = level?.objects ?? [];
     this.words = objects
       .filter((o) => o.type === 'gate.cipher')
@@ -108,7 +109,7 @@ export class HudScene extends Phaser.Scene {
     this.wordSlots = [];
     this.wordLabel = undefined;
     this.bandText = undefined;
-    const usesBands = objects.some((o) => o.type === 'block.band');
+    const usesBands = showsLane(objects);
 
     /* ---------------------------------------------------------- top bar */
     this.add
