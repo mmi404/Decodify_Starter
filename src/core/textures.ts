@@ -154,16 +154,18 @@ function drawGrassTop(ctx: Ctx): void {
 
 function drawOneway(ctx: Ctx): void {
   ctx.clearRect(0, 0, 32, 32);
+  // The plank starts at the top edge of its tile, because that edge is where
+  // the courier's feet are when they stand on it.
   ctx.fillStyle = '#c98a4b';
-  ctx.fillRect(0, 6, 32, 8);
+  ctx.fillRect(0, 0, 32, 8);
   ctx.fillStyle = '#e8ab63';
-  ctx.fillRect(0, 6, 32, 3);
+  ctx.fillRect(0, 0, 32, 3);
   ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
-  ctx.fillRect(0, 12, 32, 2);
+  ctx.fillRect(0, 6, 32, 2);
   // a hint of support so the platform reads as solid
   ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
-  ctx.fillRect(6, 14, 3, 4);
-  ctx.fillRect(23, 14, 3, 4);
+  ctx.fillRect(6, 8, 3, 4);
+  ctx.fillRect(23, 8, 3, 4);
 }
 
 function drawSpike(ctx: Ctx): void {
