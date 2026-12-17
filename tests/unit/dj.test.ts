@@ -221,6 +221,31 @@ describe('the Green Glass intro tape', () => {
     expect(priorityForKind('charger_intro')).toBe(LinePriority.Important);
     expect(priorityForKind('deadwall_intro')).toBe(LinePriority.Important);
   });
+
+  it('marks every mechanic intro important and excited', () => {
+    // Each of the fifteen mechanics Puku introduces gets its own line, and it
+    // has to cut in on a channel intro and show Puku's excited face.
+    for (const kind of [
+      'cell_intro',
+      'charger_intro',
+      'deadwall_intro',
+      'prism_intro',
+      'twin_intro',
+      'nullwall_intro',
+      'echo_intro',
+      'lag_intro',
+      'flicker_intro',
+      'spool_intro',
+      'tracker_intro',
+      'bridge_intro',
+      'flare_intro',
+      'umbra_intro',
+      'sequence_intro',
+    ] as const) {
+      expect(priorityForKind(kind), kind).toBe(LinePriority.Important);
+      expect(moodForKind(kind), kind).toBe('excited');
+    }
+  });
 });
 
 describe('new event triggers', () => {

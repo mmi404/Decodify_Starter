@@ -440,6 +440,30 @@ function onFlickerOpened(): void {
   introduceMechanic('data block', 'flicker_intro', 'mechanic_data_block');
 }
 
+function onSpoolCollected(): void {
+  introduceMechanic('rewind spool', 'spool_intro', 'mechanic_rewind_spool');
+}
+
+function onTrackerNear(): void {
+  introduceMechanic('tracker', 'tracker_intro', 'mechanic_tracker');
+}
+
+function onBridgeRetuned(): void {
+  introduceMechanic('signal bridge', 'bridge_intro', 'mechanic_signal_bridge');
+}
+
+function onFlareCollected(): void {
+  introduceMechanic('flare', 'flare_intro', 'mechanic_flare');
+}
+
+function onUmbraNear(): void {
+  introduceMechanic('umbra', 'umbra_intro', 'mechanic_umbra');
+}
+
+function onSequenceOpened(): void {
+  introduceMechanic('sequence gate', 'sequence_intro', 'mechanic_sequence_gate');
+}
+
 function onLevelComplete(p: { levelId: string; coins: number; score: number; lives: number }): void {
   // Sign-off: no spare-line cache and no delay. If the limiter refuses, `fire` plays tape.
   // Same time the result screen shows (GameScene emits this before the result scene reads it).
@@ -497,6 +521,12 @@ export function initSignalFm(): void {
   bus.on('lag:near', () => guarded(() => onLagSeen()));
   bus.on('lag:echoed', () => guarded(() => onLagSeen()));
   bus.on('flicker:opened', () => guarded(() => onFlickerOpened()));
+  bus.on('spool:collected', () => guarded(() => onSpoolCollected()));
+  bus.on('tracker:near', () => guarded(() => onTrackerNear()));
+  bus.on('bridge:retuned', () => guarded(() => onBridgeRetuned()));
+  bus.on('flare:collected', () => guarded(() => onFlareCollected()));
+  bus.on('umbra:near', () => guarded(() => onUmbraNear()));
+  bus.on('sequence:opened', () => guarded(() => onSequenceOpened()));
 }
 
 function guarded(fn: () => void): void {

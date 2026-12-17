@@ -133,6 +133,12 @@ export function priorityForKind(kind: TapeKind): LinePriority {
     case 'echo_intro':
     case 'lag_intro':
     case 'flicker_intro':
+    case 'spool_intro':
+    case 'tracker_intro':
+    case 'bridge_intro':
+    case 'flare_intro':
+    case 'umbra_intro':
+    case 'sequence_intro':
       // A new mechanic has to be explained before it can hurt the courier.
       return LinePriority.Important;
     case 'intro_lcd':
@@ -162,6 +168,12 @@ export function moodForKind(kind: TapeKind): AdvisorMood {
     case 'echo_intro':
     case 'lag_intro':
     case 'flicker_intro':
+    case 'spool_intro':
+    case 'tracker_intro':
+    case 'bridge_intro':
+    case 'flare_intro':
+    case 'umbra_intro':
+    case 'sequence_intro':
     case 'gate':
     case 'gate_word':
     case 'level_complete':
