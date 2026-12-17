@@ -41,6 +41,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private buffer = 0;
   private jumpCutDone = true;
   private invulnUntil = 0;
+  /** True from a hit until the knockback has brought the courier back down. */
+  private knocked = false;
   private facing = 1;
   /** True while the Signal Cell's overdrive is running. */
   private overdriven = false;
@@ -73,6 +75,16 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   /** Give the courier a short moment of safety (e.g. after a shield break). */
   grantInvulnerability(time: number, ms: number): void {
     this.invulnUntil = Math.max(this.invulnUntil, time + ms);
+  }
+
+  /**
+   * True while the courier is still in the air from a hit's knockback.
+   *
+   * A hit throws him up and away, and coming down on the enemy that hit him
+   * must not count as a stomp: that is a fall he did not choose.
+   */
+  get knockedBack(): boolean {
+    return this.knocked;
   }
 
   override update(time: number, delta: number): void {
@@ -138,10 +150,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const vx = Math.abs(this.body.velocity.x);
     if (!onGround) {
       this.play(this.body.velocity.y < 0 ? PLAYER_ANIM.jump : PLAYER_ANIM.fall, true);
-    } else if (vx > 18) {
-      this.play(PLAYER_ANIM.run, true);
     } else {
-      this.play(PLAYER_ANIM.idle, true);
+      // The knockback is over the moment he stands again.
+      this.knocked = false;
+      if (vx > 18) {
+        this.play(PLAYER_ANIM.run, true);
+      } else {
+        this.play(PLAYER_ANIM.idle, true);
+      }
     }
 
     // --- invulnerability blink -------------------------------------------
@@ -209,6 +225,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.dead || this.isInvulnerable(time)) return false;
 
     this.invulnUntil = time + TUNING.invulnMs;
+    this.knocked = true;
     const away = this.x < fromX ? -1 : 1;
     this.body.setVelocity(away * TUNING.knockbackX, -TUNING.knockbackY);
     this.play(PLAYER_ANIM.hurt, true);

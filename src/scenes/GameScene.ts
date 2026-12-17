@@ -584,7 +584,14 @@ export class GameScene extends Phaser.Scene {
     if (!enemy.alive) return;
 
     const player = this.player;
-    const stomping = player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
+    // Coming down on the enemy is a stomp, unless the courier is still in the
+    // air from a hit's knockback: a hit throws him up and away, and landing
+    // on the enemy that hit him is a fall he did not choose, so it must not
+    // kill the enemy and pay its points after a heart was already lost.
+    const stomping =
+      !player.knockedBack &&
+      player.body.velocity.y > 40 &&
+      player.body.bottom <= enemy.body.top + 18;
 
     // A Twin Drone with its shell shut cannot be stomped and does no damage:
     // it is a wall. The way past it is to flip the lane.
