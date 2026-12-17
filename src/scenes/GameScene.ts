@@ -1024,7 +1024,6 @@ export class GameScene extends Phaser.Scene {
    * arrives cannot be read.
    */
   private pressSequenceGates(input: GateInput): void {
-    let any = false;
     for (const child of this.groups.sequenceGates.getChildren()) {
       const gate = (child as Phaser.GameObjects.Rectangle).getData('owner') as
         | SequenceGate
@@ -1032,7 +1031,10 @@ export class GameScene extends Phaser.Scene {
       if (!gate || gate.isOpen) continue;
       if (!this.touchingSequenceGate(gate)) continue;
       const result = gate.press(input);
-      any = true;
+      // One sound per answer, and the answer picks it: the door opened, the
+      // arrow was right and there is more to enter, or the arrow was wrong.
+      // The press that opens the door must not also play the small blip of a
+      // step, and a wrong arrow must not sound like a right one.
       if (result === 'open') {
         playSfx('sfx_sequence', 0.5);
         this.burst(gate.center.x, gate.center.y, 0xffb347, 14);
@@ -1040,9 +1042,10 @@ export class GameScene extends Phaser.Scene {
         bus.emit('sequence:opened', { x: gate.center.x, y: gate.center.y });
       } else if (result === 'reset') {
         playSfx('sfx_denied', 0.3);
+      } else if (result === 'step') {
+        playSfx('sfx_sequence', 0.25);
       }
     }
-    if (any) playSfx('sfx_sequence', 0.25);
   }
 
   /**
