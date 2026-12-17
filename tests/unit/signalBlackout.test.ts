@@ -46,7 +46,7 @@ describe('the flare', () => {
 
   it('lights when it is lit', () => {
     const flare = new Flare();
-    expect(flare.ignite()).toBe(true);
+    flare.ignite();
     expect(flare.isLit).toBe(true);
     expect(flare.isBurning).toBe(true);
     const reading = flare.reading();
@@ -54,10 +54,44 @@ describe('the flare', () => {
     expect(reading.brightness).toBe(1);
   });
 
-  it('only lights once', () => {
+  it('lights again when a second flare is taken after the first burned out', () => {
     const flare = new Flare();
-    expect(flare.ignite()).toBe(true);
-    expect(flare.ignite()).toBe(false);
+    flare.ignite();
+    flare.update(FLARE_MS);
+    expect(flare.reading().state).toBe('spent');
+
+    flare.ignite();
+    const reading = flare.reading();
+    expect(reading.state).toBe('burning');
+    expect(reading.brightness).toBe(1);
+    expect(reading.remaining).toBe(FLARE_MS);
+    expect(lightRadius(reading)).toBe(FLARE_RADIUS_PX);
+  });
+
+  it('tops the timer up when a flare is taken while another burns', () => {
+    const flare = new Flare();
+    flare.ignite();
+    flare.update(3000);
+    expect(flare.reading().remaining).toBe(FLARE_MS - 3000);
+
+    flare.ignite();
+    expect(flare.reading()).toEqual({ state: 'burning', brightness: 1, remaining: FLARE_MS });
+    // The second flare then burns for its own full time.
+    flare.update(FLARE_MS - FLARE_FADE_MS - 10);
+    expect(flare.reading().state).toBe('burning');
+  });
+
+  it('never shortens the light when a flare is taken while another fades', () => {
+    const flare = new Flare();
+    flare.ignite();
+    flare.update(FLARE_MS - 600);
+    expect(flare.reading().state).toBe('fading');
+
+    flare.ignite();
+    const reading = flare.reading();
+    expect(reading.state).toBe('burning');
+    expect(reading.brightness).toBe(1);
+    expect(reading.remaining).toBe(FLARE_MS);
   });
 
   it('burns for the full time', () => {
@@ -94,6 +128,11 @@ describe('the flare', () => {
     flare.reset();
     expect(flare.isLit).toBe(false);
     expect(flare.isBurning).toBe(false);
+    expect(flare.reading()).toEqual({ state: 'spent', brightness: 0, remaining: 0 });
+    expect(lightRadius(flare.reading())).toBe(COURIER_GLOW_RADIUS_PX);
+    // A new attempt starts dark, and the next flare burns its full time.
+    flare.ignite();
+    expect(flare.reading().remaining).toBe(FLARE_MS);
   });
 
   it('ignores a negative or broken frame time', () => {

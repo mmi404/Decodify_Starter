@@ -983,9 +983,10 @@ export class GameScene extends Phaser.Scene {
   /**
    * The Flare was picked up: light the tower.
    *
-   * One Flare burns for a fixed while and then it is gone. The courier
-   * chooses when to spend it, so the darkness is a resource they manage, not
-   * a timer that runs out on them.
+   * Every Flare burns for its full time, and one picked up while another is
+   * still burning tops the light up to a full burn. The courier chooses when
+   * to spend it, so the darkness is a resource they manage, not a timer that
+   * runs out on them.
    */
   private handleFlare(flare: Flare): void {
     if (!flare.canCollect()) return;

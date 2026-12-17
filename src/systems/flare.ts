@@ -75,8 +75,9 @@ export interface FlareReading {
  * One burning Flare.
  *
  * The Flare is a countdown with two visible stages. It is deliberately dull:
- * it does not stack, it does not recharge, and picking one up while another
- * is burning simply tops the timer up to the longer of the two.
+ * it does not stack and it does not recharge. Every Flare the courier picks up
+ * burns for its full time, and one picked up while another is still burning
+ * tops the timer up to a full burn.
  */
 export class Flare {
   /** How long the Flare has been burning, in milliseconds. */
@@ -88,14 +89,13 @@ export class Flare {
   /**
    * Light the Flare.
    *
-   * Returns true when this actually started a burn, so the scene plays the
-   * sound once.
+   * Every Flare the courier picks up burns for its full time. One picked up
+   * while another is still burning tops the timer up to a full burn, so a
+   * pickup can only ever make the light last longer, never shorter.
    */
-  ignite(): boolean {
-    if (this.lit) return false;
+  ignite(): void {
     this.lit = true;
     this.elapsed = 0;
-    return true;
   }
 
   /** True once the Flare has been lit at all. */
