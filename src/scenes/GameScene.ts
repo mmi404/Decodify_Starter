@@ -334,7 +334,11 @@ export class GameScene extends Phaser.Scene {
 
   private setupCollisions(): void {
     this.physics.add.collider(this.player, this.level.solids);
-    this.physics.add.collider(this.player, this.level.oneways);
+    // A one-way platform is solid only from above, and holding Down drops the
+    // courier through it. The collider is skipped for as long as Down is held,
+    // so the courier walks off the plank and falls, and a plank reached on the
+    // way down is passed through as well.
+    this.physics.add.collider(this.player, this.level.oneways, undefined, () => !input.down);
     this.physics.add.collider(this.player, this.groups.platforms);
 
     this.physics.add.collider(this.groups.enemies, this.level.solids);
