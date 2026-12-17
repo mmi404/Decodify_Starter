@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bus } from '@/core/EventBus';
 import { session } from '@/systems/session';
 
@@ -110,5 +110,53 @@ describe('session checkpoint', () => {
     session.setCheckpoint(cp);
     session.enterLevel('2-3');
     expect(session.checkpoint?.x).toBe(74);
+  });
+});
+
+describe('session needsSave (a lit antenna saves again when something is new)', () => {
+  const cp = { levelId: '2-3', x: 74, y: 14, glyphs: ['C', 'O', 'D', 'E'], band: 'B' as const };
+
+  beforeEach(() => {
+    session.enterLevel('2-3');
+  });
+
+  it('saves when nothing is saved yet', () => {
+    expect(session.needsSave(cp)).toBe(true);
+  });
+
+  it('stays silent on the saved antenna with the same letters and lane', () => {
+    session.setCheckpoint(cp);
+    expect(session.needsSave({ ...cp, timeMs: 9000 })).toBe(false);
+  });
+
+  it('saves again when a letter was picked up since', () => {
+    session.setCheckpoint(cp);
+    expect(session.needsSave({ ...cp, glyphs: ['C', 'O', 'D', 'E', 'R'] })).toBe(true);
+  });
+
+  it('saves again when a letter is missing or different', () => {
+    session.setCheckpoint(cp);
+    expect(session.needsSave({ ...cp, glyphs: ['C', 'O', 'D'] })).toBe(true);
+    expect(session.needsSave({ ...cp, glyphs: ['C', 'O', 'D', 'X'] })).toBe(true);
+  });
+
+  it('saves again when the courier is in the other lane', () => {
+    session.setCheckpoint(cp);
+    expect(session.needsSave({ ...cp, band: 'A' })).toBe(true);
+  });
+
+  it('saves again at another antenna or in another level', () => {
+    session.setCheckpoint(cp);
+    expect(session.needsSave({ ...cp, x: 20 })).toBe(true);
+    expect(session.needsSave({ ...cp, levelId: '2-4' })).toBe(true);
+  });
+
+  it('only compares: checking never changes what is saved', () => {
+    session.setCheckpoint(cp);
+    const held = ['C', 'O', 'D', 'E'];
+    expect(session.needsSave({ ...cp, glyphs: held })).toBe(false);
+    held.push('R');
+    expect(session.needsSave({ ...cp, glyphs: held })).toBe(true);
+    expect(session.checkpoint?.glyphs).toEqual(['C', 'O', 'D', 'E']);
   });
 });

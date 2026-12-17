@@ -556,18 +556,25 @@ export class GameScene extends Phaser.Scene {
   }
 
   private handleCheckpoint(cp: Checkpoint): void {
-    if (cp.isLit || this.dying || this.finished) return;
-    for (const other of this.groups.checkpoints.getChildren()) {
-      if (other !== cp) (other as Checkpoint).setLit(false);
-    }
-    session.setCheckpoint({
+    if (this.dying || this.finished) return;
+    const saved = {
       levelId: this.levelDef.id,
       x: cp.tileX,
       y: cp.tileY,
       glyphs: [...session.glyphs],
       band: channel.band,
       timeMs: gameState.levelTimeMs,
-    });
+    };
+    // An antenna that is already lit still saves when the courier comes back
+    // to it carrying something new: letters picked up since, or the other
+    // lane. Without this a rewind (which lands on the last antenna with every
+    // letter in hand) would lose them all on the next death. Standing on it
+    // with nothing new stays silent.
+    if (cp.isLit && !session.needsSave(saved)) return;
+    for (const other of this.groups.checkpoints.getChildren()) {
+      if (other !== cp) (other as Checkpoint).setLit(false);
+    }
+    session.setCheckpoint(saved);
     cp.setLit(true);
     playSfx('sfx_checkpoint', 0.5);
     this.floatText(cp.x, cp.y - 50, 'SIGNAL SAVED', '#19e3d0');

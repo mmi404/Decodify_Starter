@@ -56,6 +56,21 @@ class Session {
     this.checkpoint = { ...cp, glyphs: [...cp.glyphs] };
   }
 
+  /**
+   * Would saving `cp` now record anything the saved antenna does not have?
+   *
+   * Position, letters and lane are compared; the clock is not, so standing on
+   * a lit antenna stays silent and only a real change is worth saving again.
+   */
+  needsSave(cp: Checkpoint): boolean {
+    const saved = this.checkpoint;
+    if (!saved) return true;
+    if (saved.levelId !== cp.levelId || saved.x !== cp.x || saved.y !== cp.y) return true;
+    if (saved.band !== cp.band) return true;
+    if (saved.glyphs.length !== cp.glyphs.length) return true;
+    return saved.glyphs.some((letter, i) => letter !== cp.glyphs[i]);
+  }
+
   /** Replace the held letters (respawn from a checkpoint). */
   restoreGlyphs(list: readonly string[]): void {
     this.glyphs = [...list];
