@@ -293,7 +293,7 @@ export const TAPE: Record<TapeKind, string[]> = {
     'Signal cell on the board. That is free speed.',
     'One signal cell, ten seconds of overdrive. Grab it!',
     'The green cell charges you up. Go on, grab it.',
-    'Signal cell! Run faster, jump higher, take a hit.',
+    'The shield takes one hit from an enemy, not spikes or pits.',
     'That cell hums. It is a signal cell. Pick it up.',
     'Found a signal cell? Great. Now everything is easier.',
     'Charge up with the signal cell, courier. It is worth it.',

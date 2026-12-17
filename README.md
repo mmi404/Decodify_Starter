@@ -103,11 +103,11 @@ its own object type, its own sound and its own milestone.
 
 - **Signal Cell** (`item.cell`): a floating green cell that starts the
   **overdrive**. While the overdrive is running you run faster and jump
-  higher, the overdrive meter on the HUD runs down, and it **eats one hit** —
-  so a drone that catches you while overdriven costs you nothing but the
-  meter. The cell is what makes the wide gaps on 1-4 jumpable, and it is what
-  burns the Dead Channel Walls open on 1-6 to 1-8. Code:
-  `src/entities/SignalCell.ts`, `src/systems/overdrive.ts`.
+  higher, the overdrive meter on the HUD runs down, and you wear a shield.
+  **The shield takes one hit from an enemy, not spikes or pits.** The cell is
+  what makes the wide gaps on 1-4 jumpable, and it is what burns the Dead
+  Channel Walls open on 1-6 to 1-8. Code: `src/entities/SignalCell.ts`,
+  `src/systems/overdrive.ts`.
 - **Charger** (`enemy.charger`): the Green Glass dash-drone. It does not
   patrol. It stands still, **winds up** with a visible pink halo and a rising
   chirp, and then **dashes** straight at you. A player who waits for the tell

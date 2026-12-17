@@ -74,7 +74,7 @@ const TIPS: Record<string, GuideTip> = {
     headline: 'Relay Race',
     lines: [
       'Cell first, drone second, dead wall last.',
-      'Overdrive eats one hit, so scout before you dash.',
+      'The shield takes one hit from an enemy, not spikes or pits. Scout before you dash.',
       'Three antennas. Use them all.',
     ],
   },

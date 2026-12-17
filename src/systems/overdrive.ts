@@ -3,7 +3,8 @@
  *
  * The cell is the first of the three Green Glass mechanics. It is a pickup
  * that changes play *for a while*: while the overdrive lasts the courier runs
- * faster, jumps higher and wears a shield that eats one hit.
+ * faster, jumps higher and wears a shield that takes one hit from an enemy,
+ * not spikes or pits.
  *
  * The rules live here, away from Phaser, so they can be unit tested in plain
  * Node and so the solvability check can reason about them.
@@ -81,10 +82,11 @@ export class OverdriveState {
   }
 
   /**
-   * Use the shield.
+   * Use the shield on a hit from an enemy.
    *
-   * Returns true when the hit was absorbed (the courier survives), false when
-   * there was no shield and the hit lands.
+   * Returns true when the hit was absorbed (no life is lost), false when
+   * there was no shield and the hit lands. Spikes and pits never come here:
+   * they kill at once.
    */
   absorbHit(): boolean {
     if (!this.hasShield) return false;

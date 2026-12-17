@@ -617,7 +617,8 @@ export class GameScene extends Phaser.Scene {
     // touched them.
     if (enemy instanceof Umbra && enemy.harmless) return;
 
-    // The overdrive's shield eats one hit before it breaks.
+    // The shield takes one hit from an enemy, not spikes or pits: a spike or
+    // a fall calls `killPlayer` and never gets here.
     if (overdrive.absorbHit()) {
       this.burst(player.x, player.y, 0x9dff5c, 10);
       this.floatText(player.x, player.y - 36, 'SHIELD DOWN', '#9dff5c');

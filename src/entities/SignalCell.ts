@@ -8,7 +8,7 @@ import type { GameScene } from '@/scenes/GameScene';
  *
  * It is the first of the three new mechanics. Picking it up starts the
  * **overdrive**: for ten seconds the courier runs faster, jumps higher and
- * wears a shield that eats one hit.
+ * wears a shield that takes one hit from an enemy, not spikes or pits.
  *
  * JSON: `{ "type": "item.cell", "x": 12, "y": 13 }`
  *

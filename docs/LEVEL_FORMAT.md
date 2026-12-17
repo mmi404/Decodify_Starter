@@ -267,8 +267,8 @@ each one adds a new object type.
 
 A floating green cell. Picking it up starts the **overdrive**: the courier runs
 faster and jumps higher, and the overdrive meter on the HUD runs down. The
-overdrive also **eats one hit**, so a drone that catches you while overdriven
-costs you the meter and nothing else.
+courier also wears a shield. **The shield takes one hit from an enemy, not
+spikes or pits.**
 
 ```json
 { "type": "item.cell", "x": 16, "y": 11 }
