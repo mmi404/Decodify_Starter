@@ -3,7 +3,7 @@ import { DEPTH, GAME } from '@/config/game';
 import { resolveTheme } from '@/config/theme';
 import { createEntity } from '@/core/Registry';
 import { ensureThemeTiles, TEX } from '@/core/textures';
-import { levelHeight, levelWidth, kindForChar } from '@/data/legend';
+import { levelHeight, levelWidth, kindForChar, solidBlocks, type TileBlock } from '@/data/legend';
 import { Spring } from '@/entities/Spring';
 import { Spikes } from '@/entities/Spikes';
 import { tileCenter } from '@/utils/math';
@@ -120,17 +120,33 @@ export class LevelManager {
   }
 
   /**
-   * One body per contiguous run of tiles, not one per tile. Fewer bodies means
+   * One body per block of solid tiles, not one per tile. Fewer bodies means
    * fewer collision checks and no "catching" on seams between tiles.
+   *
+   * A block is as tall as the run of solid tiles in its column, so a wall is
+   * one body from its foot to its top. With one body per row the seam between
+   * two rows lay on the wall's face at head height: a courier pressed against
+   * the wall and jumping put its head a pixel into the upper row's corner,
+   * and the physics pushed it back down and killed the jump.
    */
   private buildBodies(): void {
-    for (let y = 0; y < this.heightTiles; y++) {
-      this.buildRunsInRow(y, 'solid', false);
-      this.buildRunsInRow(y, 'oneway', true);
-    }
+    for (const block of solidBlocks(this.def)) this.addSolidBlock(block);
+    for (let y = 0; y < this.heightTiles; y++) this.buildOnewayRunsInRow(y);
   }
 
-  private buildRunsInRow(y: number, kind: TileKind, oneWay: boolean): void {
+  /** One static body for a `w` x `h` block of solid tiles. */
+  private addSolidBlock(block: TileBlock): void {
+    const width = block.w * this.tileSize;
+    const height = block.h * this.tileSize;
+    const cx = block.x * this.tileSize + width / 2;
+    const cy = block.y * this.tileSize + height / 2;
+
+    const rect = this.scene.add.rectangle(cx, cy, width, height, 0x000000, 0);
+    this.scene.physics.add.existing(rect, true);
+    this.solids.add(rect);
+  }
+
+  private buildOnewayRunsInRow(y: number): void {
     let runStart = -1;
 
     const close = (endExclusive: number) => {
@@ -142,21 +158,17 @@ export class LevelManager {
 
       const rect = this.scene.add.rectangle(cx, cy, width, this.tileSize, 0x000000, 0);
       this.scene.physics.add.existing(rect, true);
+      // Only the top face collides: jump up through it, stand on top.
       const body = rect.body as Phaser.Physics.Arcade.StaticBody;
-      if (oneWay) {
-        // Only the top face collides: jump up through it, stand on top.
-        body.checkCollision.down = false;
-        body.checkCollision.left = false;
-        body.checkCollision.right = false;
-        this.oneways.add(rect);
-      } else {
-        this.solids.add(rect);
-      }
+      body.checkCollision.down = false;
+      body.checkCollision.left = false;
+      body.checkCollision.right = false;
+      this.oneways.add(rect);
       runStart = -1;
     };
 
     for (let x = 0; x <= this.widthTiles; x++) {
-      const matches = x < this.widthTiles && this.kindAt(x, y) === kind;
+      const matches = x < this.widthTiles && this.kindAt(x, y) === 'oneway';
       if (matches && runStart < 0) runStart = x;
       if (!matches) close(x);
     }
