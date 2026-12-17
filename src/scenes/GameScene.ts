@@ -187,6 +187,9 @@ export class GameScene extends Phaser.Scene {
     this.rewinds.reset();
     // And without a lit Flare: the tower starts dark.
     this.flare.reset();
+    // The glow drawn last attempt was destroyed with that scene's display
+    // list, so the field must not still point at it.
+    this.lightGlow = undefined;
     session.enterLevel(def.id);
 
     // Respawn from a relay antenna: restore letters BEFORE the level is built
