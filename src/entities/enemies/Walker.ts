@@ -26,11 +26,13 @@ export class Walker extends Enemy {
     if (this.body.blocked.right) this.dir = -1;
 
     // Look one body-width ahead, at foot level. No floor there? Turn around.
+    // A one-way plank is floor too: without it a walker on a plank would see
+    // a drop on every side and turn round on every frame.
     const level = (this.scene as GameScene).level;
     if (level) {
       const aheadX = this.x + this.dir * (this.body.halfWidth + 4);
       const footY = this.body.bottom + 4;
-      if (!level.isSolidAt(aheadX, footY)) this.dir *= -1;
+      if (!level.hasFloorAt(aheadX, footY)) this.dir *= -1;
     }
 
     this.setVelocityX(this.dir * this.speed);

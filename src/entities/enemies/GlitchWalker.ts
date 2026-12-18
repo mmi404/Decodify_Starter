@@ -81,6 +81,9 @@ export class GlitchWalker extends Walker {
           dir,
           GAME.TILE_SIZE,
           (px, py) => scene.level.isSolidAt(px, py) || closedGateAt(px, py),
+          2,
+          // A plank is something to land on, not a wall.
+          (px, py) => scene.level.hasFloorAt(px, py),
         )
       : null;
 

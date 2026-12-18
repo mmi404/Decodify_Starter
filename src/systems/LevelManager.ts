@@ -35,6 +35,7 @@ export class LevelManager {
   goal?: Goal;
 
   private solidGrid = new Set<string>();
+  private onewayGrid = new Set<string>();
   private spawned: Phaser.GameObjects.GameObject[] = [];
 
   constructor(
@@ -69,6 +70,20 @@ export class LevelManager {
     const col = Math.floor(px / this.tileSize);
     const row = Math.floor(py / this.tileSize);
     return this.solidGrid.has(`${col},${row}`);
+  }
+
+  /**
+   * Is there something to stand on under this world position?
+   *
+   * A solid tile or a one-way plank. An enemy standing on a plank must see
+   * the plank, or its ledge check would call the plank a drop and it would
+   * turn round on every frame.
+   */
+  hasFloorAt(px: number, py: number): boolean {
+    const col = Math.floor(px / this.tileSize);
+    const row = Math.floor(py / this.tileSize);
+    const key = `${col},${row}`;
+    return this.solidGrid.has(key) || this.onewayGrid.has(key);
   }
 
   private kindAt(x: number, y: number): TileKind | null {
@@ -106,6 +121,7 @@ export class LevelManager {
             break;
           }
           case 'oneway':
+            this.onewayGrid.add(`${x},${y}`);
             this.scene.add.image(px, py, TEX.tileOneway).setDepth(DEPTH.oneway);
             break;
           case 'spike':

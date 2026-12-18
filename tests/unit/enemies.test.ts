@@ -15,6 +15,11 @@ const floor = (from: number, to: number) => {
   for (let c = from; c <= to; c++) out.push(`${c},15`);
   return out;
 };
+/** A floor test that also counts the given "col,row" cells as floor. */
+const withFloor = (solid: (px: number, py: number) => boolean, extra: string[]) => {
+  const set = new Set(extra);
+  return (px: number, py: number) => solid(px, py) || set.has(`${Math.floor(px / T)},${Math.floor(py / T)}`);
+};
 
 describe('blinkTarget', () => {
   const x = 10 * T + 16;
@@ -49,6 +54,33 @@ describe('blinkTarget', () => {
     expect(blinkTarget(x, FOOT, -1, T, grid([...floor(0, 30), '8,14']))).toBe(x - T);
     expect(blinkTarget(x, FOOT, -1, T, grid([...floor(0, 30), '9,14']))).toBeNull();
     expect(blinkTarget(x, FOOT, -1, T, grid(floor(10, 30)))).toBeNull();
+  });
+
+  it('lands on a one-way plank when the floor test knows about planks', () => {
+    // A plank at row 12, columns 9-13: there is no solid tile under it at
+    // all, so a floor test that only knows solid tiles refuses every landing.
+    const solid = grid([]);
+    const plank = ['9,12', '10,12', '11,12', '12,12', '13,12'];
+    expect(blinkTarget(x, 12 * T, 1, T, solid)).toBeNull();
+    expect(blinkTarget(x, 12 * T, 1, T, solid, 2, withFloor(solid, plank))).toBe(x + 2 * T);
+    expect(blinkTarget(x, 12 * T, -1, T, solid, 2, withFloor(solid, plank))).toBe(x - T);
+  });
+
+  it('still refuses a landing beyond the end of a plank', () => {
+    const solid = grid([]);
+    const plank = ['10,12', '11,12', '12,12'];
+    // The walker stands on the last tile of the plank (column 12).
+    expect(blinkTarget(12 * T + 16, 12 * T, 1, T, solid, 2, withFloor(solid, plank))).toBeNull();
+  });
+
+  it('takes the plank as floor only, never as a wall on the way', () => {
+    // The floor test says column 12 is floor, but the wall test must stay
+    // the solid grid: a plank is passed through, not walked into.
+    const solid = grid(['11,11']);
+    const plank = ['10,12', '11,12', '12,12', '13,12'];
+    // A wall at body height one tile ahead stops the blink even though the
+    // plank continues under it.
+    expect(blinkTarget(x, 12 * T, 1, T, solid, 2, withFloor(solid, plank))).toBeNull();
   });
 });
 
