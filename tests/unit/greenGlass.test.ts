@@ -12,6 +12,7 @@ import {
   CHARGE_SIGHT_PX,
   CHARGE_WINDUP_MS,
   ChargerBrain,
+  dashLeavesFloor,
 } from '../../src/systems/charger';
 import {
   DEAD_WALL_OPEN_MS,
@@ -250,6 +251,38 @@ describe('the charger', () => {
 
   it('dashes fast enough to matter', () => {
     expect(CHARGE_DASH_SPEED).toBeGreaterThan(200);
+  });
+
+  it('does not wind up for a dash it could not make', () => {
+    const { brain: b, set } = brain();
+    b.x = 100;
+    set(0);
+    // A pit between the drone and the courier: nothing to dash on.
+    expect(b.update(50, true, false, 50, false)).toBe('idle');
+    // The floor is there again.
+    expect(b.update(50, true, false, 50, true)).toBe('windup');
+  });
+
+  it('does not dash off the end of the floor', () => {
+    const T = 32;
+    const FOOT = 14 * T; // the floor starts at row 14
+    // A floor that ends at column 44, with a pit from 44 on.
+    const floor = (px: number, py: number) =>
+      py >= FOOT && px < 44 * T;
+    // Standing on the last tile, a body-width and a margin ahead is the pit.
+    expect(dashLeavesFloor(43.6 * T, FOOT, 1, 16, floor)).toBe(true);
+    // One tile further back the floor still goes on under the whole body.
+    expect(dashLeavesFloor(42.6 * T, FOOT, 1, 16, floor)).toBe(false);
+    // The other way round there is floor for miles.
+    expect(dashLeavesFloor(43.6 * T, FOOT, -1, 16, floor)).toBe(false);
+  });
+
+  it('takes a plank as floor when it looks for the edge', () => {
+    const T = 32;
+    const plank = new Set(['10,12', '11,12', '12,12']);
+    const hasFloor = (px: number, py: number) => plank.has(`${Math.floor(px / T)},${Math.floor(py / T)}`);
+    expect(dashLeavesFloor(11.5 * T, 12 * T, -1, 16, hasFloor)).toBe(false);
+    expect(dashLeavesFloor(10.4 * T, 12 * T, -1, 16, hasFloor)).toBe(true);
   });
 });
 

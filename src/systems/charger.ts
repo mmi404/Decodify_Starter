@@ -42,6 +42,26 @@ export const CHARGE_DASH_SPEED = 340;
 export const CHARGE_SIGHT_PX = 260;
 
 /**
+ * True when the floor ends just ahead of a drone that is about to dash in
+ * `dir`.
+ *
+ * A wall stops a dash, and so does a drop. Without this a drone that dashes
+ * at a courier on the far side of a pit runs off the edge, falls out of the
+ * level and is gone for the rest of the attempt. `reach` is how far ahead of
+ * its centre the drone's body reaches plus a small margin, so it stops with
+ * its whole body still on the floor.
+ */
+export function dashLeavesFloor(
+  x: number,
+  footY: number,
+  dir: 1 | -1,
+  reach: number,
+  hasFloorAt: (px: number, py: number) => boolean,
+): boolean {
+  return !hasFloorAt(x + dir * reach, footY + 4);
+}
+
+/**
  * The Charger state machine.
  *
  * It is told what it sees (where the courier is, whether something is in the
@@ -90,17 +110,29 @@ export class ChargerBrain {
    *
    * @param playerX   where the courier is, in px
    * @param sameLevel whether the courier is roughly at the drone's height
-   * @param blocked   true when a wall or the edge of the world stops a dash
+   * @param blocked   true when a wall, a drop or the edge of the world stops
+   *                  a dash
    * @param distance  how far the courier is, in px
+   * @param canDash   false when there is no floor to dash on towards the
+   *                  courier: the drone holds its ground instead of winding
+   *                  up for a dash it could not make
    */
-  update(playerX: number, sameLevel: boolean, blocked: boolean, distance: number): ChargerState {
+  update(
+    playerX: number,
+    sameLevel: boolean,
+    blocked: boolean,
+    distance: number,
+    canDash = true,
+  ): ChargerState {
     const time = this.now();
 
     switch (this.state) {
       case 'idle': {
         // The courier has to be in range, on roughly the same height, and the
         // drone must actually see them: a courier behind a wall is not seen.
-        if (sameLevel && distance <= CHARGE_SIGHT_PX) {
+        // A courier it could not reach without leaving the floor is not
+        // worth a wind-up either.
+        if (sameLevel && distance <= CHARGE_SIGHT_PX && canDash) {
           this.dashDir = playerX >= this.x ? 1 : -1;
           this.state = 'windup';
           this.phaseStart = time;

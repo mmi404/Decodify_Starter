@@ -6,6 +6,7 @@ import { Enemy } from '@/entities/Enemy';
 import {
   CHARGE_DASH_SPEED,
   ChargerBrain,
+  dashLeavesFloor,
   type ChargerState,
 } from '@/systems/charger';
 import type { GameScene } from '@/scenes/GameScene';
@@ -71,14 +72,31 @@ export class Charger extends Enemy {
     // The drone only notices a courier on roughly its own level.
     const sameLevel = Math.abs(player.y - this.y) < 40;
 
-    // A dash is stopped by a wall or by the edge of the world.
+    // A dash is stopped by a wall, by the edge of the world, or by a drop:
+    // without the last one a drone that dashes at a courier on the far side
+    // of a pit runs off the edge and falls out of the level for good.
+    const offTheFloor = (dir: 1 | -1): boolean =>
+      dashLeavesFloor(
+        this.x,
+        this.body.bottom,
+        dir,
+        this.body.halfWidth + 4,
+        (px, py) => scene.level.hasFloorAt(px, py),
+      );
     const blocked =
       this.body.blocked.left ||
       this.body.blocked.right ||
       this.x <= 18 ||
-      this.x >= scene.level.widthPx - 18;
+      this.x >= scene.level.widthPx - 18 ||
+      offTheFloor(this.brain.direction);
 
-    const state = this.brain.update(player.x, sameLevel, blocked, distance);
+    const state = this.brain.update(
+      player.x,
+      sameLevel,
+      blocked,
+      distance,
+      !offTheFloor(player.x >= this.x ? 1 : -1),
+    );
 
     if (state !== this.lastState) {
       this.onStateChange(state);
